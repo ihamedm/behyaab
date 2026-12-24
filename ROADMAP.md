@@ -1,0 +1,90 @@
+# Behyaab · Roadmap
+
+Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 ≈ 3 months, v0.2 ≈ 5 months, v1.0 ≈ 7 months.
+
+## Phase 0 · Foundation (~10 h)
+- [ ] P0.1 Public repo, Apache-2.0 LICENSE, README (en, fa), agent files. Done when: pushed and public.
+- [ ] P0.2 FastAPI skeleton, config, logging, health. Done when: test passes.
+- [ ] P0.3 Docker Compose (api, worker, postgres). Done when: works from a clean clone.
+- [ ] P0.4 CI (lint, tests, build) and secret scanning. Done when: runs on every push.
+- [ ] P0.5 ADRs: stack, queue, reference machine.
+
+## Phase 1 · Data core and live indexing (~30 h)
+- [ ] P1.1 Persian normalizer. Done when: table-driven tests cover ی/ک, ZWNJ, digits, diacritics.
+- [ ] P1.2 Data model and migrations with field flags.
+- [ ] P1.3 Embedding interface and local CPU model (ADR after comparing 3). Done when: speed and quick quality numbers recorded.
+- [ ] P1.4 Items API: upsert, delete, bulk. Done when: idempotent by external_id.
+- [ ] P1.5 Worker: hash, chunk, embed, retry, job status.
+- [ ] P1.6 Excel/CSV importer with column mapping. Done when: re-import changes only changed rows.
+- [ ] P1.7 Freshness test. Done when: a pushed item is searchable within 60 s; a price change causes no re-embedding.
+
+## Phase 2 · Search API (~24 h)
+- [ ] P2.1 Vector search with filters.
+- [ ] P2.2 Lexical, trigram and part-code matching.
+- [ ] P2.3 Hybrid fusion (RRF).
+- [ ] P2.4 API keys, scopes, restricted-field filtering. Done when: tests prove a public key never receives restricted fields.
+- [ ] P2.5 API docs and a Python/JS example.
+
+## Phase 3 · Demo 1: electronics shop (~24 h)
+- [ ] P3.1 Synthetic catalogue (20k+ parts) shaped like the real Excel.
+- [ ] P3.2 Seller search page: name, part number, shelf, purchase price, sale price.
+- [ ] P3.3 Sale price rules in code (markup, rounding), by role.
+- [ ] P3.4 Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text.
+- [ ] P3.5 Import the real data locally (outside git) and collect failed queries from the seller.
+- [ ] P3.6 Release v0.1, demo video, first post.
+
+## Phase 4 · Persian retrieval quality (~36 h)
+- [ ] P4.1 Question set (200+) with gold results for parts and business listings; dev/test split.
+- [ ] P4.2 Variants: formal, colloquial, Finglish, typo, ZWNJ.
+- [ ] P4.3 One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI.
+- [ ] P4.4 Compare embedding models.
+- [ ] P4.5 Compare lexical methods and fusion weights.
+- [ ] P4.6 Reranker: quality vs CPU latency.
+- [ ] P4.7 Query rewriting, synonym and alias dictionary.
+- [ ] P4.8 Set defaults and publish the benchmark and technical report.
+
+## Phase 5 · Answers and chat (~30 h)
+- [ ] P5.1 Generation interface and OpenAI-compatible cloud provider.
+- [ ] P5.2 Local model adapter and benchmark on the reference machine.
+- [ ] P5.3 Fallback chain: cloud, local, results-only. Done when: tests simulate timeout and outage.
+- [ ] P5.4 Cited, streaming answers and "I don't know".
+- [ ] P5.5 Conversation memory and follow-up rewriting.
+- [ ] P5.6 Faithfulness and refusal evaluation.
+- [ ] P5.7 Token, cost and latency logging; spend limits. Release v0.2.
+
+## Phase 6 · Dashboard and widget (~44 h)
+- [ ] P6.1 Login and roles.
+- [ ] P6.2 Collections, field mapping, imports, job status.
+- [ ] P6.3 Model providers with encrypted keys and fallback order.
+- [ ] P6.4 Search and chat playground.
+- [ ] P6.5 RTL widget (search and chat), one-line install, iframe.
+- [ ] P6.6 Website crawler with sitemap and scheduled re-sync, SSRF protection.
+- [ ] P6.7 Persian/English UI.
+
+## Phase 7 · Analytics (~16 h)
+- [ ] P7.1 Event model and retention setting; mask personal data.
+- [ ] P7.2 Top queries, zero-result queries, clicks, ratings.
+- [ ] P7.3 Latency, cost, fallback rate, index freshness.
+
+## Phase 8 · Demo 2 and v1.0 (~28 h)
+- [ ] P8.1 City business directory demo with synthetic data: need-based search, area and category filters.
+- [ ] P8.2 Generated short recommendation above the results, cited.
+- [ ] P8.3 Customer integration through the API (with written permission for data).
+- [ ] P8.4 Security and load tests; backup, restore, upgrade guide.
+- [ ] P8.5 Guides (en, fa), CONTRIBUTING, demo site.
+- [ ] P8.6 Release v1.0 and write the case studies.
+
+## Phase 9 · v1.1 visual workflows (~50 h)
+- [ ] P9.1 ADR: workflow JSON schema and node contract.
+- [ ] P9.2 Executor without cycles, with timeouts and limits.
+- [ ] P9.3 Nodes: input, rewrite, search, filter, condition, rerank, generate, reply.
+- [ ] P9.4 HTTP node with allow-list and SSRF protection.
+- [ ] P9.5 Drag-and-drop editor (React Flow) and validation.
+- [ ] P9.6 Test run with per-node trace; versioning.
+- [ ] P9.7 Templates for the two demos; per-workflow statistics.
+
+## Phase 10 · v1.2 verified answers (research, ~40 h)
+- [ ] P10.1 Survey existing detectors.
+- [ ] P10.2 Persian claim/evidence dataset with human review.
+- [ ] P10.3 Baselines, then a small CPU verifier.
+- [ ] P10.4 Highlight unsupported sentences; publish dataset, model and report.

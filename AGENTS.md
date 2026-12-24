@@ -1,0 +1,48 @@
+# Behyaab · Agent instructions
+
+Project **Behyaab** (بهیاب, behyaab.ir; repository and package name `behyaab`): open-source, self-hosted Persian semantic search and RAG core. Slogan: "Semantic search over your website data, always up to date."
+Read `ARCHITECTURE.md` once, then follow the protocol below. You may be continuing another agent's unfinished work, and you may be cut off at any moment.
+
+## Files
+| File | Role |
+|---|---|
+| `ROADMAP.md` | What each task is and its "Done when". Tick boxes only here and only when done. |
+| `BOARD.md` | Kanban: the current state. |
+| `WORKLOG.md` | Append-only history and handoff notes. |
+| `BACKLOG.md` | Ideas not yet planned. |
+| `docs/adr/` | Architecture decisions. |
+
+## Start of session
+1. `git pull --rebase`. Run `git status`; never discard work you did not create.
+2. Read `BOARD.md` and the last 3 entries of `WORKLOG.md`.
+3. If a card is in Doing, continue it from "Next step". Otherwise take the top card of Ready.
+4. Move the card to Doing with agent name, time and first step. Commit `chore(board): start P1.2` and push.
+
+## While working
+- Only one card in Doing. If it needs more than one session, split it into subtasks on the card.
+- After every working step: add tests, run lint and tests, update "Next step" on the card, commit, push.
+- Never leave more than about 30 minutes of work uncommitted.
+- `main` must stay green. If you must save broken work, push it to `wip/<task-id>` and write the branch name on the card.
+- Commit format (Conventional Commits): `feat(search): add RRF fusion [P2.3]`.
+
+## Finishing a card
+1. Check every "Done when" item and record the evidence (test name, numbers, command).
+2. Tick the box in `ROADMAP.md`; move the card to Done on `BOARD.md`.
+3. If the next step needs the owner (review, data, decision), move to Review or Blocked and say what is needed.
+4. When Ready has fewer than 3 cards, pull the next tasks from the current phase of `ROADMAP.md`.
+
+## End of session (or when tokens are running low)
+Append to `WORKLOG.md`:
+`## YYYY-MM-DD HH:MM · <agent/model> · <task id>`
+then Did / Not finished / Next step / Problems / Commits. Commit and push.
+If push fails, stop and write the reason on the card.
+
+## Rules
+- Code, comments, commits and technical docs in English. User guides and README in English and Persian.
+- Never commit secrets or real customer data. Use synthetic sample data. Never paste real business data into an agent session.
+- Never force-push or rewrite published history.
+- Prices, stock and shelf codes come from the database. A language model never generates or calculates them.
+- Restricted fields (e.g. purchase price) are filtered on the server before results reach a model or a client.
+- Must run on CPU only.
+- Every change to retrieval reports metrics before and after (once Phase 4 exists).
+- New ideas go to `BACKLOG.md`. Changing the stack needs an ADR and the owner's approval.
