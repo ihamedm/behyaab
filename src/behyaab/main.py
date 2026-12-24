@@ -1,0 +1,35 @@
+"""Behyaab API application factory."""
+
+import logging
+import time
+
+from fastapi import FastAPI
+
+from behyaab.config import settings
+from behyaab.logging_config import setup_logging
+
+logger = logging.getLogger(__name__)
+started_at = time.time()
+
+
+def create_app() -> FastAPI:
+    setup_logging()
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        debug=settings.debug,
+    )
+
+    @app.get("/health")
+    def health() -> dict:
+        return {
+            "status": "ok",
+            "environment": settings.environment,
+            "uptime_seconds": round(time.time() - started_at, 3),
+        }
+
+    logger.info("app started", extra={"environment": settings.environment})
+    return app
+
+
+app = create_app()

@@ -4,7 +4,6 @@
 <!-- card: - [P0.1] title · agent · started · branch · Next step: ... -->
 
 ## Ready
-- P0.2 Backend skeleton
 - P0.3 Docker Compose
 - P0.4 CI
 
@@ -16,3 +15,4 @@
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
+- [P0.2] Backend skeleton · QwenWork · 2026-12-24 · main · FastAPI app factory, env config (BEHYAAB_*), JSON logging, /health, pytest (3 passed).
