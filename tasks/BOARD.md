@@ -4,11 +4,12 @@
 <!-- card: - [P0.1] title · agent · started · branch · Next step: ... -->
 
 ## Ready
-- P0.1 Repository and agent files
 - P0.2 Backend skeleton
 - P0.3 Docker Compose
+- P0.4 CI
 
 ## Review (waiting for owner)
+- [P0.1] Repository and agent files · QwenWork · 2026-12-24 · main · LICENSE + README (en/fa) + task files moved to tasks/ · pushed. Next step: owner confirms the repo is public.
 
 ## Blocked
 - Owner: reference machine (CPU, RAM, OS), needed for P0.5

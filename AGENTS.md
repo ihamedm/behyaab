@@ -6,16 +6,16 @@ Read `ARCHITECTURE.md` once, then follow the protocol below. You may be continui
 ## Files
 | File | Role |
 |---|---|
-| `ROADMAP.md` | What each task is and its "Done when". Tick boxes only here and only when done. |
-| `BOARD.md` | Kanban: the current state. |
-| `WORKLOG.md` | Append-only history and handoff notes. |
-| `BACKLOG.md` | Ideas not yet planned. |
+| `tasks/ROADMAP.md` | What each task is and its "Done when". Tick boxes only here and only when done. |
+| `tasks/BOARD.md` | Kanban: the current state. |
+| `tasks/WORKLOG.md` | Append-only history and handoff notes. |
+| `tasks/BACKLOG.md` | Ideas not yet planned. |
 | `docs/adr/` | Architecture decisions. |
 
 ## Start of session
 1. `git pull --rebase`. Run `git status`; never discard work you did not create.
-2. Read `BOARD.md` and the last 3 entries of `WORKLOG.md`.
-3. If a card is in Doing, continue it from "Next step". Otherwise take the top card of Ready.
+2. Read `tasks/BOARD.md` and the last 3 entries of `tasks/WORKLOG.md`.
+3. If a card is in Doing, continue it from "Next step". Otherwise take the top card of `tasks/BOARD.md` Ready.
 4. Move the card to Doing with agent name, time and first step. Commit `chore(board): start P1.2` and push.
 
 ## While working
@@ -27,12 +27,12 @@ Read `ARCHITECTURE.md` once, then follow the protocol below. You may be continui
 
 ## Finishing a card
 1. Check every "Done when" item and record the evidence (test name, numbers, command).
-2. Tick the box in `ROADMAP.md`; move the card to Done on `BOARD.md`.
+2. Tick the box in `tasks/ROADMAP.md`; move the card to Done on `tasks/BOARD.md`.
 3. If the next step needs the owner (review, data, decision), move to Review or Blocked and say what is needed.
-4. When Ready has fewer than 3 cards, pull the next tasks from the current phase of `ROADMAP.md`.
+4. When Ready has fewer than 3 cards, pull the next tasks from the current phase of `tasks/ROADMAP.md`.
 
 ## End of session (or when tokens are running low)
-Append to `WORKLOG.md`:
+Append to `tasks/WORKLOG.md`:
 `## YYYY-MM-DD HH:MM · <agent/model> · <task id>`
 then Did / Not finished / Next step / Problems / Commits. Commit and push.
 If push fails, stop and write the reason on the card.
@@ -45,4 +45,4 @@ If push fails, stop and write the reason on the card.
 - Restricted fields (e.g. purchase price) are filtered on the server before results reach a model or a client.
 - Must run on CPU only.
 - Every change to retrieval reports metrics before and after (once Phase 4 exists).
-- New ideas go to `BACKLOG.md`. Changing the stack needs an ADR and the owner's approval.
+- New ideas go to `tasks/BACKLOG.md`. Changing the stack needs an ADR and the owner's approval.
