@@ -6,7 +6,7 @@ RUN apt-get update \
     && curl -fsSL https://github.com/pgvector/pgvector/archive/refs/tags/v0.8.0.tar.gz -o /tmp/pgvector.tar.gz \
     && mkdir -p /tmp/pgvector \
     && tar -xzf /tmp/pgvector.tar.gz -C /tmp/pgvector --strip-components=1 \
-    && make -C /tmp/pgvector install OPTFLAGS="-O1 -march=armv8-a" \
+    && make -C /tmp/pgvector install OPTFLAGS="-O1" \
     && rm -rf /tmp/pgvector /tmp/pgvector.tar.gz \
     && apt-get purge -y build-essential ca-certificates curl postgresql-server-dev-16 \
     && apt-get autoremove -y \
