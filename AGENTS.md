@@ -48,6 +48,7 @@ If push fails, stop and write the reason on the card.
 
 ## Rules
 - Code, comments, commits and technical docs in English. User guides and README in English and Persian.
+- Always reply to the owner in English in conversations.
 - Never commit secrets or real customer data. Use synthetic sample data. Never paste real business data into an agent session.
 - Never force-push or rewrite published history.
 - Prices, stock and shelf codes come from the database. A language model never generates or calculates them.
