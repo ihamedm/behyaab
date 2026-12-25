@@ -4,9 +4,11 @@ import logging
 import time
 
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
 
 from behyaab.config import settings
 from behyaab.logging_config import setup_logging
+from behyaab.roadmap import roadmap_page
 
 logger = logging.getLogger(__name__)
 started_at = time.time()
@@ -27,6 +29,10 @@ def create_app() -> FastAPI:
             "environment": settings.environment,
             "uptime_seconds": round(time.time() - started_at, 3),
         }
+
+    @app.get("/roadmap", response_class=HTMLResponse, include_in_schema=False)
+    async def roadmap() -> HTMLResponse:
+        return roadmap_page()
 
     logger.info("app started", extra={"environment": settings.environment})
     return app

@@ -1,8 +1,7 @@
 # Behyaab · Board
 
 ## Doing (max 1)
-<!-- card: - [P0.6] Persian roadmap page · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: fix and complete /roadmap (board, phases, backlog) + tests -->
-- [P0.6] Persian roadmap page · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: fix and complete /roadmap (board, phases, backlog) + tests
+<!-- card: - [P1.1] title · agent · started · branch · Next step: ... -->
 
 ## Ready
 - P1.1 Persian normalizer
@@ -14,6 +13,7 @@
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
+- [P0.6] Persian roadmap page · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · GET /roadmap renders board, phases and backlog live in Persian (tests/test_roadmap.py: 4 passed, 7 total); added tasks/README.md and docs/DEVELOPMENT.md rules; root md files moved to docs/.
 - [P0.5] ADRs · QwenWork · 2026-12-25 · main · docs/adr/0001 stack, 0002 Postgres-backed queue (owner approved), 0003 reference machines (Mac M4 primary, Intel MacBook 2015 low-end baseline).
 - [P0.4] CI · QwenWork · 2026-12-25 · main · GitHub Actions: lint (ruff), tests (pytest), docker build, gitleaks secret scanning on every push/PR.
 - [P0.3] Docker Compose · QwenWork · 2026-12-25 · main · compose.yaml (api/worker/postgres, healthchecks, restart), Dockerfile, .dockerignore, pgvector image built from source, placeholder worker.

@@ -1,7 +1,7 @@
 # ADR 0001 · Technology stack
 
 Date: 2026-12-25
-Status: accepted (records the decision already made in ARCHITECTURE.md)
+Status: accepted (records the decision already made in docs/ARCHITECTURE.md)
 
 ## Context
 

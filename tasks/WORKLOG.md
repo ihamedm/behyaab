@@ -36,3 +36,10 @@ Not finished: nothing.
 Next step: P1.1 Persian normalizer (table-driven tests: y/k, ZWNJ, digits, diacritics).
 Problems: none.
 Commits: docs(adr): stack, queue, reference machines [P0.5].
+
+## 2026-12-25 · opencode/deepseek-v4.1-flash-free · P0.6
+Did: fixed and completed the Persian roadmap page at GET /roadmap (src/behyaab/roadmap.py): renders live board, phases and backlog from tasks/BOARD.md, ROADMAP.md and BACKLOG.md with Persian labels/titles, RTL layout and HTML escaping. Added tests/test_roadmap.py (4 tests). Added tasks/README.md and expanded docs/DEVELOPMENT.md + AGENTS.md with the mandatory task-file update rule; moved ARCHITECTURE.md and PROPOSAL.md into docs/ and updated references.
+Not finished: nothing.
+Next step: P1.1 Persian normalizer.
+Problems: none.
+Commits: chore(board): start P0.6; feat(api): Persian live roadmap page [P0.6].

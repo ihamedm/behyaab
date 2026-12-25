@@ -17,6 +17,7 @@ class Settings:
     environment: str = "development"
     log_level: str = "INFO"
     debug: bool = False
+    tasks_dir: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -25,6 +26,7 @@ class Settings:
             environment=os.environ.get("BEHYAAB_ENV", "development"),
             log_level=os.environ.get("BEHYAAB_LOG_LEVEL", "INFO").upper(),
             debug=_bool("BEHYAAB_DEBUG"),
+            tasks_dir=os.environ.get("BEHYAAB_TASKS_DIR", ""),
         )
 
 

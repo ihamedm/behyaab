@@ -1,7 +1,7 @@
 # Behyaab · Agent instructions
 
 Project **Behyaab** (بهیاب, behyaab.ir; repository and package name `behyaab`): open-source, self-hosted Persian semantic search and RAG core. Slogan: "Semantic search over your website data, always up to date."
-Read `ARCHITECTURE.md` once, then follow the protocol below. You may be continuing another agent's unfinished work, and you may be cut off at any moment.
+Read `docs/ARCHITECTURE.md` once, then follow the protocol below. You may be continuing another agent's unfinished work, and you may be cut off at any moment.
 
 ## Files
 | File | Role |
@@ -10,6 +10,8 @@ Read `ARCHITECTURE.md` once, then follow the protocol below. You may be continui
 | `tasks/BOARD.md` | Kanban: the current state. |
 | `tasks/WORKLOG.md` | Append-only history and handoff notes. |
 | `tasks/BACKLOG.md` | Ideas not yet planned. |
+| `tasks/README.md` | Quick reminder of the task-file update rules for agents. |
+| `docs/DEVELOPMENT.md` | Standing development rules (approved by owner). |
 | `docs/adr/` | Architecture decisions. |
 
 ## Start of session
@@ -25,9 +27,16 @@ Read `ARCHITECTURE.md` once, then follow the protocol below. You may be continui
 - `main` must stay green. If you must save broken work, push it to `wip/<task-id>` and write the branch name on the card.
 - Commit format (Conventional Commits): `feat(search): add RRF fusion [P2.3]`.
 
+## Roadmap page (`GET /roadmap`)
+The API serves a read-only, Persian, board-style roadmap page generated live
+from `tasks/BOARD.md`, `tasks/ROADMAP.md` and `tasks/BACKLOG.md` (see
+`docs/DEVELOPMENT.md`). It has no separate data to update: every task-state
+change **must** be written to those task files in the same commit as the work.
+Never edit the page output directly.
+
 ## Finishing a card
 1. Check every "Done when" item and record the evidence (test name, numbers, command).
-2. Tick the box in `tasks/ROADMAP.md`; move the card to Done on `tasks/BOARD.md`.
+2. Tick the box in `tasks/ROADMAP.md`; move the card to Done on `tasks/BOARD.md` (the roadmap page picks this up automatically in the same commit).
 3. If the next step needs the owner (review, data, decision), move to Review or Blocked and say what is needed.
 4. When Ready has fewer than 3 cards, pull the next tasks from the current phase of `tasks/ROADMAP.md`.
 
@@ -46,3 +55,4 @@ If push fails, stop and write the reason on the card.
 - Must run on CPU only.
 - Every change to retrieval reports metrics before and after (once Phase 4 exists).
 - New ideas go to `tasks/BACKLOG.md`. Changing the stack needs an ADR and the owner's approval.
+- Every task-state change updates `tasks/BOARD.md` / `tasks/ROADMAP.md` / `tasks/BACKLOG.md` in the same commit as the work; the `/roadmap` page is generated from them and is never edited by hand.

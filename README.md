@@ -27,7 +27,7 @@ Python 3.12 · FastAPI · PostgreSQL + pgvector · background worker · Ollama /
 
 ## Status
 
-Early development (v0.1). See `tasks/ROADMAP.md` for the plan and `ARCHITECTURE.md` for design details. Proposal (Persian): `PROPOSAL.md`.
+Early development (v0.1). See `tasks/ROADMAP.md` for the plan and `docs/ARCHITECTURE.md` for design details. Proposal (Persian): `docs/PROPOSAL.md`. Project rules: `docs/DEVELOPMENT.md`.
 
 ## Development
 
@@ -57,7 +57,7 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 
 ## وضعیت
 
-در حال توسعه‌ی اولیه (نسخه ۰٫۱). نقشه راه: `tasks/ROADMAP.md` · معماری: `ARCHITECTURE.md` · پروپوزال کامل: `PROPOSAL.md`.
+در حال توسعه‌ی اولیه (نسخه ۰٫۱). نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
 
 ## مجوز
 
