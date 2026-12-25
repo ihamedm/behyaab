@@ -1,7 +1,8 @@
 # Behyaab · Board
 
 ## Doing (max 1)
-<!-- card: - [P0.1] title · agent · started · branch · Next step: ... -->
+<!-- card: - [P0.6] Persian roadmap page · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: fix and complete /roadmap (board, phases, backlog) + tests -->
+- [P0.6] Persian roadmap page · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: fix and complete /roadmap (board, phases, backlog) + tests
 
 ## Ready
 - P1.1 Persian normalizer
