@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P3.4] Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: expand Persian number words and extract Latin part codes in queries
 
 ## Ready
-- [P3.4] Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text
 
 ## Review (waiting for owner)
 
