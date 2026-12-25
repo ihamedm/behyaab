@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
 from behyaab.db import get_db
+from behyaab.jobs import enqueue_item_job
 
 router = APIRouter(prefix="/collections/{collection_id}/items", tags=["items"])
 
@@ -74,7 +75,10 @@ def upsert_item(
     item: ItemInput,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> ItemOut:
-    return _upsert(conn, collection_id, item)
+    with conn.transaction():
+        result = _upsert(conn, collection_id, item)
+        enqueue_item_job(conn, collection_id, result.id)
+    return result
 
 
 @router.post("/bulk", response_model=list[ItemOut])
@@ -84,7 +88,10 @@ def bulk_upsert_items(
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> list[ItemOut]:
     with conn.transaction():
-        return [_upsert(conn, collection_id, item) for item in payload.items]
+        results = [_upsert(conn, collection_id, item) for item in payload.items]
+        for item_id in {result.id for result in results}:
+            enqueue_item_job(conn, collection_id, item_id)
+    return results
 
 
 @router.delete("/{external_id}", status_code=204)

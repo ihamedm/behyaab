@@ -136,6 +136,51 @@ def test_bulk_upsert_is_idempotent_and_deduplicates_batch(client):
     assert _count_items(collection_id) == 2
 
 
+def test_upsert_enqueues_job_and_exposes_status(client):
+    collection_id = _collection_id()
+    upsert = client.post(
+        f"/collections/{collection_id}/items",
+        json={"external_id": "SKU-1", "fields": {"name": "رگولاتور"}},
+    )
+    assert upsert.status_code == 200
+    item_id = upsert.json()["id"]
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        job = conn.execute(
+            "SELECT id, kind, status, payload FROM jobs"
+            " WHERE collection_id = %s ORDER BY created_at DESC LIMIT 1",
+            (collection_id,),
+        ).fetchone()
+    assert job[1:] == ("index_item", "queued", {"item_id": item_id})
+
+    response = client.get(f"/jobs/{job[0]}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "queued"
+    assert body["kind"] == "index_item"
+    assert body["payload"] == {"item_id": item_id}
+    assert client.get(f"/jobs/{uuid.uuid4()}").status_code == 404
+
+
+def test_bulk_upsert_enqueues_one_job_per_item(client):
+    collection_id = _collection_id()
+    response = client.post(
+        f"/collections/{collection_id}/items/bulk",
+        json={
+            "items": [
+                {"external_id": "SKU-1", "fields": {}},
+                {"external_id": "SKU-2", "fields": {}},
+                {"external_id": "SKU-1", "fields": {"x": 1}},
+            ]
+        },
+    )
+    assert response.status_code == 200
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        count = conn.execute(
+            "SELECT count(*) FROM jobs WHERE collection_id = %s", (collection_id,)
+        ).fetchone()[0]
+    assert count == 2
+
+
 def test_bulk_unknown_collection_returns_404(client):
     response = client.post(
         f"/collections/{uuid.uuid4()}/items/bulk",
