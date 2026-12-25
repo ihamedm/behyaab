@@ -57,3 +57,10 @@ Not finished: nothing.
 Next step: P1.2 Data model and migrations with field flags.
 Problems: none.
 Commits: chore(board): start P1.1; feat(normalize): Persian normalizer [P1.1].
+
+## 2026-12-25 · opencode/deepseek-v4.1-flash-free · P0.1
+Did: verified the GitHub repo is public via API (GET /repos/ihamedm/behyaab -> 200, private=false, visibility=public, default_branch=main); LICENSE is Apache-2.0, README has en/fa, agent files present. Marked P0.1 Done and ticked ROADMAP.
+Not finished: nothing.
+Next step: P1.2 Data model and migrations with field flags.
+Problems: none.
+Commits: chore(board): close P0.1 [P0.1].

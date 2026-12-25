@@ -3,7 +3,7 @@
 Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 ≈ 3 months, v0.2 ≈ 5 months, v1.0 ≈ 7 months.
 
 ## Phase 0 · Foundation (~10 h)
-- [ ] P0.1 Public repo, Apache-2.0 LICENSE, README (en, fa), agent files. Done when: pushed and public.
+- [x] P0.1 Public repo, Apache-2.0 LICENSE, README (en, fa), agent files. Done when: pushed and public. (GitHub API: private=false, visibility=public, default_branch=main; LICENSE Apache-2.0; README en/fa; AGENTS.md + docs/DEVELOPMENT.md)
 - [x] P0.2 FastAPI skeleton, config, logging, health. Done when: test passes. (pytest: 3 passed, tests/test_health.py)
 - [x] P0.3 Docker Compose (api, worker, postgres). Done when: works from a clean clone. (docker compose down -v && up -d --build: all services Up/healthy, GET /health = 200 ok)
 - [x] P0.4 CI (lint, tests, build) and secret scanning. Done when: runs on every push. (.github/workflows/ci.yml: ruff, pytest, docker build, gitleaks; first run on edefa14: success)
