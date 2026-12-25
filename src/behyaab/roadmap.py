@@ -298,10 +298,30 @@ def _render_board_card(name: str, item: str) -> str:
     return f'<div class="card {style}"><div class="card-title">{id_html}{_esc(title)}</div>{meta_html}</div>'
 
 
+def _render_done_chips(items: list[str]) -> str:
+    counts: dict[str, int] = {}
+    for item in items:
+        match = re.match(r"^\[(P\d+)\.\d+\]", item) or re.match(r"^(P\d+)\.\d+\b", item)
+        if match:
+            phase = match.group(1)
+            counts[phase] = counts.get(phase, 0) + 1
+    chips = "".join(
+        f'<span class="phase-chip" title="{_esc(phase)}">{_esc(phase)}'
+        f" · {_fa_digits(count)}</span>"
+        for phase, count in sorted(counts.items(), key=lambda pair: int(pair[0][1:]))
+    )
+    return (
+        f'<div class="phase-chips">{chips}</div>' if chips else '<p class="empty">—</p>'
+    )
+
+
 def _render_column(name: str, items: list[str]) -> str:
-    cards = "".join(_render_board_card(name, item) for item in items)
-    if not cards:
-        cards = '<p class="empty">—</p>'
+    if name == "Done":
+        cards = _render_done_chips(items)
+    else:
+        cards = "".join(_render_board_card(name, item) for item in items)
+        if not cards:
+            cards = '<p class="empty">—</p>'
     return (
         f'<section class="col col-{name.lower()}">'
         f'<div class="col-head"><h3>{_esc(COLUMN_LABELS[name])}</h3>'
@@ -359,6 +379,10 @@ h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; backgrou
 .card.blocked { border-inline-start-color: var(--red); }
 .card-title { line-height: 1.7; }
 .meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+.phase-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.phase-chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+  color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; border-radius: 999px;
+  padding: 2px 9px; direction: ltr; unicode-bidi: isolate; }
 .tid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
   color: #475569; background: #eef2f7; border-radius: 4px; padding: 1px 5px; direction: ltr;
   display: inline-block; unicode-bidi: isolate; }

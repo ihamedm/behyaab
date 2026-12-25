@@ -22,6 +22,9 @@ SAMPLE_BOARD = """# Behyaab · Board
 
 ## Done
 - [P0.2] Backend skeleton · QwenWork · 2026-12-24 · main · tests pass
+- [P1.1] Persian normalizer · AgentX · 2026-12-25 · main · evidence
+- [P3.1] Catalogue · AgentX · 2026-12-25 · main · evidence
+- [P3.2] Seller page · AgentX · 2026-12-25 · main · evidence
 """
 
 SAMPLE_ROADMAP = """# Roadmap
@@ -103,6 +106,23 @@ def test_render_page_counts_and_phase_titles():
     assert "<b>y</b>" not in evil
     assert "&lt;b&gt;y&lt;/b&gt;" in evil
     assert "<i>z</i>" not in evil
+
+
+def test_done_column_shows_phase_chips_only():
+    page = render_page(SAMPLE_BOARD, SAMPLE_ROADMAP, SAMPLE_BACKLOG)
+    done_col = page.split('<section class="col col-done">')[1].split("</section>")[0]
+    assert '<span class="phase-chip" title="P0">P0 · ۱</span>' in done_col
+    assert '<span class="phase-chip" title="P1">P1 · ۱</span>' in done_col
+    assert '<span class="phase-chip" title="P3">P3 · ۲</span>' in done_col
+    assert "card-title" not in done_col
+    assert "Backend skeleton" not in done_col
+    assert "evidence" not in done_col
+
+    empty_done = render_page("## Done\n", SAMPLE_ROADMAP, SAMPLE_BACKLOG)
+    empty_col = empty_done.split('<section class="col col-done">')[1].split(
+        "</section>"
+    )[0]
+    assert '<p class="empty">—</p>' in empty_col
 
 
 def test_unknown_tasks_fall_back_to_english_text():
