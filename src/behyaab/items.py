@@ -1,0 +1,102 @@
+"""Items API: idempotent upsert, bulk upsert and delete by external_id."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+import psycopg
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, Field, field_validator
+
+from behyaab.db import get_db
+
+router = APIRouter(prefix="/collections/{collection_id}/items", tags=["items"])
+
+
+class ItemInput(BaseModel):
+    external_id: str = Field(min_length=1, max_length=512)
+    fields: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("external_id")
+    @classmethod
+    def strip_external_id(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("external_id must not be blank")
+        return value
+
+
+class BulkItems(BaseModel):
+    items: list[ItemInput] = Field(default_factory=list, max_length=1000)
+
+
+class ItemOut(BaseModel):
+    id: UUID
+    collection_id: UUID
+    external_id: str
+    fields: dict[str, Any]
+    content_hash: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+def _upsert(conn: psycopg.Connection, collection_id: UUID, item: ItemInput) -> ItemOut:
+    try:
+        row = conn.execute(
+            "INSERT INTO items (collection_id, external_id, fields)"
+            " VALUES (%s, %s, %s)"
+            " ON CONFLICT (collection_id, external_id) DO UPDATE"
+            " SET fields = EXCLUDED.fields, updated_at = now()"
+            " RETURNING id, collection_id, external_id, fields, content_hash,"
+            " created_at, updated_at",
+            (collection_id, item.external_id, Jsonb(item.fields)),
+        ).fetchone()
+    except psycopg.errors.ForeignKeyViolation as exc:
+        raise HTTPException(status_code=404, detail="collection not found") from exc
+    assert row is not None
+    return ItemOut(
+        id=row[0],
+        collection_id=row[1],
+        external_id=row[2],
+        fields=row[3],
+        content_hash=row[4],
+        created_at=row[5],
+        updated_at=row[6],
+    )
+
+
+@router.post("", response_model=ItemOut)
+def upsert_item(
+    collection_id: UUID,
+    item: ItemInput,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> ItemOut:
+    return _upsert(conn, collection_id, item)
+
+
+@router.post("/bulk", response_model=list[ItemOut])
+def bulk_upsert_items(
+    collection_id: UUID,
+    payload: BulkItems,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> list[ItemOut]:
+    with conn.transaction():
+        return [_upsert(conn, collection_id, item) for item in payload.items]
+
+
+@router.delete("/{external_id}", status_code=204)
+def delete_item(
+    collection_id: UUID,
+    external_id: str,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> None:
+    external_id = external_id.strip()
+    if not external_id:
+        raise HTTPException(status_code=422, detail="external_id must not be blank")
+    conn.execute(
+        "DELETE FROM items WHERE collection_id = %s AND external_id = %s",
+        (collection_id, external_id),
+    )

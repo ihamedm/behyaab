@@ -2,10 +2,11 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P1.4] Items API: upsert, delete, bulk · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: add items endpoints with idempotent upsert by external_id, delete and bulk
 
 ## Ready
 - [P1.5] Worker: hash, chunk, embed, retry, job status
+- [P1.6] Excel/CSV importer with column mapping
+- [P1.7] Freshness test
 ## Review (waiting for owner)
 
 ## Blocked
@@ -13,6 +14,7 @@
 - [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: finish background download of 3 quantized models, run benchmark and write ADR
 
 ## Done
+- [P1.4] Items API: upsert, delete, bulk · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/items.py (POST /collections/{id}/items upsert, POST /items/bulk, DELETE /items/{external_id}); tests/test_items_api.py 6 tests (suite 68 passed with pgvector); idempotent by external_id (same id, 1 row); verified via Docker API + Swagger UI in Chrome.
 - [P1.2] Data model and migrations with field flags · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · migrations/0001_initial_schema.sql (11 tables + pgvector vectors, field flags searchable/filterable/returned/restricted); src/behyaab/db.py migration runner wired into Dockerfile/compose; CI Postgres service; tests/test_db.py 9 tests (suite 53 passed).
 - [P0.1] Repository and agent files · QwenWork · 2026-12-24 · main · confirmed public via GitHub API (visibility=public, private=false, default_branch=main); Apache-2.0 LICENSE, README (en/fa), AGENTS.md + docs/DEVELOPMENT.md.
 - [P1.1] Persian normalizer · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/normalize.py (normalize_persian: ی/ک, ZWNJ, digits, diacritics) + tests/test_normalize.py (33 table cases + 4 tests; suite 44 passed; ruff clean).

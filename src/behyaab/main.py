@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from behyaab.config import settings
+from behyaab.items import router as items_router
 from behyaab.logging_config import setup_logging
 from behyaab.roadmap import roadmap_page
 
@@ -21,6 +22,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         debug=settings.debug,
     )
+    app.include_router(items_router)
 
     @app.get("/health")
     def health() -> dict:

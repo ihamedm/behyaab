@@ -1,0 +1,144 @@
+"""Integration tests for the items API against Postgres.
+
+Skipped unless BEHYAAB_TEST_DATABASE_URL points at a disposable database.
+"""
+
+import os
+import uuid
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from behyaab.db import apply_migrations, get_db
+from behyaab.main import create_app
+
+TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
+pytestmark = pytest.mark.skipif(
+    not TEST_DB_URL, reason="BEHYAAB_TEST_DATABASE_URL is not set"
+)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_db():
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        apply_migrations(conn)
+
+
+@pytest.fixture()
+def client():
+    app = create_app()
+
+    def override_get_db():
+        with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+            yield conn
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def _collection_id() -> str:
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        workspace_id = conn.execute(
+            "INSERT INTO workspaces (name) VALUES (gen_random_uuid()::text) RETURNING id"
+        ).fetchone()[0]
+        collection_id = conn.execute(
+            "INSERT INTO collections (workspace_id, name)"
+            " VALUES (%s, gen_random_uuid()::text) RETURNING id",
+            (workspace_id,),
+        ).fetchone()[0]
+    return str(collection_id)
+
+
+def _count_items(collection_id: str) -> int:
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        return conn.execute(
+            "SELECT count(*) FROM items WHERE collection_id = %s", (collection_id,)
+        ).fetchone()[0]
+
+
+def test_upsert_is_idempotent_by_external_id(client):
+    collection_id = _collection_id()
+    url = f"/collections/{collection_id}/items"
+    first = client.post(url, json={"external_id": "SKU-1", "fields": {"price": 100}})
+    assert first.status_code == 200
+    item = first.json()
+    assert item["external_id"] == "SKU-1"
+    assert item["fields"] == {"price": 100}
+
+    second = client.post(url, json={"external_id": " SKU-1 ", "fields": {"price": 120}})
+    assert second.status_code == 200
+    updated = second.json()
+    assert updated["id"] == item["id"]
+    assert updated["created_at"] == item["created_at"]
+    assert updated["fields"] == {"price": 120}
+    assert _count_items(collection_id) == 1
+
+
+def test_upsert_validates_body(client):
+    collection_id = _collection_id()
+    url = f"/collections/{collection_id}/items"
+    assert client.post(url, json={"external_id": "  "}).status_code == 422
+    assert client.post(url, json={"fields": {}}).status_code == 422
+    assert (
+        client.post(url, json={"external_id": "SKU-1", "fields": []}).status_code == 422
+    )
+    assert _count_items(collection_id) == 0
+
+
+def test_upsert_unknown_collection_returns_404(client):
+    response = client.post(
+        f"/collections/{uuid.uuid4()}/items",
+        json={"external_id": "SKU-1", "fields": {}},
+    )
+    assert response.status_code == 404
+
+
+def test_delete_by_external_id_is_idempotent(client):
+    collection_id = _collection_id()
+    url = f"/collections/{collection_id}/items"
+    client.post(url, json={"external_id": "SKU-1", "fields": {"name": "رگولاتور"}})
+    assert _count_items(collection_id) == 1
+
+    delete_url = f"{url}/SKU-1"
+    assert client.delete(delete_url).status_code == 204
+    assert client.delete(delete_url).status_code == 204
+    assert _count_items(collection_id) == 0
+
+
+def test_bulk_upsert_is_idempotent_and_deduplicates_batch(client):
+    collection_id = _collection_id()
+    bulk_url = f"/collections/{collection_id}/items/bulk"
+    payload = {
+        "items": [
+            {"external_id": "SKU-1", "fields": {"price": 100}},
+            {"external_id": "SKU-2", "fields": {"price": 200}},
+            {"external_id": "SKU-1", "fields": {"price": 150}},
+        ]
+    }
+    first = client.post(bulk_url, json=payload)
+    assert first.status_code == 200
+    rows = first.json()
+    assert len(rows) == 3
+    assert rows[0]["id"] == rows[2]["id"]
+    assert rows[2]["fields"] == {"price": 150}
+    assert _count_items(collection_id) == 2
+
+    second = client.post(
+        bulk_url,
+        json={"items": [{"external_id": "SKU-2", "fields": {"price": 250}}]},
+    )
+    assert second.status_code == 200
+    assert second.json()[0]["id"] == rows[1]["id"]
+    assert second.json()[0]["fields"] == {"price": 250}
+    assert _count_items(collection_id) == 2
+
+
+def test_bulk_unknown_collection_returns_404(client):
+    response = client.post(
+        f"/collections/{uuid.uuid4()}/items/bulk",
+        json={"items": [{"external_id": "SKU-1", "fields": {}}]},
+    )
+    assert response.status_code == 404

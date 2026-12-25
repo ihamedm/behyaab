@@ -6,6 +6,7 @@ applied in filename order, each once, recorded in ``schema_migrations``.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import psycopg
@@ -54,6 +55,14 @@ def migrate(database_url: str | None = None) -> list[str]:
         raise RuntimeError("BEHYAAB_DATABASE_URL is not set")
     with psycopg.connect(url) as conn:
         return apply_migrations(conn)
+
+
+def get_db() -> Iterator[psycopg.Connection]:
+    """Yield an autocommit connection for a request."""
+    if not settings.database_url:
+        raise RuntimeError("BEHYAAB_DATABASE_URL is not set")
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        yield conn
 
 
 if __name__ == "__main__":
