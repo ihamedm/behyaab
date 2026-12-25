@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from behyaab.api_keys import create_api_key
 from behyaab.db import apply_migrations, get_db
 from behyaab.main import create_app
 from behyaab.search import RRF_K, SearchRequest
@@ -153,6 +154,14 @@ class TestSearchDatabase:
         )
 
     @staticmethod
+    def _authorize(client, conn, collection_id: str, scopes=("search",)) -> None:
+        workspace_id = conn.execute(
+            "SELECT workspace_id FROM collections WHERE id = %s", (collection_id,)
+        ).fetchone()[0]
+        _, token = create_api_key(conn, workspace_id, "test", list(scopes))
+        client.headers["X-API-Key"] = token
+
+    @staticmethod
     def _text_chunk(conn, item_id, text: str, *, chunk_index: int = 0):
         return conn.execute(
             "INSERT INTO chunks (item_id, chunk_index, text) VALUES (%s, %s, %s)"
@@ -235,6 +244,7 @@ class TestSearchDatabase:
             [1.0, 0.0, 0.0],
             model="other/model",
         )
+        self._authorize(client, conn, collection_id)
         url = f"/collections/{collection_id}/search"
 
         response = client.post(url, json={"query": "رگولاتور", "mode": "vector"})
@@ -279,6 +289,7 @@ class TestSearchDatabase:
         collection_id = self._collection(
             conn, fields=[("name", "text", True, False, True, False)]
         )
+        self._authorize(client, conn, collection_id)
         url = f"/collections/{collection_id}/search"
 
         assert client.post(url, json={"query": "x", "mode": "vector"}).json() == []
@@ -346,6 +357,7 @@ class TestSearchDatabase:
             {"name": "خازن", "part_code": "NE555", "category": "other"},
             "خازن",
         )
+        self._authorize(client, conn, collection_id)
         url = f"/collections/{collection_id}/search"
 
         def search(query, **extra):
@@ -402,6 +414,7 @@ class TestSearchDatabase:
         collection_id = self._collection(
             conn, fields=[("name", "text", True, False, True, False)]
         )
+        self._authorize(client, conn, collection_id)
         url = f"/collections/{collection_id}/search"
         for filters in ({"name": "x"}, {"missing": "x"}):
             assert (
@@ -464,6 +477,7 @@ class TestSearchDatabase:
             [0.0, 1.0, 0.0],
             text="lm2596 ماژول",
         )
+        self._authorize(client, conn, collection_id)
         url = f"/collections/{collection_id}/search"
 
         vector = client.post(url, json={"query": "LM2596", "mode": "vector"})

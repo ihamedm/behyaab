@@ -134,3 +134,10 @@ Not finished: nothing.
 Next step: P2.4 API keys, scopes, restricted-field filtering.
 Problems: none.
 Commits: feat(search): fuse vector and lexical rankings with RRF [P2.3].
+
+## 2026-12-25 15:48 · opencode/deepseek-v4.1-flash-free · P2.4
+Did: added src/behyaab/api_keys.py (sha256-hashed bhk_ tokens with prefix, POST /workspaces/{id}/api-keys returns one-time token, DELETE revokes idempotently, X-API-Key APIKeyHeader dep requires active search-scope key, workspace ownership check returns 404 for foreign collections); search now requires search scope and lets `restricted` scope include restricted returned fields/filters, while public keys never receive restricted fields and get 422 on restricted filters; tests/test_api_keys.py 2 tests prove create/revoke/hash/validation, public key never receives restricted fields, private restricted scope sees/filters them, missing/bogus/revoked keys 401, no-search 403, foreign workspace 404. Existing search tests updated with workspace keys. Full suite 96 passed against pgvector. Rebuilt compose; live Swagger shows api-key endpoints, search lock/Authorize X-API-Key security verified in Chrome.
+Not finished: nothing.
+Next step: P2.5 API docs and Python/JS example.
+Problems: test cleanup added to keep shared test DB isolated.
+Commits: feat(api-keys): add hashed workspace keys with scopes and restricted-field filtering [P2.4].

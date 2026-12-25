@@ -6,6 +6,7 @@ import time
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
+from behyaab.api_keys import router as api_keys_router
 from behyaab.config import settings
 from behyaab.embeddings import Embedder
 from behyaab.items import router as items_router
@@ -26,6 +27,7 @@ def create_app(embedder: Embedder | None = None) -> FastAPI:
         debug=settings.debug,
     )
     app.state.embedder = embedder
+    app.include_router(api_keys_router)
     app.include_router(items_router)
     app.include_router(jobs_router)
     app.include_router(search_router)

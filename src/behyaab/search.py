@@ -12,6 +12,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from behyaab.api_keys import (
+    RESTRICTED_SCOPE,
+    ApiKeyContext,
+    require_search_key,
+)
 from behyaab.db import get_db
 from behyaab.embeddings import Embedder, create_embedder
 from behyaab.normalize import normalize_persian
@@ -59,11 +64,12 @@ def get_embedder(request: Request) -> Embedder:
 
 
 def _load_schema(
-    conn: psycopg.Connection, collection_id: UUID
+    conn: psycopg.Connection, collection_id: UUID, workspace_id: UUID
 ) -> dict[str, dict[str, Any]]:
     if (
         conn.execute(
-            "SELECT 1 FROM collections WHERE id = %s", (collection_id,)
+            "SELECT 1 FROM collections WHERE id = %s AND workspace_id = %s",
+            (collection_id, workspace_id),
         ).fetchone()
         is None
     ):
@@ -85,20 +91,30 @@ def _load_schema(
     }
 
 
-def _check_filters(schema: dict[str, dict[str, Any]], filters: dict[str, Any]) -> None:
+def _check_filters(
+    schema: dict[str, dict[str, Any]],
+    filters: dict[str, Any],
+    allow_restricted: bool,
+) -> None:
     for name in filters:
         meta = schema.get(name)
-        if meta is None or not meta["filterable"] or meta["restricted"]:
+        if (
+            meta is None
+            or not meta["filterable"]
+            or (meta["restricted"] and not allow_restricted)
+        ):
             raise HTTPException(
                 status_code=422, detail=f"filter not allowed on field: {name}"
             )
 
 
-def _returned_fields(schema: dict[str, dict[str, Any]]) -> set[str]:
+def _returned_fields(
+    schema: dict[str, dict[str, Any]], allow_restricted: bool
+) -> set[str]:
     return {
         name
         for name, meta in schema.items()
-        if meta["returned"] and not meta["restricted"]
+        if meta["returned"] and (allow_restricted or not meta["restricted"])
     }
 
 
@@ -227,11 +243,13 @@ def search_collection(
     collection_id: UUID,
     body: SearchRequest,
     request: Request,
+    key: Annotated[ApiKeyContext, Depends(require_search_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> list[SearchResult]:
-    schema = _load_schema(conn, collection_id)
-    _check_filters(schema, body.filters)
-    returned = _returned_fields(schema)
+    allow_restricted = RESTRICTED_SCOPE in key.scopes
+    schema = _load_schema(conn, collection_id, key.workspace_id)
+    _check_filters(schema, body.filters, allow_restricted)
+    returned = _returned_fields(schema, allow_restricted)
     if body.mode == "lexical":
         return _lexical_search(conn, collection_id, body, returned, body.limit)
     if body.mode == "vector":
