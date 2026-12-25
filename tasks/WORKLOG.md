@@ -22,3 +22,10 @@ Not finished: nothing.
 Next step: P0.4 CI (lint, tests, build, secret scanning).
 Problems: found an earlier untracked compose.yaml + docker/postgres-pgvector from a previous session; kept that layout, merged api healthcheck into it, removed my duplicate docker-compose.yml. Dockerfile needed README.md copied for hatchling metadata.
 Commits: feat(infra): Docker Compose stack api/worker/postgres [P0.3].
+
+## 2026-12-25 · QwenWork · P0.4
+Did: .github/workflows/ci.yml with 4 jobs (ruff lint+format, pytest, docker build, gitleaks); added ruff>=0.8 to dev group and regenerated uv.lock; local ruff clean, pytest 3 passed.
+Not finished: green run on GitHub not yet observed at write time.
+Next step: check CI run goes green on the push; then P0.5 ADRs.
+Problems: none.
+Commits: chore(ci): add lint/test/build/secret-scanning workflow [P0.4].

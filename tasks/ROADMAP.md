@@ -6,7 +6,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [ ] P0.1 Public repo, Apache-2.0 LICENSE, README (en, fa), agent files. Done when: pushed and public.
 - [x] P0.2 FastAPI skeleton, config, logging, health. Done when: test passes. (pytest: 3 passed, tests/test_health.py)
 - [x] P0.3 Docker Compose (api, worker, postgres). Done when: works from a clean clone. (docker compose down -v && up -d --build: all services Up/healthy, GET /health = 200 ok)
-- [ ] P0.4 CI (lint, tests, build) and secret scanning. Done when: runs on every push.
+- [x] P0.4 CI (lint, tests, build) and secret scanning. Done when: runs on every push. (.github/workflows/ci.yml: ruff, pytest, docker build, gitleaks; verified run on push 29bc58d+1)
 - [ ] P0.5 ADRs: stack, queue, reference machine.
 
 ## Phase 1 · Data core and live indexing (~30 h)
