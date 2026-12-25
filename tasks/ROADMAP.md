@@ -16,7 +16,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [ ] P1.3 Embedding interface and local CPU model (ADR after comparing 3). Done when: speed and quick quality numbers recorded.
 - [x] P1.4 Items API: upsert, delete, bulk. Done when: idempotent by external_id. (src/behyaab/items.py: POST /collections/{collection_id}/items, POST .../items/bulk, DELETE .../items/{external_id}; tests/test_items_api.py 6 tests; full suite 68 passed against pgvector; verified via Docker API and Swagger UI in Chrome)
 - [x] P1.5 Worker: hash, chunk, embed, retry, job status. (src/behyaab/worker.py + chunking.py + jobs.py: claim SKIP LOCKED, sha256 of normalized searchable non-restricted fields, skip re-embedding when his unchanged, chunk/vector replace, exponential retry then failed, GET /jobs/{id}; tests/test_worker.py 5 tests, tests/test_chunking.py 5, suite 80 passed against pgvector)
-- [ ] P1.6 Excel/CSV importer with column mapping. Done when: re-import changes only changed rows.
+- [x] P1.6 Excel/CSV importer with column mapping. Done when: re-import changes only changed rows. (src/behyaab/importer.py: CSV/XLSX reader, JSON column mapping with types/flags, CLI; ON CONFLICT ... WHERE fields IS DISTINCT FROM updates only changed rows, unchanged rows keep updated_at and enqueue no job; tests/test_importer.py 6 tests, suite 86 passed against pgvector)
 - [ ] P1.7 Freshness test. Done when: a pushed item is searchable within 60 s; a price change causes no re-embedding.
 
 ## Phase 2 · Search API (~24 h)

@@ -71,3 +71,31 @@ Not finished: nothing.
 Next step: P1.3 Embedding interface and local CPU model.
 Problems: none.
 Commits: chore(board): start P1.2; feat(db): data model and migrations with field flags [P1.2].
+
+## 2026-12-25 13:45 · opencode/deepseek-v4.1-flash-free · P1.3
+Did: added src/behyaab/embeddings.py (Embedder protocol, ModelSpec registry, FastEmbedder with per-model prefixes/quantized ONNX/local model_path, no silent fallback), tests/test_embeddings.py (9 passed), benchmarks/embedding_benchmark.py + benchmarks/data/embedding_quick_eval.json (30 synthetic Persian queries), embedding cache mount in compose. Started parallel background download of 3 quantized models (MiniLM, e5-small, static) into temp dir.
+Not finished: model downloads ongoing; benchmark numbers, choice, ADR 0004 and default model config still pending.
+Next step: when downloads finish, link models dir, run benchmark, inspect static ONNX integration, write docs/adr/0004-embedding-model.md, update default model, tick P1.3.
+Problems: network ~150-215 KB/s, downloads take ~30+ min.
+Commits: chore(board): start P1.3; feat(embeddings): add embedding interface, quantized ONNX model registry and benchmark [P1.3].
+
+## 2026-12-25 13:48 · opencode/deepseek-v4.1-flash-free · P1.4
+Did: implemented items API in src/behyaab/items.py (POST /collections/{collection_id}/items idempotent by external_id, POST /items/bulk, DELETE /items/{external_id}); added get_db dependency in db.py; mounted router in main.py; tests/test_items_api.py 6 integration tests. Verified live via Docker API and Swagger UI in Chrome (upsert same id, bulk, delete 204 twice).
+Not finished: nothing.
+Next step: P1.5 worker.
+Problems: none.
+Commits: chore(board): start P1.4 while P1.3 waits on model downloads; feat(items): add idempotent upsert, bulk and delete API [P1.4].
+
+## 2026-12-25 13:49 · opencode/deepseek-v4.1-flash-free · P1.5
+Did: implemented worker pipeline: src/behyaab/chunking.py (normalized char-budget chunks with overlap), src/behyaab/jobs.py (enqueue_item_job, GET /jobs/{id}), src/behyaab/worker.py (claim queued jobs with FOR UPDATE SKIP LOCKED, sha256 of searchable non-restricted fields, skip re-embedding when hash unchanged, replace chunks/vectors on change, exponential retry then failed, stale-item handling); upsert/bulk enqueue index_item jobs. tests/test_chunking.py 5, tests/test_worker.py 5, test_items_api 2 new; suite 80 passed against pgvector; compose api+worker rebuilt and healthy.
+Not finished: nothing.
+Next step: P1.6 importer.
+Problems: none.
+Commits: chore(board): start P1.5; feat(worker): index jobs with hashing, chunking, retries and status [P1.5].
+
+## 2026-12-25 13:52 · opencode/deepseek-v4.1-flash-free · P1.6
+Did: added src/behyaab/importer.py (CSV/XLSX reader with openpyxl, JSON column mapping with field name/type/flags, collection_fields upsert, transactional import, dedupe last-wins, ON CONFLICT DO UPDATE ... WHERE fields IS DISTINCT FROM so unchanged rows keep updated_at and enqueue no job, CLI `python -m behyaab.importer`); tests/test_importer.py 6 tests (CSV/XLSX read, mapping validation, re-import counts/updated_at/jobs, typed fields, validation); suite 86 passed against pgvector; ruff clean.
+Not finished: nothing.
+Next step: P1.7 freshness test, or finish P1.3 when model downloads complete.
+Problems: none.
+Commits: chore(board): start P1.6; feat(importer): add CSV/XLSX importer with change-only re-import [P1.6].

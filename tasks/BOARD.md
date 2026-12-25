@@ -2,10 +2,11 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P1.6] Excel/CSV importer with column mapping · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: parse CSV/XLSX with column mapping and only touch changed rows on re-import
 
 ## Ready
 - [P1.7] Freshness test
+- [P2.1] Vector search with filters
+- [P2.2] Lexical, trigram and part-code matching
 ## Review (waiting for owner)
 
 ## Blocked
@@ -13,6 +14,7 @@
 - [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: finish background download of 3 quantized models, run benchmark and write ADR
 
 ## Done
+- [P1.6] Excel/CSV importer with column mapping · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/importer.py (read CSV/XLSX, JSON column mapping with field flags/types, upsert collection_fields, ON CONFLICT ... WHERE fields IS DISTINCT FROM skips unchanged rows and enqueues jobs only for inserted/changed); CLI python -m behyaab.importer; tests/test_importer.py 6 tests (suite 86 passed against pgvector); openpyxl 3.1.5 dependency.
 - [P1.5] Worker: hash, chunk, embed, retry, job status · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/worker.py (claim FOR UPDATE SKIP LOCKED, searchable-field hash skip, delete/reinsert chunks+vectors with model id, retry backoff 5s/10s then failed), src/behyaab/chunking.py, src/behyaab/jobs.py (GET /jobs/{id}, enqueue index_item), item upsert/bulk enqueue jobs; tests/test_chunking.py 5 + tests/test_worker.py 5 + test_items_api 2 new; suite 80 passed against pgvector.
 - [P1.4] Items API: upsert, delete, bulk · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/items.py (POST /collections/{id}/items upsert, POST /items/bulk, DELETE /items/{external_id}); tests/test_items_api.py 6 tests (suite 68 passed with pgvector); idempotent by external_id (same id, 1 row); verified via Docker API + Swagger UI in Chrome.
 - [P1.2] Data model and migrations with field flags · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · migrations/0001_initial_schema.sql (11 tables + pgvector vectors, field flags searchable/filterable/returned/restricted); src/behyaab/db.py migration runner wired into Dockerfile/compose; CI Postgres service; tests/test_db.py 9 tests (suite 53 passed).
