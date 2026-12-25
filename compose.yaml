@@ -1,0 +1,46 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      BEHYAAB_ENV: production
+      BEHYAAB_DATABASE_URL: postgresql://behyaab:behyaab@postgres:5432/behyaab
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build: .
+    command: ["python", "-m", "behyaab.worker"]
+    environment:
+      BEHYAAB_ENV: production
+      BEHYAAB_DATABASE_URL: postgresql://behyaab:behyaab@postgres:5432/behyaab
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    build: ./docker/postgres-pgvector
+    environment:
+      POSTGRES_USER: behyaab
+      POSTGRES_PASSWORD: behyaab
+      POSTGRES_DB: behyaab
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U behyaab -d behyaab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

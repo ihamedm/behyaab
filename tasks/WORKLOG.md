@@ -15,3 +15,10 @@ Not finished: nothing.
 Next step: P0.3 Docker Compose (api, worker, postgres).
 Problems: uvicorn/starlette deprecation warning about httpx vs httpx2 in TestClient; harmless.
 Commits: chore(board): start P0.2; feat(api): FastAPI skeleton [P0.2].
+
+## 2026-12-25 · QwenWork · P0.3
+Did: Dockerfile (python:3.12-slim, pip install .), compose.yaml with api/worker/postgres (healthchecks, restart: unless-stopped), pgvector v0.8.0 image built from source on postgres:16, .dockerignore, placeholder worker entry (src/behyaab/worker.py, real pipeline in P1.5).
+Not finished: nothing.
+Next step: P0.4 CI (lint, tests, build, secret scanning).
+Problems: found an earlier untracked compose.yaml + docker/postgres-pgvector from a previous session; kept that layout, merged api healthcheck into it, removed my duplicate docker-compose.yml. Dockerfile needed README.md copied for hatchling metadata.
+Commits: feat(infra): Docker Compose stack api/worker/postgres [P0.3].
