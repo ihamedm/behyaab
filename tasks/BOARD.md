@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P2.1] Vector search with filters · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: search endpoint with pgvector cosine ranking, filterable fields, server-side field hiding
 
 ## Ready
-- [P2.1] Vector search with filters
 - [P2.2] Lexical, trigram and part-code matching
 - [P2.3] Hybrid fusion (RRF)
 ## Review (waiting for owner)
