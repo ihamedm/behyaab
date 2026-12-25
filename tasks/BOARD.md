@@ -2,7 +2,6 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P2.3] Hybrid fusion (RRF) · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: fuse vector and lexical rankings with RRF as default search mode
 
 ## Ready
 - [P2.4] API keys, scopes, restricted-field filtering
@@ -12,6 +11,7 @@
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
+- [P2.3] Hybrid fusion (RRF) · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py default mode=hybrid: fetches candidates (4x limit, min 50) from vector and lexical rankings and fuses with RRF k=60 (1/(60+rank)), deterministic id tiebreak; vector/lexical modes remain selectable; tests/test_search_api.py hybrid fusion test (RRF score math, order, limit, filters, restricted field hiding, single query embed, lexical makes no embed call); suite 94 passed against pgvector; live OpenAPI default mode=hybrid verified in Chrome.
 - [P2.2] Lexical, trigram and part-code matching · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py mode=lexical: normalized Persian words via Postgres FTS, word trigram fallback (>=0.45), exact (3x) and fuzzy (2x, >=0.45) code-field matching over searchable non-restricted code fields, JSONB filters and returned/restricted field hiding; migrations/0002_lexical_trigram.sql enables pg_trgm; tests/test_search_api.py 2 new tests (suite 93 passed against pgvector).
 - [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · benchmark 3 quantized ONNX models on M4: e5-small chosen (MRR 0.769, R@1 0.65, 812 docs/s, 1.33ms/query, 384 dim); MiniLM MRR 0.479; static MRR 0.700 (1024 dim, requires staged local path); docs/adr/0004-embedding-model.md; default settings embedding_model=Xenova/multilingual-e5-small; tests suite 91 passed against pgvector.
 - [P2.1] Vector search with filters · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py (POST /collections/{id}/search: embed query, pgvector cosine best-chunk ranking, model id isolation, filterable+non-restricted filters via JSONB containment, returns only returned+non-restricted fields), create_app(embedder=...) injection; tests/test_search_api.py 3 tests (unit SearchRequest + DB ranking/filters/field hiding/validation); suite 90 passed against pgvector.

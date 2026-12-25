@@ -127,3 +127,10 @@ Not finished: nothing.
 Next step: P2.3 hybrid fusion with RRF.
 Problems: fixed duplicate Doing header from previous board edit.
 Commits: feat(search): add lexical trigram and part-code matching [P2.2].
+
+## 2026-12-25 15:25 · opencode/deepseek-v4.1-flash-free · P2.3
+Did: added hybrid mode (default) to src/behyaab/search.py: fetch candidate lists from vector and lexical searches (limit*4, min 50), fuse with RRF k=60 (`1/(60+rank)` per list), deterministic UUID tiebreak, return top limit; keep mode=vector/lexical selectable; only hybrid/vector create embedder (one embed_query per hybrid request). Added tests/test_search_api.py hybrid test for RRF scores/order, single embed query, lexical no-embed assertion remains, limit/filters/restricted field hiding; existing vector tests pin mode=vector. Full suite 94 passed against pgvector. Rebuilt compose; live /openapi.json shows mode default hybrid enum [hybrid, vector, lexical], verified in Chrome Swagger.
+Not finished: nothing.
+Next step: P2.4 API keys, scopes, restricted-field filtering.
+Problems: none.
+Commits: feat(search): fuse vector and lexical rankings with RRF [P2.3].

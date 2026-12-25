@@ -1,4 +1,4 @@
-"""Search over a collection: vector + lexical modes with field filtering."""
+"""Search over a collection: hybrid, vector and lexical modes with field filtering."""
 
 from __future__ import annotations
 
@@ -23,12 +23,16 @@ FilterValue = str | int | float | bool
 # Matching only a standalone conjunction would return almost every item.
 _STOP_WORDS = {"و"}
 
+RRF_K = 60
+HYBRID_CANDIDATE_FACTOR = 4
+HYBRID_MIN_CANDIDATES = 50
+
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     filters: dict[str, FilterValue] = Field(default_factory=dict)
     limit: int = Field(default=10, ge=1, le=100)
-    mode: Literal["vector", "lexical"] = "vector"
+    mode: Literal["hybrid", "vector", "lexical"] = "hybrid"
 
     @field_validator("query")
     @classmethod
@@ -113,6 +117,7 @@ def _vector_search(
     body: SearchRequest,
     embedder: Embedder,
     returned: set[str],
+    limit: int,
 ) -> list[SearchResult]:
     vector = json.dumps([float(value) for value in embedder.embed_query(body.query)])
     where = ["i.collection_id = %s", "v.model = %s"]
@@ -120,7 +125,7 @@ def _vector_search(
     if body.filters:
         where.append("i.fields @> %s::jsonb")
         params.append(Jsonb(body.filters))
-    params.extend([vector, body.limit])
+    params.extend([vector, limit])
     rows = conn.execute(
         "WITH scored AS ("
         " SELECT DISTINCT ON (i.id) i.id, i.external_id, i.fields,"
@@ -143,6 +148,7 @@ def _lexical_search(
     collection_id: UUID,
     body: SearchRequest,
     returned: set[str],
+    limit: int,
 ) -> list[SearchResult]:
     normalized = normalize_persian(body.query).lower()
     tokens = list(dict.fromkeys(re.findall(r"\w+", normalized)))
@@ -196,10 +202,24 @@ def _lexical_search(
             code_terms,
             normalized,
             collection_id,
-            body.limit,
+            limit,
         ),
     ).fetchall()
     return [_result(row, returned) for row in rows]
+
+
+def _rrf_fuse(ranked_lists: list[list[SearchResult]], limit: int) -> list[SearchResult]:
+    scores: dict[UUID, float] = {}
+    by_id: dict[UUID, SearchResult] = {}
+    for ranked in ranked_lists:
+        for rank, result in enumerate(ranked, start=1):
+            by_id.setdefault(result.id, result)
+            scores[result.id] = scores.get(result.id, 0.0) + 1.0 / (RRF_K + rank)
+    ordered = sorted(by_id.values(), key=lambda item: (-scores[item.id], str(item.id)))
+    return [
+        result.model_copy(update={"score": scores[result.id]})
+        for result in ordered[:limit]
+    ]
 
 
 @router.post("", response_model=list[SearchResult])
@@ -213,5 +233,23 @@ def search_collection(
     _check_filters(schema, body.filters)
     returned = _returned_fields(schema)
     if body.mode == "lexical":
-        return _lexical_search(conn, collection_id, body, returned)
-    return _vector_search(conn, collection_id, body, get_embedder(request), returned)
+        return _lexical_search(conn, collection_id, body, returned, body.limit)
+    if body.mode == "vector":
+        return _vector_search(
+            conn, collection_id, body, get_embedder(request), returned, body.limit
+        )
+    candidate_limit = max(body.limit * HYBRID_CANDIDATE_FACTOR, HYBRID_MIN_CANDIDATES)
+    return _rrf_fuse(
+        [
+            _vector_search(
+                conn,
+                collection_id,
+                body,
+                get_embedder(request),
+                returned,
+                candidate_limit,
+            ),
+            _lexical_search(conn, collection_id, body, returned, candidate_limit),
+        ],
+        body.limit,
+    )

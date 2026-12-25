@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from behyaab.db import apply_migrations, get_db
 from behyaab.main import create_app
-from behyaab.search import SearchRequest
+from behyaab.search import RRF_K, SearchRequest
 
 TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
 requires_db = pytest.mark.skipif(
@@ -50,6 +50,7 @@ def test_search_request_strips_query_and_validates_fields():
     assert request.query == "رگولاتور"
     assert request.filters == {"price": 100}
     assert request.mode == "lexical"
+    assert SearchRequest.model_validate({"query": "x"}).mode == "hybrid"
     for bad in (
         {"query": "   "},
         {"query": ""},
@@ -138,11 +139,12 @@ class TestSearchDatabase:
         *,
         model: str = "fake/model",
         chunk_index: int = 0,
+        text: str | None = None,
     ):
         chunk_id = conn.execute(
             "INSERT INTO chunks (item_id, chunk_index, text) VALUES (%s, %s, %s)"
             " RETURNING id",
-            (item_id, chunk_index, str(item_id)),
+            (item_id, chunk_index, str(item_id) if text is None else text),
         ).fetchone()[0]
         conn.execute(
             "INSERT INTO vectors (chunk_id, model, embedding)"
@@ -185,13 +187,14 @@ class TestSearchDatabase:
         vector: list[float],
         *,
         model: str = "fake/model",
+        text: str | None = None,
     ):
         item_id = conn.execute(
             "INSERT INTO items (collection_id, external_id, fields)"
             " VALUES (%s, %s, %s) RETURNING id",
             (collection_id, external_id, json.dumps(fields)),
         ).fetchone()[0]
-        cls._chunk(conn, item_id, vector, model=model)
+        cls._chunk(conn, item_id, vector, model=model, text=text)
         return item_id
 
     def test_vector_search_orders_scores_filters_and_hides_fields(self, client, conn):
@@ -234,7 +237,7 @@ class TestSearchDatabase:
         )
         url = f"/collections/{collection_id}/search"
 
-        response = client.post(url, json={"query": "رگولاتور"})
+        response = client.post(url, json={"query": "رگولاتور", "mode": "vector"})
         assert response.status_code == 200
         results = response.json()
         assert [row["external_id"] for row in results] == ["SKU-1", "SKU-2", "SKU-3"]
@@ -248,12 +251,15 @@ class TestSearchDatabase:
         }
         assert client.app.state.embedder.queries == ["رگولاتور"]
 
-        limited = client.post(url, json={"query": "رگولاتور", "limit": 2})
+        limited = client.post(
+            url, json={"query": "رگولاتور", "mode": "vector", "limit": 2}
+        )
         assert limited.status_code == 200
         assert [row["external_id"] for row in limited.json()] == ["SKU-1", "SKU-2"]
 
         filtered = client.post(
-            url, json={"query": "رگولاتور", "filters": {"category": "eq"}}
+            url,
+            json={"query": "رگولاتور", "mode": "vector", "filters": {"category": "eq"}},
         )
         assert filtered.status_code == 200
         assert [row["external_id"] for row in filtered.json()] == ["SKU-1", "SKU-2"]
@@ -262,6 +268,7 @@ class TestSearchDatabase:
             url,
             json={
                 "query": "رگولاتور",
+                "mode": "vector",
                 "filters": {"category": "eq", "price": 100},
             },
         )
@@ -274,7 +281,7 @@ class TestSearchDatabase:
         )
         url = f"/collections/{collection_id}/search"
 
-        assert client.post(url, json={"query": "x"}).json() == []
+        assert client.post(url, json={"query": "x", "mode": "vector"}).json() == []
         for filters in (
             {"name": "x"},
             {"unknown": "x"},
@@ -412,3 +419,87 @@ class TestSearchDatabase:
             ).status_code
             == 404
         )
+
+    def test_hybrid_rrf_fuses_vector_and_lexical_rankings(self, client, conn):
+        collection_id = self._collection(
+            conn,
+            fields=[
+                ("name", "text", True, False, True, False),
+                ("part_code", "code", True, False, True, False),
+                ("category", "text", False, True, True, False),
+                ("secret", "text", True, False, True, True),
+            ],
+        )
+        self._item(
+            conn,
+            collection_id,
+            "SEM-1",
+            {
+                "name": "منبع تغذیه",
+                "part_code": "NE555",
+                "category": "eq",
+                "secret": "s",
+            },
+            [1.0, 0.0, 0.0],
+            text="منبع تغذیه",
+        )
+        self._item(
+            conn,
+            collection_id,
+            "CODE-1",
+            {
+                "name": "رگولاتور",
+                "part_code": "LM2596",
+                "category": "eq",
+                "secret": "s",
+            },
+            [0.8, 0.6, 0.0],
+            text="رگولاتور",
+        )
+        self._item(
+            conn,
+            collection_id,
+            "TEXT-1",
+            {"name": "LM2596 ماژول", "part_code": "AMS1117", "category": "other"},
+            [0.0, 1.0, 0.0],
+            text="lm2596 ماژول",
+        )
+        url = f"/collections/{collection_id}/search"
+
+        vector = client.post(url, json={"query": "LM2596", "mode": "vector"})
+        assert vector.status_code == 200
+        assert [row["external_id"] for row in vector.json()] == [
+            "SEM-1",
+            "CODE-1",
+            "TEXT-1",
+        ]
+        lexical = client.post(url, json={"query": "LM2596", "mode": "lexical"})
+        assert lexical.status_code == 200
+        assert [row["external_id"] for row in lexical.json()] == ["CODE-1", "TEXT-1"]
+        assert client.app.state.embedder.queries == ["LM2596"]
+
+        hybrid = client.post(url, json={"query": "LM2596"})
+        assert hybrid.status_code == 200
+        rows = hybrid.json()
+        assert [row["external_id"] for row in rows] == ["CODE-1", "TEXT-1", "SEM-1"]
+        expected = {
+            "CODE-1": 1 / (RRF_K + 2) + 1 / (RRF_K + 1),
+            "TEXT-1": 1 / (RRF_K + 3) + 1 / (RRF_K + 2),
+            "SEM-1": 1 / (RRF_K + 1),
+        }
+        for row in rows:
+            assert row["score"] == pytest.approx(expected[row["external_id"]])
+        assert rows[0]["fields"] == {
+            "name": "رگولاتور",
+            "part_code": "LM2596",
+            "category": "eq",
+        }
+        assert client.app.state.embedder.queries == ["LM2596", "LM2596"]
+
+        limited = client.post(url, json={"query": "LM2596", "limit": 1})
+        assert [row["external_id"] for row in limited.json()] == ["CODE-1"]
+
+        filtered = client.post(
+            url, json={"query": "LM2596", "filters": {"category": "other"}}
+        )
+        assert [row["external_id"] for row in filtered.json()] == ["TEXT-1"]
