@@ -2,6 +2,7 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P2.5] API docs and a Python/JS example · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: write docs/API.md and runnable Python/JS search examples
 
 ## Ready
 
