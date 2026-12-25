@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P1.6] Excel/CSV importer with column mapping · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: parse CSV/XLSX with column mapping and only touch changed rows on re-import
 
 ## Ready
-- [P1.6] Excel/CSV importer with column mapping
 - [P1.7] Freshness test
 ## Review (waiting for owner)
 
