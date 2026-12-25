@@ -64,3 +64,10 @@ Not finished: nothing.
 Next step: P1.2 Data model and migrations with field flags.
 Problems: none.
 Commits: chore(board): close P0.1 [P0.1].
+
+## 2026-12-25 · opencode/deepseek-v4.1-flash-free · P1.2
+Did: added migrations/0001_initial_schema.sql (workspaces, collections, collection_fields with searchable/filterable/returned/restricted flags, items, chunks, vectors vector type, sources, jobs queue, api_keys, roles, events); src/behyaab/db.py runner with schema_migrations + advisory lock, CLI `python -m behyaab.db migrate`; BEHYAAB_DATABASE_URL config; psycopg[binary] dependency; Dockerfile/compose run migrations on startup; CI test job gets pgvector service; tests/test_db.py (9 integration tests, skip without BEHYAAB_TEST_DATABASE_URL).
+Not finished: nothing.
+Next step: P1.3 Embedding interface and local CPU model.
+Problems: none.
+Commits: chore(board): start P1.2; feat(db): data model and migrations with field flags [P1.2].

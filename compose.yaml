@@ -21,7 +21,7 @@ services:
 
   worker:
     build: .
-    command: ["python", "-m", "behyaab.worker"]
+    command: ["sh", "-c", "python -m behyaab.db migrate && exec python -m behyaab.worker"]
     environment:
       BEHYAAB_ENV: production
       BEHYAAB_DATABASE_URL: postgresql://behyaab:behyaab@postgres:5432/behyaab

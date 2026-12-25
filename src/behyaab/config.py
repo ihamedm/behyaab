@@ -18,6 +18,7 @@ class Settings:
     log_level: str = "INFO"
     debug: bool = False
     tasks_dir: str = ""
+    database_url: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -27,6 +28,7 @@ class Settings:
             log_level=os.environ.get("BEHYAAB_LOG_LEVEL", "INFO").upper(),
             debug=_bool("BEHYAAB_DEBUG"),
             tasks_dir=os.environ.get("BEHYAAB_TASKS_DIR", ""),
+            database_url=os.environ.get("BEHYAAB_DATABASE_URL", ""),
         )
 
 

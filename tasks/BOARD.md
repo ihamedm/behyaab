@@ -1,18 +1,19 @@
 # Behyaab · Board
 
 ## Doing (max 1)
-<!-- card: - [P1.2] title · agent · started · branch · Next step: ... -->
-- [P1.2] Data model and migrations with field flags · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: schema + migration runner + field flags
+<!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
 
 ## Ready
 - [P1.3] Embedding interface and local CPU model
 - [P1.4] Items API: upsert, delete, bulk
+- [P1.5] Worker: hash, chunk, embed, retry, job status
 ## Review (waiting for owner)
 
 ## Blocked
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
+- [P1.2] Data model and migrations with field flags · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · migrations/0001_initial_schema.sql (11 tables + pgvector vectors, field flags searchable/filterable/returned/restricted); src/behyaab/db.py migration runner wired into Dockerfile/compose; CI Postgres service; tests/test_db.py 9 tests (suite 53 passed).
 - [P0.1] Repository and agent files · QwenWork · 2026-12-24 · main · confirmed public via GitHub API (visibility=public, private=false, default_branch=main); Apache-2.0 LICENSE, README (en/fa), AGENTS.md + docs/DEVELOPMENT.md.
 - [P1.1] Persian normalizer · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/normalize.py (normalize_persian: ی/ک, ZWNJ, digits, diacritics) + tests/test_normalize.py (33 table cases + 4 tests; suite 44 passed; ruff clean).
 - [P0.6] Persian roadmap page · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · GET /roadmap renders board, phases and backlog live in Persian (tests/test_roadmap.py: 7 passed); verified visually in Chrome via Docker; added tasks/README.md and docs/DEVELOPMENT.md rules; root md files moved to docs/.

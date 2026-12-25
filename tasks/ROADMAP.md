@@ -12,7 +12,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 
 ## Phase 1 · Data core and live indexing (~30 h)
 - [x] P1.1 Persian normalizer. Done when: table-driven tests cover ی/ک, ZWNJ, digits, diacritics. (src/behyaab/normalize.py; tests/test_normalize.py: 33 table cases + 4 tests; full suite 44 passed; ruff clean)
-- [ ] P1.2 Data model and migrations with field flags.
+- [x] P1.2 Data model and migrations with field flags. (migrations/0001_initial_schema.sql: workspaces/collections/collection_fields/items/chunks/vectors/sources/jobs/api_keys/roles/events; field flags searchable/filterable/returned/restricted; tests/test_db.py 9 passed against pgvector; suite 53 passed; applied on compose startup)
 - [ ] P1.3 Embedding interface and local CPU model (ADR after comparing 3). Done when: speed and quick quality numbers recorded.
 - [ ] P1.4 Items API: upsert, delete, bulk. Done when: idempotent by external_id.
 - [ ] P1.5 Worker: hash, chunk, embed, retry, job status.
