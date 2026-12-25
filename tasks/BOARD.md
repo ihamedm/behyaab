@@ -2,15 +2,15 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: compare 3 CPU embedding models (speed + quick Persian quality), write ADR
+- [P1.4] Items API: upsert, delete, bulk · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: add items endpoints with idempotent upsert by external_id, delete and bulk
 
 ## Ready
-- [P1.4] Items API: upsert, delete, bulk
 - [P1.5] Worker: hash, chunk, embed, retry, job status
 ## Review (waiting for owner)
 
 ## Blocked
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
+- [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: finish background download of 3 quantized models, run benchmark and write ADR
 
 ## Done
 - [P1.2] Data model and migrations with field flags · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · migrations/0001_initial_schema.sql (11 tables + pgvector vectors, field flags searchable/filterable/returned/restricted); src/behyaab/db.py migration runner wired into Dockerfile/compose; CI Postgres service; tests/test_db.py 9 tests (suite 53 passed).
