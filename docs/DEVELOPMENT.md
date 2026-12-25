@@ -30,6 +30,17 @@ hand. Therefore:
   file format — never leave the board in a shape the page cannot parse.
 - The page is read-only for users; do not add write endpoints to it.
 
+## Visual verification and local stack
+
+- The agent has full access to the owner's Chrome through the OpenCode browser
+  plugin. Every task with a visible result (pages, widgets, UI, docs previews)
+  must be visually tested in the browser before it is marked done, and the
+  owner should be able to see the result in their browser.
+- The agent is authorized to run Docker and `docker compose` on the owner's
+  machine to build, start, stop and inspect the stack for development and
+  verification. Do not ask the owner to run it just to see the result; the
+  agent runs it and shares the URL/tab.
+
 ## Working rules (summary; AGENTS.md has the full protocol)
 
 - Conventional Commits with `[P*.task]` tag; push after every working step.

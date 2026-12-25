@@ -56,3 +56,5 @@ If push fails, stop and write the reason on the card.
 - Every change to retrieval reports metrics before and after (once Phase 4 exists).
 - New ideas go to `tasks/BACKLOG.md`. Changing the stack needs an ADR and the owner's approval.
 - Every task-state change updates `tasks/BOARD.md` / `tasks/ROADMAP.md` / `tasks/BACKLOG.md` in the same commit as the work; the `/roadmap` page is generated from them and is never edited by hand.
+- You have full access to the owner's Chrome through the OpenCode browser plugin: tasks with a visible result must be visually verified in the browser before being marked done, so the owner can see the result there.
+- You are authorized to run Docker and `docker compose` on the owner's machine (build, start, stop, logs) for development and verification; run the stack yourself instead of asking the owner to run it.
