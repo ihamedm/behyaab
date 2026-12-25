@@ -20,6 +20,7 @@ def test_settings_defaults():
     settings = Settings.from_env()
     assert settings.app_name == "behyaab"
     assert settings.log_level == "INFO"
+    assert settings.embedding_model == "Xenova/multilingual-e5-small"
 
 
 def test_settings_from_env(monkeypatch):

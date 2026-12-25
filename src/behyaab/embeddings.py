@@ -25,6 +25,7 @@ class ModelSpec:
     pooling: str = "mean"
     query_prefix: str = ""
     document_prefix: str = ""
+    requires_local_path: bool = False
 
 
 # Quantized ONNX models (~110 MB each) keep first-run downloads and RAM low on
@@ -41,6 +42,15 @@ MODEL_SPECS: dict[str, ModelSpec] = {
         model_file="onnx/model_quantized.onnx",
         query_prefix="query: ",
         document_prefix="passage: ",
+    ),
+    # Its HF repo keeps the tokenizer under 0_StaticEmbedding/ without a root
+    # tokenizer_config.json, so it only loads from a staged local model_path.
+    "sentence-transformers/static-similarity-mrl-multilingual-v1": ModelSpec(
+        dimensions=1024,
+        source="sentence-transformers/static-similarity-mrl-multilingual-v1",
+        model_file="onnx/model_quantized.onnx",
+        pooling="disabled",
+        requires_local_path=True,
     ),
 }
 
@@ -121,6 +131,10 @@ class FastEmbedder:
         )
         if metadata is None:
             raise ValueError(f"unsupported embedding model: {name}")
+        if spec is not None and spec.requires_local_path and model_path is None:
+            raise ValueError(
+                f"model {name} requires a local model_path with staged tokenizer files"
+            )
         kwargs: dict = {"model_name": name}
         resolved_cache = cache_dir or settings.embedding_cache_dir or None
         if resolved_cache:

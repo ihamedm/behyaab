@@ -11,9 +11,9 @@
 
 ## Blocked
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
-- [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: finish background download of 3 quantized models, run benchmark and write ADR
 
 ## Done
+- [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · benchmark 3 quantized ONNX models on M4: e5-small chosen (MRR 0.769, R@1 0.65, 812 docs/s, 1.33ms/query, 384 dim); MiniLM MRR 0.479; static MRR 0.700 (1024 dim, requires staged local path); docs/adr/0004-embedding-model.md; default settings embedding_model=Xenova/multilingual-e5-small; tests suite 91 passed against pgvector.
 - [P2.1] Vector search with filters · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py (POST /collections/{id}/search: embed query, pgvector cosine best-chunk ranking, model id isolation, filterable+non-restricted filters via JSONB containment, returns only returned+non-restricted fields), create_app(embedder=...) injection; tests/test_search_api.py 3 tests (unit SearchRequest + DB ranking/filters/field hiding/validation); suite 90 passed against pgvector.
 - [P1.7] Freshness test · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · tests/test_freshness.py: pushes item through API, worker indexes with fake embedder, SQL vector search finds it in <60s, price-only upsert triggers worker but makes no new embedding call and keeps same chunks/content_hash; suite 87 passed against pgvector.
 - [P1.6] Excel/CSV importer with column mapping · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/importer.py (read CSV/XLSX, JSON column mapping with field flags/types, upsert collection_fields, ON CONFLICT ... WHERE fields IS DISTINCT FROM skips unchanged rows and enqueues jobs only for inserted/changed); CLI python -m behyaab.importer; tests/test_importer.py 6 tests (suite 86 passed against pgvector); openpyxl 3.1.5 dependency.

@@ -1,0 +1,48 @@
+{
+  "machine": "Darwin arm64 arm",
+  "python": "3.12.6",
+  "results": [
+    {
+      "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dimensions": 384,
+      "documents": 30,
+      "queries": 20,
+      "model_load_seconds": 0.351,
+      "docs_per_second": 879.96,
+      "ms_per_doc": 1.14,
+      "ms_per_query": 1.14,
+      "recall_at_1": 0.35,
+      "recall_at_3": 0.5,
+      "recall_at_5": 0.65,
+      "mrr": 0.4786
+    },
+    {
+      "model": "Xenova/multilingual-e5-small",
+      "dimensions": 384,
+      "documents": 30,
+      "queries": 20,
+      "model_load_seconds": 0.213,
+      "docs_per_second": 811.75,
+      "ms_per_doc": 1.23,
+      "ms_per_query": 1.33,
+      "recall_at_1": 0.65,
+      "recall_at_3": 0.9,
+      "recall_at_5": 0.9,
+      "mrr": 0.7688
+    },
+    {
+      "model": "sentence-transformers/static-similarity-mrl-multilingual-v1",
+      "dimensions": 1024,
+      "documents": 30,
+      "queries": 20,
+      "model_load_seconds": 0.063,
+      "docs_per_second": 8141.2,
+      "ms_per_doc": 0.12,
+      "ms_per_query": 0.13,
+      "recall_at_1": 0.55,
+      "recall_at_3": 0.8,
+      "recall_at_5": 0.9,
+      "mrr": 0.6997
+    }
+  ]
+}

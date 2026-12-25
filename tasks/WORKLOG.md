@@ -113,3 +113,10 @@ Not finished: Docker/Swagger visual check pending; model downloads restarted wit
 Next step: P2.2 lexical/trigram/part-code search, then finish P1.3 benchmark/ADR when model files complete.
 Problems: git push to GitHub timed out earlier due slow/flaky network; retry after commit.
 Commits: chore(board): start P2.1; feat(search): add filtered vector search API [P2.1].
+
+## 2026-12-25 14:04 · opencode/deepseek-v4.1-flash-free · P1.3
+Did: finished downloads of three quantized ONNX models into temp staging (restarted stalled curls), ran benchmarks/embedding_benchmark.py on Mac M4 (30 synthetic docs/20 Persian queries): e5-small MRR 0.7688/R@1 0.65/812 docs/s/1.33ms query/384d; static MRL MRR 0.6997/0.55/8141 docs/s/0.13ms/1024d (needs staged tokenizer path); MiniLM MRR 0.4786/0.35/880 docs/s/1.14ms/384d. Chose Xenova/multilingual-e5-small as default; added docs/adr/0004-embedding-model.md, benchmark results JSON, config default, requires_local_path guard for static spec and tests.
+Not finished: nothing.
+Next step: P2.2 lexical/trigram/part-code matching (P2.1 already done).
+Problems: none.
+Commits: feat(embeddings): finish model benchmark and choose e5-small [P1.3].

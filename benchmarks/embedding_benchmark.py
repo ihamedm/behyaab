@@ -23,6 +23,7 @@ DATA_PATH = ROOT / "benchmarks" / "data" / "embedding_quick_eval.json"
 DEFAULT_MODELS = [
     "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
     "Xenova/multilingual-e5-small",
+    "sentence-transformers/static-similarity-mrl-multilingual-v1",
 ]
 
 

@@ -168,3 +168,11 @@ def test_quantized_model_registration_prefixes_and_local_path(monkeypatch):
     # A second embedder must not register the same model twice.
     FastEmbedder("Xenova/multilingual-e5-small")
     assert len(FakeCustomEmbedding.calls) == 1
+
+
+def test_static_model_requires_local_model_path(monkeypatch):
+    FakeCustomEmbedding.reset()
+    monkeypatch.setattr("fastembed.TextEmbedding", FakeCustomEmbedding)
+    with pytest.raises(ValueError, match="requires a local model_path"):
+        FastEmbedder("sentence-transformers/static-similarity-mrl-multilingual-v1")
+    assert FakeCustomEmbedding.instances == []

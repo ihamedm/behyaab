@@ -20,7 +20,7 @@ class Settings:
     debug: bool = False
     tasks_dir: str = ""
     database_url: str = ""
-    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    embedding_model: str = "Xenova/multilingual-e5-small"
     embedding_cache_dir: str = ""
 
     @classmethod
@@ -34,7 +34,7 @@ class Settings:
             database_url=os.environ.get("BEHYAAB_DATABASE_URL", ""),
             embedding_model=os.environ.get(
                 "BEHYAAB_EMBEDDING_MODEL",
-                "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                "Xenova/multilingual-e5-small",
             ),
             embedding_cache_dir=os.environ.get(
                 "BEHYAAB_EMBEDDING_CACHE_DIR",
