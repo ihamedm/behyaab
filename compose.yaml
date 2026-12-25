@@ -12,6 +12,7 @@ services:
         condition: service_healthy
     volumes:
       - ./tasks:/app/tasks:ro
+      - model_cache:/root/.cache
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
@@ -28,6 +29,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - model_cache:/root/.cache
     restart: unless-stopped
 
   postgres:
@@ -47,3 +50,4 @@ services:
 
 volumes:
   pgdata:
+  model_cache:

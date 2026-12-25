@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 
 def _bool(name: str, default: bool = False) -> bool:
@@ -19,6 +20,8 @@ class Settings:
     debug: bool = False
     tasks_dir: str = ""
     database_url: str = ""
+    embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    embedding_cache_dir: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -29,6 +32,14 @@ class Settings:
             debug=_bool("BEHYAAB_DEBUG"),
             tasks_dir=os.environ.get("BEHYAAB_TASKS_DIR", ""),
             database_url=os.environ.get("BEHYAAB_DATABASE_URL", ""),
+            embedding_model=os.environ.get(
+                "BEHYAAB_EMBEDDING_MODEL",
+                "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            ),
+            embedding_cache_dir=os.environ.get(
+                "BEHYAAB_EMBEDDING_CACHE_DIR",
+                str(Path.home() / ".cache" / "behyaab" / "embeddings"),
+            ),
         )
 
 
