@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P2.3] Hybrid fusion (RRF) · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: fuse vector and lexical rankings with RRF as default search mode
 
 ## Ready
-- [P2.3] Hybrid fusion (RRF)
 - [P2.4] API keys, scopes, restricted-field filtering
 ## Review (waiting for owner)
 
