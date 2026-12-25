@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P1.7] Freshness test · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: end-to-end test that a pushed item becomes vector-searchable under 60s and a price-only change does not re-embed
 
 ## Ready
-- [P1.7] Freshness test
 - [P2.1] Vector search with filters
 - [P2.2] Lexical, trigram and part-code matching
+- [P2.3] Hybrid fusion (RRF)
 ## Review (waiting for owner)
 
 ## Blocked
