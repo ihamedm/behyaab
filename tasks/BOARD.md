@@ -2,15 +2,18 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P3.1] Synthetic catalogue (20k+ parts) shaped like the real Excel · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: generate deterministic 21k-part Persian shop catalogue with importer mapping (provisional schema from PROPOSAL example)
 
 ## Ready
+- [P3.2] Seller search page: name, part number, shelf, purchase price, sale price
+- [P3.3] Sale price rules in code (markup, rounding), by role
+- [P3.4] Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text
 
 ## Review (waiting for owner)
 
 ## Blocked
 
 ## Done
+- [P3.1] Synthetic catalogue (20k+ parts) shaped like the real Excel · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/catalogue.py generates deterministic 21,000-part Persian electronics catalogue (30 families, unique SKU-000001..SKU-021000, shelf/stock/in-stock/prices, restricted purchase_price, sale_price) plus importer mapping and CSV/XLSX writer; tests/test_catalogue.py 3 tests (determinism/20k+/hero 78L05 B-14 & AMS1117-5.0 C-03, CSV+XLSX+mapping, DB import flags/values); suite 99 passed against pgvector; generated 8.3MB CSV + mapping at temp path. Schema provisional from PROPOSAL example pending owner Excel sample.
 - [P2.5] API docs and a Python/JS example · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · docs/API.md (auth + key scopes/create/revoke, search body/modes/filters/RRF/Persian lexical/code matching/restricted rules, items/bulk/delete, jobs/errors, curl examples); examples/search.py (stdlib urllib) and examples/search.js (Node fetch) print JSON search results with X-API-Key; README links en/fa; verified python py_compile + --help, node --check, full suite 63 passed/33 skipped without DB; docs/API.md shown in file panel.
 - [P2.4] API keys, scopes, restricted-field filtering · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/api_keys.py: hashed (sha256) bhk_ tokens stored with prefix, POST /workspaces/{id}/api-keys returns token once, DELETE revokes idempotently, X-API-Key auth requires active search-scope key, workspace-scoped collections (cross-workspace 404); restricted scope enables restricted returned fields/filters while public search-scope keys never receive restricted fields and get 422 on restricted filters; tests/test_api_keys.py 2 tests (create/revoke/create validation + public/private/restricted-only/foreign/missing/revoked auth/scope/restricted field proof); suite 96 passed against pgvector; live Swagger shows endpoints + APIKeyHeader security verified in Chrome.
 - [P2.3] Hybrid fusion (RRF) · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py default mode=hybrid: fetches candidates (4x limit, min 50) from vector and lexical rankings and fuses with RRF k=60 (1/(60+rank)), deterministic id tiebreak; vector/lexical modes remain selectable; tests/test_search_api.py hybrid fusion test (RRF score math, order, limit, filters, restricted field hiding, single query embed, lexical makes no embed call); suite 94 passed against pgvector; live OpenAPI default mode=hybrid verified in Chrome.

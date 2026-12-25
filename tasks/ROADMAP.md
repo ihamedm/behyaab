@@ -27,7 +27,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [x] P2.5 API docs and a Python/JS example. (docs/API.md covers auth/scopes, search modes/filters/RRF/restricted rules, items/jobs/errors and curl; examples/search.py stdlib + examples/search.js Node fetch; README links en/fa; syntax checks py_compile/--help/node --check; suite 63 passed/33 skipped without DB)
 
 ## Phase 3 · Demo 1: electronics shop (~24 h)
-- [ ] P3.1 Synthetic catalogue (20k+ parts) shaped like the real Excel.
+- [x] P3.1 Synthetic catalogue (20k+ parts) shaped like the real Excel. (src/behyaab/catalogue.py deterministic 21,000-part catalogue across 30 electronics families with CSV/XLSX output, importer mapping and restricted purchase_price; tests/test_catalogue.py 3 tests; suite 99 passed against pgvector; schema provisional from PROPOSAL example pending owner sample)
 - [ ] P3.2 Seller search page: name, part number, shelf, purchase price, sale price.
 - [ ] P3.3 Sale price rules in code (markup, rounding), by role.
 - [ ] P3.4 Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text.

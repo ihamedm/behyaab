@@ -148,3 +148,10 @@ Not finished: nothing.
 Next step: Phase 2 done; Ready empty, P3.1 blocked on owner Excel sample; pull next unblocked Phase 3 task when owner sample arrives or confirm starting P3.2 scaffold without it.
 Problems: examples not run against live seeded item because live stack has no synthetic collection/key yet; syntax verified.
 Commits: docs(api): add API reference and Python/JS search examples [P2.5].
+
+## 2026-12-25 14:28 · opencode/deepseek-v4.1-flash-free · P3.1
+Did: added src/behyaab/catalogue.py (deterministic seeded synthetic Persian electronics catalogue of 21,000 parts: 30 families with 5 codes/4+ packages/5 attributes/3+ brands/3 grades; unique SKU, shelf, stock, in_stock, purchase_price restricted, sale_price, Persian name/description; hero rows 78L05 B-14 4000/6000 and AMS1117-5.0 C-03 8000/12000; CSV/XLSX writer; importer mapping JSON export; CLI `python -m behyaab.catalogue --output ... --mapping ...`). Added tests/test_catalogue.py 3 tests (default 21k deterministic/unique/hero/price invariants, CSV/XLSX + mapping validation + CLI, DB import flags/values with cleanup). Full suite 99 passed against pgvector, ruff clean. Generated 8.3MB CSV + mapping at temp opencode/behyaab-catalogue path.
+Not finished: nothing.
+Next step: P3.2 seller search page (Ready now lists P3.2-P3.4); owner can still share real Excel sample (fake values) to align provisional catalogue schema before P3.5.
+Problems: owner Excel sample unavailable; used PROPOSAL example columns (نام قطعه، شماره قطعه، قفسه، موجودی، قیمت خرید، قیمت فروش، ...) and documented schema as provisional. Test cleanup added so queued jobs from catalogue import do not leak into later freshness test.
+Commits: feat(catalogue): add synthetic 21k-part Persian shop catalogue with importer mapping [P3.1].
