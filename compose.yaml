@@ -6,9 +6,12 @@ services:
     environment:
       BEHYAAB_ENV: production
       BEHYAAB_DATABASE_URL: postgresql://behyaab:behyaab@postgres:5432/behyaab
+      BEHYAAB_TASKS_DIR: /app/tasks
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - ./tasks:/app/tasks:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]

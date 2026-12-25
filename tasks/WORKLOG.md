@@ -43,3 +43,10 @@ Not finished: nothing.
 Next step: P1.1 Persian normalizer.
 Problems: none.
 Commits: chore(board): start P0.6; feat(api): Persian live roadmap page [P0.6].
+
+## 2026-12-25 · opencode/deepseek-v4.1-flash-free · P0.6 follow-up
+Did: added rules to docs/DEVELOPMENT.md and AGENTS.md for Chrome visual verification and agent-run Docker; fixed Docker image/compose to include tasks/ (and BEHYAAB_TASKS_DIR) so /roadmap works in the container; fixed task-dir resolution for installed package, phase 10 title parsing, Persian blocked-card translation and favicon; visually verified /roadmap in owner's Chrome (all sections, no console errors, no horizontal overflow).
+Not finished: nothing.
+Next step: P1.1 Persian normalizer.
+Problems: none.
+Commits: docs(rules): require browser visual check and allow Docker [P0.6]; fix(roadmap): load tasks in Docker and polish page [P0.6].

@@ -18,7 +18,7 @@ SAMPLE_BOARD = """# Behyaab · Board
 - [P0.1] Repository files · QwenWork · 2026-12-24 · main · pushed
 
 ## Blocked
-- Owner: sample <script>alert(1)</script>
+- Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
 - [P0.2] Backend skeleton · QwenWork · 2026-12-24 · main · tests pass
@@ -33,6 +33,9 @@ SAMPLE_ROADMAP = """# Roadmap
 ## Phase 1 · Persian retrieval quality
 - [ ] P1.1 Persian normalizer. Done when: tests pass.
 - [ ] P9.8 Unknown task title.
+
+## Phase 10 · v1.2 verified answers (research, ~40 h)
+- [ ] P10.1 Survey existing detectors.
 """
 
 SAMPLE_BACKLOG = """# Backlog
@@ -72,7 +75,6 @@ def test_render_page_does_not_expose_comments_and_escapes_html():
     page = render_page(SAMPLE_BOARD, SAMPLE_ROADMAP, SAMPLE_BACKLOG)
     assert "comment line" not in page
     assert "<script>alert(1)</script>" not in page
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert "&lt;b&gt;thing&lt;/b&gt;" in page
     assert "Custom &lt;b&gt;thing&lt;/b&gt;" in page
 
@@ -81,12 +83,26 @@ def test_render_page_counts_and_phase_titles():
     page = render_page(SAMPLE_BOARD, SAMPLE_ROADMAP, SAMPLE_BACKLOG)
     assert "فاز ۰ · پایه‌گذاری (~۱۰ ساعت)" in page
     assert "فاز ۱ · کیفیت بازیابی فارسی" in page
-    assert "۱ از ۴ تسک · ۲۵٪" in page
+    assert "فاز ۱۰ · پاسخ‌های راستی‌آزمایی‌شده نسخه ۱٫۲ (~۴۰ ساعت)" in page
+    assert "۱ از ۵ تسک · ۲۰٪" in page
     assert "۱ از ۲ · ۵۰٪" in page
     assert "ایجنت: AgentX" in page
     assert "تاریخ: ۲۰۲۶-۰۱-۰۲" in page
     assert "شاخه: main" in page
-    assert "مالک: sample" in page
+    assert "مالک: نمونه ستون‌های اکسل فروشگاه (مقادیر ساختگی)، لازم برای P3.1" in page
+    assert "مالک: sample" not in page
+
+    # Escaping still applies to arbitrary text.
+    evil = render_page(
+        "## Ready\n- <script>x</script>",
+        "## Phase 1 · X\n- [ ] <b>y</b>",
+        "## Research\n- [ ] <i>z</i>",
+    )
+    assert "<script>x</script>" not in evil
+    assert "&lt;script&gt;x&lt;/script&gt;" in evil
+    assert "<b>y</b>" not in evil
+    assert "&lt;b&gt;y&lt;/b&gt;" in evil
+    assert "<i>z</i>" not in evil
 
 
 def test_unknown_tasks_fall_back_to_english_text():

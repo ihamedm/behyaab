@@ -5,5 +5,4 @@ __pycache__/
 .git/
 .DS_Store
 tests/
-tasks/
 docs/

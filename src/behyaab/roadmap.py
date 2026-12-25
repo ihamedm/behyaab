@@ -19,7 +19,12 @@ DEFAULT_TASKS_DIR = Path(__file__).resolve().parent.parent.parent / "tasks"
 
 
 def _tasks_dir() -> Path:
-    return Path(settings.tasks_dir) if settings.tasks_dir else DEFAULT_TASKS_DIR
+    if settings.tasks_dir:
+        return Path(settings.tasks_dir)
+    cwd_tasks = Path.cwd() / "tasks"
+    if cwd_tasks.is_dir():
+        return cwd_tasks
+    return DEFAULT_TASKS_DIR
 
 
 def _esc(value: str) -> str:
@@ -55,6 +60,13 @@ PHASE_NAMES_FA = {
     "Demo 2 and v1.0": "دموی ۲ و نسخه ۱٫۰",
     "v1.1 visual workflows": "جریان‌های کاری بصری نسخه ۱٫۱",
     "v1.2 verified answers": "پاسخ‌های راستی‌آزمایی‌شده نسخه ۱٫۲",
+}
+
+# Owner-blocked board cards -> Persian text after "Owner: ".
+OWNER_CARDS_FA = {
+    "sample of the shop's Excel columns (fake values), needed for P3.1": (
+        "نمونه ستون‌های اکسل فروشگاه (مقادیر ساختگی)، لازم برای P3.1"
+    ),
 }
 
 # Task id -> Persian title (kept in English in ROADMAP.md/BOARD.md per rules).
@@ -191,12 +203,16 @@ def _parse_phases(text: str) -> list[dict]:
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("## Phase"):
-            match = re.match(r"## Phase (\d+) · (.+?)(?: \(~(\d+) h\))?$", stripped)
+            match = re.match(r"## Phase (\d+) · (.+)$", stripped)
             if match:
+                raw_name = match.group(2).strip()
+                hours_match = re.search(r"~\s*(\d+)\s*h\)", raw_name)
+                hours = hours_match.group(1) if hours_match else None
+                name = re.sub(r"\s*\([^()]*~\s*\d+\s*h\)$", "", raw_name).strip()
                 current = {
                     "number": match.group(1),
-                    "name": match.group(2),
-                    "hours": match.group(3),
+                    "name": name,
+                    "hours": hours,
                     "tasks": [],
                 }
                 phases.append(current)
@@ -261,7 +277,8 @@ def _render_board_card(name: str, item: str) -> str:
         task_id, title_en = match.group(1), match.group(2)
         title = _task_title_fa(task_id, title_en)
     elif first.startswith("Owner: "):
-        title = "مالک: " + first[len("Owner: ") :]
+        rest = first[len("Owner: ") :]
+        title = "مالک: " + OWNER_CARDS_FA.get(rest, rest)
     else:
         title = first
     meta: list[str] = []
@@ -425,6 +442,7 @@ def render_page(board_text: str, roadmap_text: str, backlog_text: str = "") -> s
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بهیاب · رودمپ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2316a34a'/%3E%3C/svg%3E">
 <style>{_CSS}</style>
 </head>
 <body>
