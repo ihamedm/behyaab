@@ -33,6 +33,8 @@ Early development (v0.1). See `tasks/ROADMAP.md` for the plan and `docs/ARCHITEC
 
 This repository is developed with AI agents under a kanban protocol defined in `AGENTS.md`. Task board: `tasks/BOARD.md`, history: `tasks/WORKLOG.md`.
 
+API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`. Interactive Swagger UI: `http://localhost:8000/docs`.
+
 ## License
 
 Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
@@ -58,6 +60,8 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 ## وضعیت
 
 در حال توسعه‌ی اولیه (نسخه ۰٫۱). نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
+
+مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`. رابط Swagger: `http://localhost:8000/docs`.
 
 ## مجوز
 

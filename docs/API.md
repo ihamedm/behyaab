@@ -1,0 +1,183 @@
+# Behyaab HTTP API
+
+Base URL: `http://localhost:8000` (local Compose stack). Interactive OpenAPI
+documentation is served at `/docs`, and the machine-readable spec at
+`/openapi.json`.
+
+## Authentication
+
+Search requests use a workspace API key in the `X-API-Key` header:
+
+```http
+X-API-Key: bhk_...
+```
+
+Keys are stored as SHA-256 hashes; the plaintext token is returned only once
+when the key is created.
+
+### Create a key
+
+```bash
+curl -sS -X POST "http://localhost:8000/workspaces/$WORKSPACE_ID/api-keys" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "shop-widget", "scopes": ["search"]}'
+```
+
+Request fields:
+
+| Field | Description |
+|---|---|
+| `name` | Key label, 1–200 characters. |
+| `scopes` | Non-empty list of `search` and/or `restricted`; defaults to `["search"]`. |
+
+Response (`201`):
+
+```json
+{
+  "id": "0f5c9d5e-4b1e-4a6a-9a4d-2e9f3c7a1b2c",
+  "workspace_id": "...",
+  "name": "shop-widget",
+  "key_prefix": "bhk_abcdefgh",
+  "scopes": ["search"],
+  "created_at": "2026-12-25T12:00:00Z",
+  "token": "bhk_..."
+}
+```
+
+Scopes:
+
+- `search` — required to call the search endpoint.
+- `restricted` — allows restricted fields (e.g. purchase price) that are also
+  marked `returned` to appear in results, and allows filtering on restricted
+  fields. Restricted fields are never indexed into searchable text or code
+  matching. Keys without this scope never receive restricted fields and get
+  `422` when filtering on them.
+
+### Revoke a key
+
+```bash
+curl -sS -X DELETE "http://localhost:8000/workspaces/$WORKSPACE_ID/api-keys/$KEY_ID"
+```
+
+Returns `204`. Revocation is idempotent; a revoked or missing key is rejected
+with `401` on search.
+
+## Search
+
+`POST /collections/{collection_id}/search` with `X-API-Key`.
+
+```bash
+curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/search" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $BEHYAAB_API_KEY" \
+  -d '{
+    "query": "رگولاتور پنج ولت",
+    "filters": {"category": "eq"},
+    "limit": 5,
+    "mode": "hybrid"
+  }'
+```
+
+Request body:
+
+| Field | Required | Description |
+|---|---|---|
+| `query` | yes | Search text, non-blank (up to 2000 chars). Normalized server-side for Persian variants, digits, diacritics and ZWNJ. |
+| `filters` | no | Exact-match filters on fields marked `filterable` (and not `restricted` for public keys). Keys must exist in the collection schema; otherwise `422`. |
+| `limit` | no | Result count, 1–100; default `10`. |
+| `mode` | no | `hybrid` (default), `vector` or `lexical`. Hybrid fuses vector cosine ranking and lexical word/trigram/part-code ranking with RRF (`k = 60`). |
+
+Response (`200`) is a list sorted by `score` descending:
+
+```json
+[
+  {
+    "id": "0f5c9d5e-4b1e-4a6a-9a4d-2e9f3c7a1b2c",
+    "external_id": "SKU-1",
+    "fields": {
+      "name": "رگولاتور ولتاژ",
+      "category": "eq",
+      "part_code": "LM2596"
+    },
+    "score": 0.03252247488101534
+  }
+]
+```
+
+Only fields marked `returned` and not `restricted` are exposed; a key with the
+`restricted` scope also receives returned restricted fields. The `score`
+depends on `mode` (RRF score for `hybrid`, cosine similarity for `vector`,
+lexical score for `lexical`).
+
+Lexical matching covers normalized words (PostgreSQL simple FTS), character
+trigrams (fuzzy tolerance) and exact/fuzzy part-code matching on fields whose
+type is `code` (marked `searchable` and not `restricted`).
+
+## Items
+
+Push items idempotently by `(collection_id, external_id)`. Changed searchable
+fields enqueue an indexing job; price/stock-only updates keep vectors and skip
+re-embedding.
+
+### Upsert one item
+
+`POST /collections/{collection_id}/items`
+
+```bash
+curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/items" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "external_id": "SKU-1",
+    "fields": {
+      "name": "رگولاتور ولتاژ",
+      "category": "eq",
+      "price": 125000
+    }
+  }'
+```
+
+Fields in the collection schema control indexing: `searchable` text is
+normalized, chunked and embedded; `restricted` fields are kept out of search
+and public responses.
+
+### Bulk upsert
+
+`POST /collections/{collection_id}/items/bulk` with `{"items": [...]}` (up to
+1000 items). Rows are upserted in one transaction; all affected items enqueue
+indexing jobs.
+
+### Delete one item
+
+`DELETE /collections/{collection_id}/items/{external_id}` returns `204`.
+Chunks and vectors cascade-delete with the item.
+
+## Jobs
+
+`GET /jobs/{job_id}` returns the status of an indexing job (`queued`,
+`running`, `done`, `failed`, `cancelled`), attempts, timestamps and error.
+Items pushed through the API are searchable within 60 seconds under normal
+load.
+
+## Errors
+
+| Status | Meaning |
+|---|---|
+| `401` | Missing, invalid or revoked `X-API-Key`. |
+| `403` | Key is valid but lacks the `search` scope. |
+| `404` | Collection (or key/workspace for that route) not found, including collections in another workspace. |
+| `422` | Validation error, invalid `filters` field or invalid `mode`. |
+
+## Examples
+
+Runnable clients live in `examples/`:
+
+```bash
+export BEHYAAB_URL=http://localhost:8000
+export BEHYAAB_API_KEY=bhk_...
+export BEHYAAB_COLLECTION_ID=...
+
+python examples/search.py "رگولاتور پنج ولت" --limit 5
+node examples/search.js "رگولاتور پنج ولت"
+```
+
+Both send `mode: "hybrid"` and print the JSON result list.

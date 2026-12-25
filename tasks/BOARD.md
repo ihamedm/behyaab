@@ -2,7 +2,6 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P2.5] API docs and a Python/JS example · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: write docs/API.md and runnable Python/JS search examples
 
 ## Ready
 
@@ -12,6 +11,7 @@
 - Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
+- [P2.5] API docs and a Python/JS example · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · docs/API.md (auth + key scopes/create/revoke, search body/modes/filters/RRF/Persian lexical/code matching/restricted rules, items/bulk/delete, jobs/errors, curl examples); examples/search.py (stdlib urllib) and examples/search.js (Node fetch) print JSON search results with X-API-Key; README links en/fa; verified python py_compile + --help, node --check, full suite 63 passed/33 skipped without DB; docs/API.md shown in file panel.
 - [P2.4] API keys, scopes, restricted-field filtering · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/api_keys.py: hashed (sha256) bhk_ tokens stored with prefix, POST /workspaces/{id}/api-keys returns token once, DELETE revokes idempotently, X-API-Key auth requires active search-scope key, workspace-scoped collections (cross-workspace 404); restricted scope enables restricted returned fields/filters while public search-scope keys never receive restricted fields and get 422 on restricted filters; tests/test_api_keys.py 2 tests (create/revoke/create validation + public/private/restricted-only/foreign/missing/revoked auth/scope/restricted field proof); suite 96 passed against pgvector; live Swagger shows endpoints + APIKeyHeader security verified in Chrome.
 - [P2.3] Hybrid fusion (RRF) · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py default mode=hybrid: fetches candidates (4x limit, min 50) from vector and lexical rankings and fuses with RRF k=60 (1/(60+rank)), deterministic id tiebreak; vector/lexical modes remain selectable; tests/test_search_api.py hybrid fusion test (RRF score math, order, limit, filters, restricted field hiding, single query embed, lexical makes no embed call); suite 94 passed against pgvector; live OpenAPI default mode=hybrid verified in Chrome.
 - [P2.2] Lexical, trigram and part-code matching · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py mode=lexical: normalized Persian words via Postgres FTS, word trigram fallback (>=0.45), exact (3x) and fuzzy (2x, >=0.45) code-field matching over searchable non-restricted code fields, JSONB filters and returned/restricted field hiding; migrations/0002_lexical_trigram.sql enables pg_trgm; tests/test_search_api.py 2 new tests (suite 93 passed against pgvector).

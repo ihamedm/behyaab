@@ -141,3 +141,10 @@ Not finished: nothing.
 Next step: P2.5 API docs and Python/JS example.
 Problems: test cleanup added to keep shared test DB isolated.
 Commits: feat(api-keys): add hashed workspace keys with scopes and restricted-field filtering [P2.4].
+
+## 2026-12-25 16:02 · opencode/deepseek-v4.1-flash-free · P2.5
+Did: wrote docs/API.md (base URL, X-API-Key auth, scopes, create/revoke keys, search request/response/modes/filters/restricted rules, lexical/trigram/part-code notes, items upsert/bulk/delete, jobs, errors, curl examples, run instructions); added examples/search.py (stdlib urllib, argparse filters/limit/mode, friendly HTTP/connection errors) and examples/search.js (Node 18+ fetch); linked docs/API.md and examples from README in English and Persian. Verified Python example compiles and --help runs, node --check passes, ruff clean, no-DB suite 63 passed/33 skipped. docs/API.md opened via browser file panel.
+Not finished: nothing.
+Next step: Phase 2 done; Ready empty, P3.1 blocked on owner Excel sample; pull next unblocked Phase 3 task when owner sample arrives or confirm starting P3.2 scaffold without it.
+Problems: examples not run against live seeded item because live stack has no synthetic collection/key yet; syntax verified.
+Commits: docs(api): add API reference and Python/JS search examples [P2.5].

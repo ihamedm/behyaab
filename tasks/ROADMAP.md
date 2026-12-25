@@ -24,7 +24,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [x] P2.2 Lexical, trigram and part-code matching. (src/behyaab/search.py mode=lexical: Postgres simple FTS over normalized Persian query `رگولاتور`/`رگلاتور`, word trigram fallback >=0.45, exact/fuzzy matching on searchable non-restricted code fields, filters and field hiding; migrations/0002_lexical_trigram.sql adds pg_trgm; tests/test_search_api.py 2 tests; suite 93 passed against pgvector)
 - [x] P2.3 Hybrid fusion (RRF). (src/behyaab/search.py default mode=hybrid: candidate lists (4x limit, min 50) from vector and lexical modes fused with RRF k=60, vector/lexical modes still selectable; tests/test_search_api.py hybrid test verifies RRF scores/order, single embed query, limit/filters/field hiding; suite 94 passed against pgvector)
 - [x] P2.4 API keys, scopes, restricted-field filtering. Done when: tests prove a public key never receives restricted fields. (src/behyaab/api_keys.py hashed API keys, create/revoke endpoints, X-API-Key auth search scope, workspace isolation; restricted scope sees restricted fields while public search key never receives them and restricted filter rejected; tests/test_api_keys.py 2 tests; suite 96 passed against pgvector)
-- [ ] P2.5 API docs and a Python/JS example.
+- [x] P2.5 API docs and a Python/JS example. (docs/API.md covers auth/scopes, search modes/filters/RRF/restricted rules, items/jobs/errors and curl; examples/search.py stdlib + examples/search.js Node fetch; README links en/fa; syntax checks py_compile/--help/node --check; suite 63 passed/33 skipped without DB)
 
 ## Phase 3 · Demo 1: electronics shop (~24 h)
 - [ ] P3.1 Synthetic catalogue (20k+ parts) shaped like the real Excel.
