@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: compare 3 CPU embedding models (speed + quick Persian quality), write ADR
 
 ## Ready
-- [P1.3] Embedding interface and local CPU model
 - [P1.4] Items API: upsert, delete, bulk
 - [P1.5] Worker: hash, chunk, embed, retry, job status
 ## Review (waiting for owner)
