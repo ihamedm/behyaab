@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.1] title · agent · started · branch · Next step: ... -->
+- [P1.1] Persian normalizer · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: implement normalize_persian and table-driven tests (ی/ک, ZWNJ, digits, diacritics)
 
 ## Ready
-- P1.1 Persian normalizer
 
 ## Review (waiting for owner)
 - [P0.1] Repository and agent files · QwenWork · 2026-12-24 · main · LICENSE + README (en/fa) + task files moved to tasks/ · pushed. Next step: owner confirms the repo is public.
