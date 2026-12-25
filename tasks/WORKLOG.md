@@ -29,3 +29,10 @@ Not finished: green run on GitHub not yet observed at write time.
 Next step: check CI run goes green on the push; then P0.5 ADRs.
 Problems: none.
 Commits: chore(ci): add lint/test/build/secret-scanning workflow [P0.4].
+
+## 2026-12-25 · QwenWork · P0.5
+Did: ADRs 0001 (stack: Python 3.12/FastAPI/Postgres+pgvector/Docker Compose), 0002 (queue: Postgres-backed jobs table with SKIP LOCKED + LISTEN/NOTIFY, owner approved), 0003 (reference machines: Mac M4 primary, Intel MacBook 2015 low-end baseline; perf claims validated on the Intel machine).
+Not finished: nothing.
+Next step: P1.1 Persian normalizer (table-driven tests: y/k, ZWNJ, digits, diacritics).
+Problems: none.
+Commits: docs(adr): stack, queue, reference machines [P0.5].
