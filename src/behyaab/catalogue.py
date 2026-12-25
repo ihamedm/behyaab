@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from behyaab import pricing
+
 DEFAULT_COUNT = 21000
 DEFAULT_SEED = 1404
 GRADES = ("اورجینال", "درجه یک", "اقتصادی")
@@ -501,15 +503,6 @@ def generate_rows(
         purchase_price = _round(
             rng.uniform(low, high) * grade_factor * brand_factor, 100
         )
-        sale_step = 1000 if purchase_price >= 5000 else 100
-        sale_price = max(
-            purchase_price + sale_step,
-            _round(
-                purchase_price
-                * (rng.uniform(1.35, 1.65) + (0.05 if grade == "اورجینال" else 0)),
-                sale_step,
-            ),
-        )
         stock = 0 if rng.random() < 0.15 else rng.randint(1, 500)
         shelf = f"{chr(ord('A') + family_index % 8)}-{rng.randint(1, 60):02d}"
         name = f"{family.noun} {attr} {code} ({package}) - {brand}"
@@ -526,7 +519,7 @@ def generate_rows(
             and brand == family.brands[0]
             and grade == GRADES[0]
         ):
-            shelf, stock, purchase_price, sale_price = "B-14", 120, 4000, 6000
+            shelf, stock, purchase_price = "B-14", 120, 4000
         elif (
             code == "AMS1117-5.0"
             and package == "SOT-223"
@@ -534,8 +527,9 @@ def generate_rows(
             and brand == family.brands[0]
             and grade == GRADES[0]
         ):
-            shelf, stock, purchase_price, sale_price = "C-03", 45, 8000, 12000
+            shelf, stock, purchase_price = "C-03", 45, 8000
 
+        sale_price = pricing.sale_price(purchase_price)
         rows.append(
             {
                 "external_id": f"SKU-{index + 1:06d}",

@@ -2,7 +2,6 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P3.3] Sale price rules in code (markup, rounding), by role · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: add pricing.py role rules and role selector on seller page
 
 ## Ready
 - [P3.4] Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text
@@ -12,6 +11,7 @@
 ## Blocked
 
 ## Done
+- [P3.3] Sale price rules in code (markup, rounding), by role · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/pricing.py PRICE_RULES: seller 50% sees purchase, customer 45% no purchase, reseller 25% no purchase; sale_price applies markup then rounds up to 1,000 toman (Decimal); catalogue sale_price now generated from rule (heroes 4000->6000, 8000->12000); seller page role selector computes role sale price server-side and hides purchase price column for customer/reseller, shows rule text; tests/test_pricing.py 3 tests + seller page role tests; suite 105 passed against pgvector; live reseller view (4 columns, 25% rule, computed price) visually verified in Chrome no console errors.
 - [P3.2] Seller search page: name, part number, shelf, purchase price, sale price · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/seller.py server-rendered GET /seller/{collection_id}?q=... using execute_search hybrid (shared with API and preserving key scopes/workspace check) and Persian table for name/part_code/shelf/purchase_price/sale_price with escaped output and formatted prices; tests/test_seller_page.py 3 tests (formats/escaping, live hybrid results with restricted purchase_price, no results/404); suite 102 passed against pgvector; 21,000-row catalogue imported into live stack and page visually verified in Chrome (20 rows for «رگولاتور پنج ولت», no console errors).
 - [P3.1] Synthetic catalogue (20k+ parts) shaped like the real Excel · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/catalogue.py generates deterministic 21,000-part Persian electronics catalogue (30 families, unique SKU-000001..SKU-021000, shelf/stock/in-stock/prices, restricted purchase_price, sale_price) plus importer mapping and CSV/XLSX writer; tests/test_catalogue.py 3 tests (determinism/20k+/hero 78L05 B-14 & AMS1117-5.0 C-03, CSV+XLSX+mapping, DB import flags/values); suite 99 passed against pgvector; generated 8.3MB CSV + mapping at temp path. Schema provisional from PROPOSAL example pending owner Excel sample.
 - [P2.5] API docs and a Python/JS example · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · docs/API.md (auth + key scopes/create/revoke, search body/modes/filters/RRF/Persian lexical/code matching/restricted rules, items/bulk/delete, jobs/errors, curl examples); examples/search.py (stdlib urllib) and examples/search.js (Node fetch) print JSON search results with X-API-Key; README links en/fa; verified python py_compile + --help, node --check, full suite 63 passed/33 skipped without DB; docs/API.md shown in file panel.

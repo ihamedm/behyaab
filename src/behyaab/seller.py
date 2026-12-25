@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import html
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID
 
@@ -12,10 +12,17 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from behyaab.db import get_db
+from behyaab.pricing import DEFAULT_ROLE, price_rule, sale_price
 from behyaab.search import SearchRequest, execute_search, get_embedder
 
 router = APIRouter(tags=["seller"])
 
+Role = Literal["seller", "customer", "reseller"]
+ROLE_LABELS_FA = {
+    "seller": "فروشنده",
+    "customer": "مشتری",
+    "reseller": "همکار / عمده‌فروش",
+}
 SELLER_COLUMNS = (
     ("name", "نام قطعه"),
     ("part_code", "شماره قطعه"),
@@ -49,15 +56,42 @@ def _cell(field: str, value: object) -> str:
     return _esc(value)
 
 
-def _render_results(results: list) -> str:
+def _columns(role: str) -> tuple[tuple[str, str], ...]:
+    sees_purchase = price_rule(role).sees_purchase_price
+    return tuple(
+        (field, label)
+        for field, label in SELLER_COLUMNS
+        if field != "purchase_price" or sees_purchase
+    )
+
+
+def _priced_results(results: list, role: str) -> list:
+    rule = price_rule(role)
+    priced = []
+    for result in results:
+        fields = dict(result.fields)
+        purchase = fields.get("purchase_price")
+        if (
+            isinstance(purchase, (int, float))
+            and not isinstance(purchase, bool)
+            and purchase > 0
+        ):
+            fields["sale_price"] = sale_price(purchase, role)
+        if not rule.sees_purchase_price:
+            fields.pop("purchase_price", None)
+        priced.append(result.model_copy(update={"fields": fields}))
+    return priced
+
+
+def _render_results(results: list, role: str) -> str:
     if not results:
         return '<p class="empty">نتیجه‌ای پیدا نشد.</p>'
-    header = "".join(f"<th>{label}</th>" for _, label in SELLER_COLUMNS)
+    columns = _columns(role)
+    header = "".join(f"<th>{label}</th>" for _, label in columns)
     rows = []
     for result in results:
         cells = "".join(
-            f"<td>{_cell(field, result.fields.get(field))}</td>"
-            for field, _ in SELLER_COLUMNS
+            f"<td>{_cell(field, result.fields.get(field))}</td>" for field, _ in columns
         )
         rows.append(f"<tr>{cells}</tr>")
     return (
@@ -86,6 +120,8 @@ a:hover { text-decoration: underline; }
   font: inherit; }
 .search button { border: 0; border-radius: 9px; background: var(--green); color: #fff;
   padding: 0 22px; font: inherit; font-weight: 700; cursor: pointer; }
+.search select { border: 1px solid var(--line); border-radius: 9px; padding: 10px 8px;
+  font: inherit; background: #fff; }
 .samples { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; font-size: 12.5px; }
 .samples span { color: var(--muted); }
 .samples a { background: #e8eef9; border-radius: 999px; padding: 2px 10px; color: #1d4ed8; }
@@ -106,18 +142,38 @@ td:nth-child(4), td:nth-child(5) { white-space: nowrap; }
 """
 
 
+def _role_option(role: str, current: str) -> str:
+    selected = " selected" if role == current else ""
+    return f'<option value="{role}"{selected}>{_esc(ROLE_LABELS_FA[role])}</option>'
+
+
 def render_seller_page(
-    collection_id: UUID, query: str, results: list | None = None
+    collection_id: UUID,
+    query: str,
+    results: list | None = None,
+    role: str = DEFAULT_ROLE,
 ) -> str:
     base = f"/seller/{collection_id}"
     samples = " ".join(
-        f'<a href="{base}?q={quote(sample)}">{_esc(sample)}</a>'
+        f'<a href="{base}?q={quote(sample)}&amp;role={role}">{_esc(sample)}</a>'
         for sample in SAMPLE_QUERIES
     )
     if results is None:
         body = '<p class="empty">نام قطعه، شماره قطعه یا مشخصات آن را بنویسید.</p>'
     else:
-        body = _render_results(results)
+        body = _render_results(_priced_results(results, role), role)
+    rule = price_rule(role)
+    options = "".join(_role_option(name, role) for name in ROLE_LABELS_FA)
+    access_text = (
+        "قیمت خرید نمایش داده می‌شود."
+        if rule.sees_purchase_price
+        else "قیمت خرید نمایش داده نمی‌شود."
+    )
+    rule_text = (
+        f"نقش: {_esc(ROLE_LABELS_FA[role])} · سود "
+        f"{_fa_digits(rule.markup_percent)}٪ روی قیمت خرید · رُند به "
+        f"{_fa_digits(f'{rule.round_to:,}'.replace(',', '٬'))} تومان · {access_text}"
+    )
     return f"""<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -139,11 +195,12 @@ def render_seller_page(
 <form class="search" method="get" action="{base}">
   <input type="search" name="q" value="{_esc(query)}" maxlength="2000"
     placeholder="مثلاً رگولاتور پنج ولت یا 78L05" aria-label="جست‌وجو">
+  <select name="role" aria-label="نقش">{options}</select>
   <button type="submit">جست‌وجو</button>
 </form>
 <div class="samples"><span>نمونه:</span> {samples}</div>
 <section class="panel">{body}</section>
-<p class="status">قیمت‌ها مستقیم از پایگاه داده می‌آیند؛ قیمت خرید فقط برای نقش فروشنده نمایش داده می‌شود.</p>
+<p class="status">{rule_text}<br>قیمت خرید مستقیم از پایگاه داده می‌آید و قیمت فروش با قاعده نقش در کد حساب می‌شود.</p>
 </div>
 </body>
 </html>"""
@@ -159,6 +216,7 @@ def seller_search(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
     q: str = "",
+    role: Role = DEFAULT_ROLE,
 ) -> HTMLResponse:
     query = q.strip()
     if len(query) > 2000:
@@ -172,4 +230,4 @@ def seller_search(
             lambda: get_embedder(request),
             allow_restricted=True,
         )
-    return HTMLResponse(render_seller_page(collection_id, query, results))
+    return HTMLResponse(render_seller_page(collection_id, query, results, role))

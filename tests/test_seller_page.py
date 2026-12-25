@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import os
-from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from behyaab.db import apply_migrations, get_db
 from behyaab.main import create_app
+from behyaab.search import SearchResult
 from behyaab.seller import render_seller_page
 
 TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
@@ -39,14 +40,17 @@ class FakeEmbedder:
 def test_render_seller_page_formats_prices_and_escapes_html():
     collection_id = "11111111-1111-1111-1111-111111111111"
     results = [
-        SimpleNamespace(
+        SearchResult(
+            id=uuid4(),
+            external_id="SKU-000001",
             fields={
                 "name": "رگولاتور <script>alert(1)</script>",
                 "part_code": "78L05",
                 "shelf": "B-14",
                 "purchase_price": 4000,
-                "sale_price": 6000,
-            }
+                "sale_price": 9999,
+            },
+            score=1.0,
         )
     ]
     page = render_seller_page(collection_id, "رگولاتور", results)
@@ -60,6 +64,18 @@ def test_render_seller_page_formats_prices_and_escapes_html():
     assert "۶٬۰۰۰ تومان" in page
     assert "۱ نتیجه" in page
     assert f"/seller/{collection_id}?q=" in page
+
+    customer = render_seller_page(collection_id, "رگولاتور", results, "customer")
+    assert "<th>قیمت خرید</th>" not in customer
+    assert "<th>قیمت فروش</th>" in customer
+    assert "۴٬۰۰۰" not in customer
+    assert "۶٬۰۰۰ تومان" in customer
+    assert "۴۵٪" in customer
+
+    reseller = render_seller_page(collection_id, "رگولاتور", results, "reseller")
+    assert "<th>قیمت خرید</th>" not in reseller
+    assert "۵٬۰۰۰ تومان" in reseller
+    assert "۲۵٪" in reseller
 
     empty = render_seller_page(collection_id, "", None)
     assert "نام قطعه، شماره قطعه" in empty
@@ -188,7 +204,7 @@ class TestSellerPageDatabase:
                 "part_code": "78L05",
                 "shelf": "B-14",
                 "purchase_price": 4000,
-                "sale_price": 6000,
+                "sale_price": 12345,
                 "description": "رگولاتور ولتاژ 78L05 با بسته TO-92",
             },
             "رگولاتور ولتاژ خطی 5 ولت 78L05 TO-92",
@@ -222,7 +238,33 @@ class TestSellerPageDatabase:
         assert "B-14" in body
         assert "۴٬۰۰۰ تومان" in body
         assert "۶٬۰۰۰ تومان" in body
+        assert "۱۲٬۳۴۵" not in body
         assert "رگولاتور ولتاژ" in embedder.queries
+
+        customer = client.get(
+            f"/seller/{collection_id}",
+            params={"q": "رگولاتور ولتاژ", "role": "customer"},
+        )
+        assert customer.status_code == 200
+        assert "<th>قیمت خرید</th>" not in customer.text
+        assert "۴٬۰۰۰" not in customer.text
+        assert "۶٬۰۰۰ تومان" in customer.text
+        assert "۴۵٪" in customer.text
+
+        reseller = client.get(
+            f"/seller/{collection_id}",
+            params={"q": "رگولاتور ولتاژ", "role": "reseller"},
+        )
+        assert reseller.status_code == 200
+        assert "<th>قیمت خرید</th>" not in reseller.text
+        assert "۴٬۰۰۰" not in reseller.text
+        assert "۵٬۰۰۰ تومان" in reseller.text
+        assert "۲۵٪" in reseller.text
+
+        invalid_role = client.get(
+            f"/seller/{collection_id}", params={"q": "رگولاتور", "role": "admin"}
+        )
+        assert invalid_role.status_code == 422
 
         code_response = client.get(f"/seller/{collection_id}", params={"q": "78L05"})
         assert code_response.status_code == 200

@@ -169,3 +169,10 @@ Not finished: nothing.
 Next step: P3.3 sale price rules in code (markup, rounding) by role.
 Problems: worker still embedding the 21k live demo jobs in background (~100 items/s) after import; page worked immediately on already-indexed rows.
 Commits: chore(board): start P3.2; feat(seller): add seller search page with shop columns [P3.2].
+
+## 2026-12-25 15:06 · opencode/deepseek-v4.1-flash-free · P3.3
+Did: added src/behyaab/pricing.py (PRICE_RULES: seller markup 50% and sees purchase price; customer 45%; reseller 25%; sale_price uses Decimal markup then rounds up to role step 1000 toman; validates role/price). Updated catalogue.generate_rows to compute sale_price from pricing rule (heroes remain 4000->6000 and 8000->12000). Updated seller page with role selector (seller/customer/reseller): computes role sale price from purchase_price server-side, hides purchase_price column for customer/reseller, shows role rule text; invalid role 422. Added tests/test_pricing.py 3 tests (rules/rounding/validation, catalogue uses rule) and seller page role visibility/price tests. Suite 105 passed against pgvector, ruff clean. Rebuilt api; live reseller result for 78L05 shows 4 columns, 25% rule and computed price; visually verified in Chrome no console errors.
+Not finished: nothing.
+Next step: P3.4 vague queries and Latin codes in Persian text.
+Problems: live demo DB still has old stored sale_price values from initial import; seller page computes role prices from purchase_price so display is correct. Worker still finishing initial 21k embeddings in background.
+Commits: chore(board): start P3.3; feat(pricing): compute role-based sale prices in code [P3.3].

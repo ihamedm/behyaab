@@ -29,7 +29,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 ## Phase 3 · Demo 1: electronics shop (~24 h)
 - [x] P3.1 Synthetic catalogue (20k+ parts) shaped like the real Excel. (src/behyaab/catalogue.py deterministic 21,000-part catalogue across 30 electronics families with CSV/XLSX output, importer mapping and restricted purchase_price; tests/test_catalogue.py 3 tests; suite 99 passed against pgvector; schema provisional from PROPOSAL example pending owner sample)
 - [x] P3.2 Seller search page: name, part number, shelf, purchase price, sale price. (src/behyaab/seller.py GET /seller/{collection_id}?q=... renders Persian table of name, part number, shelf, purchase price and sale price via shared hybrid search; tests/test_seller_page.py 3 tests; suite 102 passed against pgvector; live 21,000-part collection visually verified in Chrome)
-- [ ] P3.3 Sale price rules in code (markup, rounding), by role.
+- [x] P3.3 Sale price rules in code (markup, rounding), by role. (src/behyaab/pricing.py role rules seller/customer/reseller with markup and round-up step; catalogue and seller page use the rule; customer/reseller never receive purchase price column; tests/test_pricing.py 3 tests + seller page role tests; suite 105 passed against pgvector; live role view visually verified in Chrome)
 - [ ] P3.4 Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text.
 - [ ] P3.5 Import the real data locally (outside git) and collect failed queries from the seller.
 - [ ] P3.6 Release v0.1, demo video, first post.
