@@ -3,8 +3,11 @@
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
 
+## Doing (max 1)
+<!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P2.2] Lexical, trigram and part-code matching · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: Postgres FTS/trigram + code-field exact/fuzzy matching, expose lexical mode and tests
+
 ## Ready
-- [P2.2] Lexical, trigram and part-code matching
 - [P2.3] Hybrid fusion (RRF)
 - [P2.4] API keys, scopes, restricted-field filtering
 ## Review (waiting for owner)
