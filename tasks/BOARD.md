@@ -2,11 +2,11 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P2.1] Vector search with filters · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: search endpoint with pgvector cosine ranking, filterable fields, server-side field hiding
 
 ## Ready
 - [P2.2] Lexical, trigram and part-code matching
 - [P2.3] Hybrid fusion (RRF)
+- [P2.4] API keys, scopes, restricted-field filtering
 ## Review (waiting for owner)
 
 ## Blocked
@@ -14,6 +14,7 @@
 - [P1.3] Embedding interface and local CPU model · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: finish background download of 3 quantized models, run benchmark and write ADR
 
 ## Done
+- [P2.1] Vector search with filters · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/search.py (POST /collections/{id}/search: embed query, pgvector cosine best-chunk ranking, model id isolation, filterable+non-restricted filters via JSONB containment, returns only returned+non-restricted fields), create_app(embedder=...) injection; tests/test_search_api.py 3 tests (unit SearchRequest + DB ranking/filters/field hiding/validation); suite 90 passed against pgvector.
 - [P1.7] Freshness test · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · tests/test_freshness.py: pushes item through API, worker indexes with fake embedder, SQL vector search finds it in <60s, price-only upsert triggers worker but makes no new embedding call and keeps same chunks/content_hash; suite 87 passed against pgvector.
 - [P1.6] Excel/CSV importer with column mapping · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/importer.py (read CSV/XLSX, JSON column mapping with field flags/types, upsert collection_fields, ON CONFLICT ... WHERE fields IS DISTINCT FROM skips unchanged rows and enqueues jobs only for inserted/changed); CLI python -m behyaab.importer; tests/test_importer.py 6 tests (suite 86 passed against pgvector); openpyxl 3.1.5 dependency.
 - [P1.5] Worker: hash, chunk, embed, retry, job status · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · src/behyaab/worker.py (claim FOR UPDATE SKIP LOCKED, searchable-field hash skip, delete/reinsert chunks+vectors with model id, retry backoff 5s/10s then failed), src/behyaab/chunking.py, src/behyaab/jobs.py (GET /jobs/{id}, enqueue index_item), item upsert/bulk enqueue jobs; tests/test_chunking.py 5 + tests/test_worker.py 5 + test_items_api 2 new; suite 80 passed against pgvector.

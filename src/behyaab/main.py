@@ -7,24 +7,28 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from behyaab.config import settings
+from behyaab.embeddings import Embedder
 from behyaab.items import router as items_router
 from behyaab.jobs import router as jobs_router
 from behyaab.logging_config import setup_logging
 from behyaab.roadmap import roadmap_page
+from behyaab.search import router as search_router
 
 logger = logging.getLogger(__name__)
 started_at = time.time()
 
 
-def create_app() -> FastAPI:
+def create_app(embedder: Embedder | None = None) -> FastAPI:
     setup_logging()
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
         debug=settings.debug,
     )
+    app.state.embedder = embedder
     app.include_router(items_router)
     app.include_router(jobs_router)
+    app.include_router(search_router)
 
     @app.get("/health")
     def health() -> dict:

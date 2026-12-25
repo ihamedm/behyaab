@@ -106,3 +106,10 @@ Not finished: nothing.
 Next step: P2.1 vector search with filters.
 Problems: none.
 Commits: chore(board): start P1.7; test(freshness): verify indexed within 60s and price updates skip re-embedding [P1.7].
+
+## 2026-12-25 14:28 · opencode/deepseek-v4.1-flash-free · P2.1
+Did: added src/behyaab/search.py (POST /collections/{collection_id}/search: query embedding via Embedder, pgvector cosine similarity with best chunk per item, same-model vectors only, JSONB containment filters allowed only on filterable non-restricted fields, results expose only returned non-restricted fields), embedder injection in create_app, tests/test_search_api.py (request validation unit + integration ranking/filtering/restriction/404 tests).
+Not finished: Docker/Swagger visual check pending; model downloads restarted with robust retry for missing/partial files.
+Next step: P2.2 lexical/trigram/part-code search, then finish P1.3 benchmark/ADR when model files complete.
+Problems: git push to GitHub timed out earlier due slow/flaky network; retry after commit.
+Commits: chore(board): start P2.1; feat(search): add filtered vector search API [P2.1].

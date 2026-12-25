@@ -20,7 +20,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [x] P1.7 Freshness test. Done when: a pushed item is searchable within 60 s; a price change causes no re-embedding. (tests/test_freshness.py: pushed item via API indexed by Worker and found by vector similarity query in <60s; price-only change enqueues job but worker makes no new embed call, chunks and content_hash unchanged; suite 87 passed against pgvector)
 
 ## Phase 2 · Search API (~24 h)
-- [ ] P2.1 Vector search with filters.
+- [x] P2.1 Vector search with filters. (src/behyaab/search.py: POST /collections/{collection_id}/search, pgvector cosine best chunk per item, model isolation, filterable non-restricted filters, server-side returned/restricted field filtering; tests/test_search_api.py 3 tests; suite 90 passed against pgvector)
 - [ ] P2.2 Lexical, trigram and part-code matching.
 - [ ] P2.3 Hybrid fusion (RRF).
 - [ ] P2.4 API keys, scopes, restricted-field filtering. Done when: tests prove a public key never receives restricted fields.
