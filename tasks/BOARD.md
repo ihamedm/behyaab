@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.2] title · agent · started · branch · Next step: ... -->
+- [P1.2] Data model and migrations with field flags · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: schema + migration runner + field flags
 
 ## Ready
-- [P1.2] Data model and migrations with field flags
 - [P1.3] Embedding interface and local CPU model
 - [P1.4] Items API: upsert, delete, bulk
 ## Review (waiting for owner)
