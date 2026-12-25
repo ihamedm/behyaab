@@ -2,6 +2,7 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P3.5] Import the real data locally (outside git) and collect failed queries from the seller · opencode/deepseek-v4.1-flash-free · 2026-12-25 23:09 · main · Next step: align owner sample schema, import locally and record failed seller queries
 
 ## Ready
 
