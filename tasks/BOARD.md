@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P3.3] Sale price rules in code (markup, rounding), by role · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: add pricing.py role rules and role selector on seller page
 
 ## Ready
-- [P3.3] Sale price rules in code (markup, rounding), by role
 - [P3.4] Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text
 
 ## Review (waiting for owner)
