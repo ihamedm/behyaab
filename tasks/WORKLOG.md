@@ -155,3 +155,10 @@ Not finished: nothing.
 Next step: P3.2 seller search page (Ready now lists P3.2-P3.4); owner can still share real Excel sample (fake values) to align provisional catalogue schema before P3.5.
 Problems: owner Excel sample unavailable; used PROPOSAL example columns (نام قطعه، شماره قطعه، قفسه، موجودی، قیمت خرید، قیمت فروش، ...) and documented schema as provisional. Test cleanup added so queued jobs from catalogue import do not leak into later freshness test.
 Commits: feat(catalogue): add synthetic 21k-part Persian shop catalogue with importer mapping [P3.1].
+
+## 2026-12-25 14:32 · opencode/deepseek-v4.1-flash-free · Phase 1 review
+Did: reviewed P1.1-P1.7 implementations and tests. Found only test-isolation defects: freshness test assumed an empty global job queue when importer/worker tests ran first; test_db used unscoped global queries/counts when other tests left items/chunks. Scoped test_db assertions to its own collections/ids and cleared jobs in freshness fixture. Verified Phase 1 tests in forward and reverse order on fresh DBs (81 passed each), full suite fresh DB (99 passed), no-DB suite (65 passed, 34 skipped), ruff clean; real FastEmbedder e5-small loaded from staged model path and ranked regulator query above capacitor/resistor; live compose health and routes OK. No production code changes needed.
+Not finished: nothing.
+Next step: P3.2 seller search page.
+Problems: none.
+Commits: test(phase1): isolate shared test database state [P1.2][P1.7].

@@ -62,6 +62,7 @@ def migrated_db():
 @pytest.fixture()
 def conn():
     with psycopg.connect(TEST_DB_URL, autocommit=True) as connection:
+        connection.execute("DELETE FROM jobs")
         yield connection
 
 

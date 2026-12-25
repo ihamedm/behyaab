@@ -82,7 +82,8 @@ def test_field_flags_defaults(conn):
     )
     row = conn.execute(
         "SELECT searchable, filterable, returned, restricted"
-        " FROM collection_fields WHERE name = 'title'"
+        " FROM collection_fields WHERE collection_id = %s AND name = 'title'",
+        (collection_id,),
     ).fetchone()
     assert row == (False, False, True, False)
 
@@ -141,7 +142,9 @@ def test_item_upsert_by_external_id(conn):
         (other_collection,),
     )
     total = conn.execute(
-        "SELECT count(*) FROM items WHERE external_id = 'SKU-1'"
+        "SELECT count(*) FROM items"
+        " WHERE external_id = 'SKU-1' AND collection_id IN (%s, %s)",
+        (collection_id, other_collection),
     ).fetchone()[0]
     assert total == 2
 
@@ -168,8 +171,18 @@ def test_vector_type_and_cascade_delete(conn):
         (chunk_id,),
     )
     conn.execute("DELETE FROM items WHERE id = %s", (item_id,))
-    assert conn.execute("SELECT count(*) FROM chunks").fetchone()[0] == 0
-    assert conn.execute("SELECT count(*) FROM vectors").fetchone()[0] == 0
+    assert (
+        conn.execute(
+            "SELECT count(*) FROM chunks WHERE item_id = %s", (item_id,)
+        ).fetchone()[0]
+        == 0
+    )
+    assert (
+        conn.execute(
+            "SELECT count(*) FROM vectors WHERE chunk_id = %s", (chunk_id,)
+        ).fetchone()[0]
+        == 0
+    )
 
 
 def test_job_queue_defaults_and_status_check(conn):
