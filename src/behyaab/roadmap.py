@@ -272,7 +272,9 @@ def _render_board_card(name: str, item: str) -> str:
     parts = [part.strip() for part in item.split(" · ") if part.strip()]
     first = parts[0] if parts else item
     task_id = ""
-    match = re.match(r"^\[(P\d+\.\d+)\]\s*(.*)$", first)
+    match = re.match(r"^\[(P\d+\.\d+)\]\s*(.*)$", first) or re.match(
+        r"^(P\d+\.\d+)\s+(.*)$", first
+    )
     if match:
         task_id, title_en = match.group(1), match.group(2)
         title = _task_title_fa(task_id, title_en)

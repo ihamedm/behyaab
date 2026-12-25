@@ -50,3 +50,10 @@ Not finished: nothing.
 Next step: P1.1 Persian normalizer.
 Problems: none.
 Commits: docs(rules): require browser visual check and allow Docker [P0.6]; fix(roadmap): load tasks in Docker and polish page [P0.6].
+
+## 2026-12-25 · opencode/deepseek-v4.1-flash-free · P1.1
+Did: added src/behyaab/normalize.py with normalize_persian (Arabic/Persian ی/ک and alef/heh variants, ZWNJ and zero-width separators -> space, Persian/Arabic/fullwidth digits -> ASCII, diacritics + tatweel removal, whitespace collapse) and tests/test_normalize.py (33 table cases + 4 property tests). Updated roadmap board parser to translate bare P-id Ready cards.
+Not finished: nothing.
+Next step: P1.2 Data model and migrations with field flags.
+Problems: none.
+Commits: chore(board): start P1.1; feat(normalize): Persian normalizer [P1.1].

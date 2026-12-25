@@ -11,7 +11,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [x] P0.6 Persian roadmap page at GET /roadmap: live board, phases and backlog rendered from the task files. Done when: page tests pass and it shows board, phases and backlog in Persian. (tests/test_roadmap.py: 7 passed; ruff clean; visually verified in Docker + Chrome, no console errors)
 
 ## Phase 1 · Data core and live indexing (~30 h)
-- [ ] P1.1 Persian normalizer. Done when: table-driven tests cover ی/ک, ZWNJ, digits, diacritics.
+- [x] P1.1 Persian normalizer. Done when: table-driven tests cover ی/ک, ZWNJ, digits, diacritics. (src/behyaab/normalize.py; tests/test_normalize.py: 33 table cases + 4 tests; full suite 44 passed; ruff clean)
 - [ ] P1.2 Data model and migrations with field flags.
 - [ ] P1.3 Embedding interface and local CPU model (ADR after comparing 3). Done when: speed and quick quality numbers recorded.
 - [ ] P1.4 Items API: upsert, delete, bulk. Done when: idempotent by external_id.
