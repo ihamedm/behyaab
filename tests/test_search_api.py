@@ -40,16 +40,23 @@ class FakeEmbedder:
 
 def test_search_request_strips_query_and_validates_fields():
     request = SearchRequest.model_validate(
-        {"query": "  رگولاتور  ", "filters": {"price": 100}, "limit": 5}
+        {
+            "query": "  رگولاتور  ",
+            "filters": {"price": 100},
+            "limit": 5,
+            "mode": "lexical",
+        }
     )
     assert request.query == "رگولاتور"
     assert request.filters == {"price": 100}
+    assert request.mode == "lexical"
     for bad in (
         {"query": "   "},
         {"query": ""},
         {"query": "x", "limit": 0},
         {"query": "x", "limit": 101},
         {"query": "x", "filters": {"price": [100]}},
+        {"query": "x", "mode": "fuzzy"},
     ):
         with pytest.raises(ValidationError):
             SearchRequest.model_validate(bad)
@@ -142,6 +149,31 @@ class TestSearchDatabase:
             " VALUES (%s, %s, %s::vector)",
             (chunk_id, model, json.dumps(vector)),
         )
+
+    @staticmethod
+    def _text_chunk(conn, item_id, text: str, *, chunk_index: int = 0):
+        return conn.execute(
+            "INSERT INTO chunks (item_id, chunk_index, text) VALUES (%s, %s, %s)"
+            " RETURNING id",
+            (item_id, chunk_index, text),
+        ).fetchone()[0]
+
+    @classmethod
+    def _lexical_item(
+        cls,
+        conn,
+        collection_id: str,
+        external_id: str,
+        fields: dict[str, Any],
+        text: str,
+    ):
+        item_id = conn.execute(
+            "INSERT INTO items (collection_id, external_id, fields)"
+            " VALUES (%s, %s, %s) RETURNING id",
+            (collection_id, external_id, json.dumps(fields)),
+        ).fetchone()[0]
+        cls._text_chunk(conn, item_id, text)
+        return item_id
 
     @classmethod
     def _item(
@@ -256,6 +288,127 @@ class TestSearchDatabase:
         assert (
             client.post(
                 f"/collections/{uuid.uuid4()}/search", json={"query": "x"}
+            ).status_code
+            == 404
+        )
+
+    def test_lexical_search_words_trigrams_codes_filters_and_field_hiding(
+        self, client, conn
+    ):
+        collection_id = self._collection(
+            conn,
+            fields=[
+                ("name", "text", True, False, True, False),
+                ("part_code", "code", True, False, True, False),
+                ("category", "text", False, True, True, False),
+                ("secret_code", "code", True, False, True, True),
+                ("secret_note", "text", True, False, True, True),
+            ],
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-1",
+            {
+                "name": "رگولاتور ولتاژ",
+                "part_code": "LM2596",
+                "category": "eq",
+                "secret_code": "TOP-SECRET",
+                "secret_note": "top-secret-note",
+            },
+            "رگولاتور ولتاژ",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-2",
+            {"name": "دیود شاتکی", "part_code": "1N5819", "category": "eq"},
+            "دیود شاتکی",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-3",
+            {"name": "رگولاتور دیگر", "part_code": "AMS1117", "category": "other"},
+            "رگولاتور دیگر",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-4",
+            {"name": "خازن", "part_code": "NE555", "category": "other"},
+            "خازن",
+        )
+        url = f"/collections/{collection_id}/search"
+
+        def search(query, **extra):
+            response = client.post(
+                url, json={"query": query, "mode": "lexical", **extra}
+            )
+            assert response.status_code == 200
+            return response.json()
+
+        words = search("رگولاتور ولتاژ")
+        assert words[0]["external_id"] == "SKU-1"
+        assert words[0]["score"] > words[1]["score"] > 0
+        assert words[0]["fields"] == {
+            "name": "رگولاتور ولتاژ",
+            "part_code": "LM2596",
+            "category": "eq",
+        }
+
+        typo = search("رگلاتور")
+        assert "SKU-1" in [row["external_id"] for row in typo]
+
+        arabic_variant = search("ديود")
+        assert [row["external_id"] for row in arabic_variant] == ["SKU-2"]
+
+        exact_code = search("lm2596")
+        assert [row["external_id"] for row in exact_code] == ["SKU-1"]
+        mixed = search("رگولاتور LM2596")
+        assert mixed[0]["external_id"] == "SKU-1"
+
+        fuzzy_code = search("LM2595")
+        assert "SKU-1" in [row["external_id"] for row in fuzzy_code]
+
+        filtered = search("رگولاتور", filters={"category": "other"})
+        assert filtered == [
+            {
+                "id": filtered[0]["id"],
+                "external_id": "SKU-3",
+                "fields": {
+                    "name": "رگولاتور دیگر",
+                    "part_code": "AMS1117",
+                    "category": "other",
+                },
+                "score": filtered[0]["score"],
+            }
+        ]
+        limited = search("رگولاتور", limit=1)
+        assert len(limited) == 1
+        assert limited[0]["external_id"] in {"SKU-1", "SKU-3"}
+
+        assert search("TOP-SECRET") == []
+        assert client.app.state.embedder.queries == []
+
+    def test_lexical_search_validates_filters_mode_and_collection(self, client, conn):
+        collection_id = self._collection(
+            conn, fields=[("name", "text", True, False, True, False)]
+        )
+        url = f"/collections/{collection_id}/search"
+        for filters in ({"name": "x"}, {"missing": "x"}):
+            assert (
+                client.post(
+                    url,
+                    json={"query": "x", "mode": "lexical", "filters": filters},
+                ).status_code
+                == 422
+            )
+        assert client.post(url, json={"query": "x", "mode": "bogus"}).status_code == 422
+        assert (
+            client.post(
+                f"/collections/{uuid.uuid4()}/search",
+                json={"query": "x", "mode": "lexical"},
             ).status_code
             == 404
         )

@@ -1,9 +1,10 @@
-"""Vector search over a collection with server-side field filtering."""
+"""Search over a collection: vector + lexical modes with field filtering."""
 
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any
+import re
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import psycopg
@@ -13,16 +14,21 @@ from pydantic import BaseModel, Field, field_validator
 
 from behyaab.db import get_db
 from behyaab.embeddings import Embedder, create_embedder
+from behyaab.normalize import normalize_persian
 
 router = APIRouter(prefix="/collections/{collection_id}/search", tags=["search"])
 
 FilterValue = str | int | float | bool
+
+# Matching only a standalone conjunction would return almost every item.
+_STOP_WORDS = {"و"}
 
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     filters: dict[str, FilterValue] = Field(default_factory=dict)
     limit: int = Field(default=10, ge=1, le=100)
+    mode: Literal["vector", "lexical"] = "vector"
 
     @field_validator("query")
     @classmethod
@@ -48,13 +54,9 @@ def get_embedder(request: Request) -> Embedder:
     return embedder
 
 
-@router.post("", response_model=list[SearchResult])
-def search_collection(
-    collection_id: UUID,
-    body: SearchRequest,
-    conn: Annotated[psycopg.Connection, Depends(get_db)],
-    embedder: Annotated[Embedder, Depends(get_embedder)],
-) -> list[SearchResult]:
+def _load_schema(
+    conn: psycopg.Connection, collection_id: UUID
+) -> dict[str, dict[str, Any]]:
     if (
         conn.execute(
             "SELECT 1 FROM collections WHERE id = %s", (collection_id,)
@@ -62,28 +64,56 @@ def search_collection(
         is None
     ):
         raise HTTPException(status_code=404, detail="collection not found")
-
-    field_rows = conn.execute(
-        "SELECT name, filterable, returned, restricted FROM collection_fields"
-        " WHERE collection_id = %s",
+    rows = conn.execute(
+        "SELECT name, field_type, searchable, filterable, returned, restricted"
+        " FROM collection_fields WHERE collection_id = %s",
         (collection_id,),
     ).fetchall()
-    schema = {
-        row[0]: {"filterable": row[1], "returned": row[2], "restricted": row[3]}
-        for row in field_rows
+    return {
+        row[0]: {
+            "field_type": row[1],
+            "searchable": row[2],
+            "filterable": row[3],
+            "returned": row[4],
+            "restricted": row[5],
+        }
+        for row in rows
     }
-    for name in body.filters:
+
+
+def _check_filters(schema: dict[str, dict[str, Any]], filters: dict[str, Any]) -> None:
+    for name in filters:
         meta = schema.get(name)
         if meta is None or not meta["filterable"] or meta["restricted"]:
             raise HTTPException(
                 status_code=422, detail=f"filter not allowed on field: {name}"
             )
-    returned = {
+
+
+def _returned_fields(schema: dict[str, dict[str, Any]]) -> set[str]:
+    return {
         name
         for name, meta in schema.items()
         if meta["returned"] and not meta["restricted"]
     }
 
+
+def _result(row: tuple, returned: set[str]) -> SearchResult:
+    return SearchResult(
+        id=row[0],
+        external_id=row[1],
+        fields={name: value for name, value in row[2].items() if name in returned},
+        score=float(row[3]),
+    )
+
+
+def _vector_search(
+    conn: psycopg.Connection,
+    collection_id: UUID,
+    body: SearchRequest,
+    embedder: Embedder,
+    returned: set[str],
+) -> list[SearchResult]:
     vector = json.dumps([float(value) for value in embedder.embed_query(body.query)])
     where = ["i.collection_id = %s", "v.model = %s"]
     params: list[Any] = [vector, collection_id, embedder.model_id]
@@ -105,12 +135,83 @@ def search_collection(
         " ORDER BY score DESC, id LIMIT %s",
         params,
     ).fetchall()
-    return [
-        SearchResult(
-            id=row[0],
-            external_id=row[1],
-            fields={name: value for name, value in row[2].items() if name in returned},
-            score=float(row[3]),
-        )
-        for row in rows
-    ]
+    return [_result(row, returned) for row in rows]
+
+
+def _lexical_search(
+    conn: psycopg.Connection,
+    collection_id: UUID,
+    body: SearchRequest,
+    returned: set[str],
+) -> list[SearchResult]:
+    normalized = normalize_persian(body.query).lower()
+    tokens = list(dict.fromkeys(re.findall(r"\w+", normalized)))
+    fts_query = " OR ".join(token for token in tokens if token not in _STOP_WORDS)
+    code_terms = list(dict.fromkeys([normalized, *tokens]))
+    where = ["i.collection_id = %s"]
+    filter_params: list[Any] = [collection_id]
+    if body.filters:
+        where.append("i.fields @> %s::jsonb")
+        filter_params.append(Jsonb(body.filters))
+    rows = conn.execute(
+        "WITH filtered AS ("
+        " SELECT i.id, i.external_id, i.fields FROM items i"
+        f" WHERE {' AND '.join(where)}"
+        "), chunk_scored AS ("
+        " SELECT f.id,"
+        " max(ts_rank_cd(to_tsvector('simple'::regconfig, c.text),"
+        " websearch_to_tsquery('simple'::regconfig, %s))) AS fts_rank,"
+        " max(word_similarity(%s, c.text)) AS trigram"
+        " FROM filtered f JOIN chunks c ON c.item_id = f.id"
+        " GROUP BY f.id"
+        "), code_scored AS ("
+        " SELECT f.id,"
+        " max(CASE WHEN lower(f.fields->>cf.name) = ANY(%s::text[])"
+        " THEN 1.0 ELSE 0.0 END) AS exact_code,"
+        " max(word_similarity(lower(f.fields->>cf.name), %s)) AS code_sim"
+        " FROM filtered f JOIN collection_fields cf"
+        " ON cf.collection_id = %s AND cf.field_type = 'code'"
+        " AND cf.searchable AND NOT cf.restricted"
+        " WHERE jsonb_typeof(f.fields->cf.name) IN ('string', 'number')"
+        " GROUP BY f.id"
+        "), combined AS ("
+        " SELECT f.id, f.external_id, f.fields,"
+        " COALESCE(cs.exact_code, 0) AS exact_code,"
+        " COALESCE(cs.code_sim, 0) AS code_sim,"
+        " COALESCE(ch.fts_rank, 0) AS fts_rank,"
+        " COALESCE(ch.trigram, 0) AS trigram"
+        " FROM filtered f"
+        " LEFT JOIN chunk_scored ch ON ch.id = f.id"
+        " LEFT JOIN code_scored cs ON cs.id = f.id"
+        ")"
+        " SELECT id, external_id, fields,"
+        " exact_code * 3.0 + code_sim * 2.0 + trigram + fts_rank * 2.0 AS score"
+        " FROM combined"
+        " WHERE exact_code = 1 OR code_sim >= 0.45 OR trigram >= 0.45 OR fts_rank > 0"
+        " ORDER BY score DESC, id LIMIT %s",
+        (
+            *filter_params,
+            fts_query,
+            normalized,
+            code_terms,
+            normalized,
+            collection_id,
+            body.limit,
+        ),
+    ).fetchall()
+    return [_result(row, returned) for row in rows]
+
+
+@router.post("", response_model=list[SearchResult])
+def search_collection(
+    collection_id: UUID,
+    body: SearchRequest,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> list[SearchResult]:
+    schema = _load_schema(conn, collection_id)
+    _check_filters(schema, body.filters)
+    returned = _returned_fields(schema)
+    if body.mode == "lexical":
+        return _lexical_search(conn, collection_id, body, returned)
+    return _vector_search(conn, collection_id, body, get_embedder(request), returned)

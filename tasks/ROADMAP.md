@@ -21,7 +21,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 
 ## Phase 2 · Search API (~24 h)
 - [x] P2.1 Vector search with filters. (src/behyaab/search.py: POST /collections/{collection_id}/search, pgvector cosine best chunk per item, model isolation, filterable non-restricted filters, server-side returned/restricted field filtering; tests/test_search_api.py 3 tests; suite 90 passed against pgvector)
-- [ ] P2.2 Lexical, trigram and part-code matching.
+- [x] P2.2 Lexical, trigram and part-code matching. (src/behyaab/search.py mode=lexical: Postgres simple FTS over normalized Persian query `رگولاتور`/`رگلاتور`, word trigram fallback >=0.45, exact/fuzzy matching on searchable non-restricted code fields, filters and field hiding; migrations/0002_lexical_trigram.sql adds pg_trgm; tests/test_search_api.py 2 tests; suite 93 passed against pgvector)
 - [ ] P2.3 Hybrid fusion (RRF).
 - [ ] P2.4 API keys, scopes, restricted-field filtering. Done when: tests prove a public key never receives restricted fields.
 - [ ] P2.5 API docs and a Python/JS example.

@@ -120,3 +120,10 @@ Not finished: nothing.
 Next step: P2.2 lexical/trigram/part-code matching (P2.1 already done).
 Problems: none.
 Commits: feat(embeddings): finish model benchmark and choose e5-small [P1.3].
+
+## 2026-12-25 15:10 · opencode/deepseek-v4.1-flash-free · P2.2
+Did: added migrations/0002_lexical_trigram.sql (pg_trgm), lexical search mode in src/behyaab/search.py: normalized Persian query, Postgres simple FTS words with OR, trigram word_similarity fallback (>=0.45), exact/fuzzy part-code matching on searchable non-restricted `code` fields (code query terms lowercased; exact weight 3, fuzzy 2), same JSONB filters and field hiding as vector mode; lazy embedder creation only for vector mode; tests/test_search_api.py 2 new tests (words, typo, Arabic yeh, exact/fuzzy code, filters, limit, field hiding, restricted code exclusion, validation/404). Full suite 93 passed against pgvector.
+Not finished: nothing.
+Next step: P2.3 hybrid fusion with RRF.
+Problems: fixed duplicate Doing header from previous board edit.
+Commits: feat(search): add lexical trigram and part-code matching [P2.2].
