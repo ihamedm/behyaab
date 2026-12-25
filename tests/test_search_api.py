@@ -410,6 +410,70 @@ class TestSearchDatabase:
         assert search("TOP-SECRET") == []
         assert client.app.state.embedder.queries == []
 
+    def test_vague_persian_numbers_and_latin_codes_in_text(self, client, conn):
+        collection_id = self._collection(
+            conn,
+            fields=[
+                ("name", "text", True, False, True, False),
+                ("part_code", "code", True, False, True, False),
+            ],
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-1",
+            {
+                "name": "رگولاتور ولتاژ خطی 5 ولت 78L05",
+                "part_code": "78L05",
+            },
+            "رگولاتور ولتاژ خطی 5 ولت 78L05",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-2",
+            {
+                "name": "خازن الکترولیتی 470 میکروفاراد",
+                "part_code": "CAP-470",
+            },
+            "خازن الکترولیتی 470 میکروفاراد",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-3",
+            {"name": "رگولاتور LDO 5 ولت", "part_code": "AMS1117-5.0"},
+            "رگولاتور LDO 5 ولت AMS1117-5.0",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "SKU-4",
+            {"name": "مبدل کاهنده 12 ولت", "part_code": "LM2596"},
+            "مبدل کاهنده 12 ولت LM2596",
+        )
+        self._authorize(client, conn, collection_id)
+        url = f"/collections/{collection_id}/search"
+
+        def search(query):
+            response = client.post(url, json={"query": query, "mode": "lexical"})
+            assert response.status_code == 200
+            return [row["external_id"] for row in response.json()]
+
+        vague = search("رگولاتور پنج ولت")
+        assert set(vague[:2]) == {"SKU-1", "SKU-3"}
+        assert "SKU-1" in vague
+
+        embedded_code = search("قیمت 78L05. رو بگو")
+        assert embedded_code[0] == "SKU-1"
+        assert "SKU-2" not in embedded_code
+
+        full_code = search("لطفاً قیمت AMS1117-5.0 رو بگو")
+        assert full_code[0] == "SKU-3"
+
+        partial_code = search("قیمت lm2595 رو بگو")
+        assert "SKU-4" in partial_code
+
     def test_lexical_search_validates_filters_mode_and_collection(self, client, conn):
         collection_id = self._collection(
             conn, fields=[("name", "text", True, False, True, False)]

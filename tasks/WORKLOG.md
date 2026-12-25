@@ -176,3 +176,10 @@ Not finished: nothing.
 Next step: P3.4 vague queries and Latin codes in Persian text.
 Problems: live demo DB still has old stored sale_price values from initial import; seller page computes role prices from purchase_price so display is correct. Worker still finishing initial 21k embeddings in background.
 Commits: chore(board): start P3.3; feat(pricing): compute role-based sale prices in code [P3.3].
+
+## 2026-12-25 15:12 · opencode/deepseek-v4.1-flash-free · P3.4
+Did: added normalize.expand_query (maps standalone Persian number words صفر..صد, including colloquial یه/شیش, to ASCII digits) and normalize.extract_code_terms (lowercased Latin/alphanumeric part codes including dots/hyphens, min length 2, deduped). Search now uses expand_query for lexical normalization and for the query embedding, so vague queries like «رگولاتور پنج ولت» match indexed "5 ولت" rows; lexical search adds extracted Latin codes to exact/fuzzy code matching and uses them as the trigram similarity query. Added tests/test_query.py 2 unit tests, lexical API test for vague numbers and embedded codes (78L05, AMS1117-5.0, typo lm2595), and seller page assertion that the embedder receives the expanded query. Suite 108 passed against pgvector, ruff clean. Rebuilt api+worker; live seller search for «رگولاتور پنج ولت» returned 20 regulator rows; visually verified in Chrome with no console errors.
+Not finished: nothing.
+Next step: P3.5 import real data locally (needs owner-provided real Excel and failed-query feedback; schema provisional) and P3.6 release/demo.
+Problems: Ready queue is empty; Phase 3 remaining cards need owner real data/feedback.
+Commits: chore(board): start P3.4; feat(search): expand Persian numbers and match Latin codes in queries [P3.4].

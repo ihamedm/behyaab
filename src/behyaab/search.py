@@ -20,7 +20,7 @@ from behyaab.api_keys import (
 )
 from behyaab.db import get_db
 from behyaab.embeddings import Embedder, create_embedder
-from behyaab.normalize import normalize_persian
+from behyaab.normalize import expand_query, extract_code_terms
 
 router = APIRouter(prefix="/collections/{collection_id}/search", tags=["search"])
 
@@ -139,7 +139,9 @@ def _vector_search(
     returned: set[str],
     limit: int,
 ) -> list[SearchResult]:
-    vector = json.dumps([float(value) for value in embedder.embed_query(body.query)])
+    vector = json.dumps(
+        [float(value) for value in embedder.embed_query(expand_query(body.query))]
+    )
     where = ["i.collection_id = %s", "v.model = %s"]
     params: list[Any] = [vector, collection_id, embedder.model_id]
     if body.filters:
@@ -170,10 +172,12 @@ def _lexical_search(
     returned: set[str],
     limit: int,
 ) -> list[SearchResult]:
-    normalized = normalize_persian(body.query).lower()
+    normalized = expand_query(body.query).lower()
     tokens = list(dict.fromkeys(re.findall(r"\w+", normalized)))
     fts_query = " OR ".join(token for token in tokens if token not in _STOP_WORDS)
-    code_terms = list(dict.fromkeys([normalized, *tokens]))
+    latin_codes = extract_code_terms(normalized)
+    code_terms = list(dict.fromkeys([normalized, *tokens, *latin_codes]))
+    code_similarity_query = " ".join(latin_codes) or normalized
     where = ["i.collection_id = %s"]
     filter_params: list[Any] = [collection_id]
     if body.filters:
@@ -220,7 +224,7 @@ def _lexical_search(
             fts_query,
             normalized,
             code_terms,
-            normalized,
+            code_similarity_query,
             collection_id,
             limit,
         ),

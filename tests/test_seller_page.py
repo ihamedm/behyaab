@@ -241,6 +241,9 @@ class TestSellerPageDatabase:
         assert "۱۲٬۳۴۵" not in body
         assert "رگولاتور ولتاژ" in embedder.queries
 
+        client.get(f"/seller/{collection_id}", params={"q": "رگولاتور پنج ولت"})
+        assert "رگولاتور 5 ولت" in embedder.queries
+
         customer = client.get(
             f"/seller/{collection_id}",
             params={"q": "رگولاتور ولتاژ", "role": "customer"},
