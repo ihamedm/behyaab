@@ -2,13 +2,13 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P3.1] Synthetic catalogue (20k+ parts) shaped like the real Excel · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · Next step: generate deterministic 21k-part Persian shop catalogue with importer mapping (provisional schema from PROPOSAL example)
 
 ## Ready
 
 ## Review (waiting for owner)
 
 ## Blocked
-- Owner: sample of the shop's Excel columns (fake values), needed for P3.1
 
 ## Done
 - [P2.5] API docs and a Python/JS example · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · docs/API.md (auth + key scopes/create/revoke, search body/modes/filters/RRF/Persian lexical/code matching/restricted rules, items/bulk/delete, jobs/errors, curl examples); examples/search.py (stdlib urllib) and examples/search.js (Node fetch) print JSON search results with X-API-Key; README links en/fa; verified python py_compile + --help, node --check, full suite 63 passed/33 skipped without DB; docs/API.md shown in file panel.
