@@ -14,6 +14,7 @@ from behyaab.jobs import router as jobs_router
 from behyaab.logging_config import setup_logging
 from behyaab.roadmap import roadmap_page
 from behyaab.search import router as search_router
+from behyaab.seller import router as seller_router
 
 logger = logging.getLogger(__name__)
 started_at = time.time()
@@ -31,6 +32,7 @@ def create_app(embedder: Embedder | None = None) -> FastAPI:
     app.include_router(items_router)
     app.include_router(jobs_router)
     app.include_router(search_router)
+    app.include_router(seller_router)
 
     @app.get("/health")
     def health() -> dict:

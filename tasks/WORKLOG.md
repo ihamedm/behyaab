@@ -162,3 +162,10 @@ Not finished: nothing.
 Next step: P3.2 seller search page.
 Problems: none.
 Commits: test(phase1): isolate shared test database state [P1.2][P1.7].
+
+## 2026-12-25 14:53 · opencode/deepseek-v4.1-flash-free · P3.2
+Did: added src/behyaab/seller.py (server-rendered Persian GET /seller/{collection_id}?q=...; form + sample queries; hybrid search via execute_search factored out of src/behyaab/search.py with API key scope/workspace checks preserved; table columns name, part_code, shelf, purchase_price, sale_price; HTML escaping, Persian digits, thousands separators, toman labels; 20 results; 404 unknown collection). Registered router in main.py. Added tests/test_seller_page.py 3 tests (formatting/escaping unit; DB hybrid results including restricted purchase_price and query escaping/no results/404). Suite 102 passed against pgvector, ruff clean. Copied staged e5-small model into compose model_cache volume, imported 21,000 catalogue rows into live demo collection e972a3b5-c820-4472-a8a4-b05b87ef4715 (workspace demo-electronics), verified /seller page in Chrome at 20 rows, no console errors.
+Not finished: nothing.
+Next step: P3.3 sale price rules in code (markup, rounding) by role.
+Problems: worker still embedding the 21k live demo jobs in background (~100 items/s) after import; page worked immediately on already-indexed rows.
+Commits: chore(board): start P3.2; feat(seller): add seller search page with shop columns [P3.2].

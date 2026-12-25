@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -64,15 +65,18 @@ def get_embedder(request: Request) -> Embedder:
 
 
 def _load_schema(
-    conn: psycopg.Connection, collection_id: UUID, workspace_id: UUID
+    conn: psycopg.Connection, collection_id: UUID, workspace_id: UUID | None
 ) -> dict[str, dict[str, Any]]:
-    if (
-        conn.execute(
+    if workspace_id is None:
+        row = conn.execute(
+            "SELECT 1 FROM collections WHERE id = %s", (collection_id,)
+        ).fetchone()
+    else:
+        row = conn.execute(
             "SELECT 1 FROM collections WHERE id = %s AND workspace_id = %s",
             (collection_id, workspace_id),
         ).fetchone()
-        is None
-    ):
+    if row is None:
         raise HTTPException(status_code=404, detail="collection not found")
     rows = conn.execute(
         "SELECT name, field_type, searchable, filterable, returned, restricted"
@@ -238,6 +242,41 @@ def _rrf_fuse(ranked_lists: list[list[SearchResult]], limit: int) -> list[Search
     ]
 
 
+def execute_search(
+    conn: psycopg.Connection,
+    collection_id: UUID,
+    body: SearchRequest,
+    get_embedder_fn: Callable[[], Embedder],
+    *,
+    allow_restricted: bool,
+    workspace_id: UUID | None = None,
+) -> list[SearchResult]:
+    """Run a search for internal callers (API endpoint and server-rendered pages)."""
+    schema = _load_schema(conn, collection_id, workspace_id)
+    _check_filters(schema, body.filters, allow_restricted)
+    returned = _returned_fields(schema, allow_restricted)
+    if body.mode == "lexical":
+        return _lexical_search(conn, collection_id, body, returned, body.limit)
+    embedder = get_embedder_fn()
+    if body.mode == "vector":
+        return _vector_search(conn, collection_id, body, embedder, returned, body.limit)
+    candidate_limit = max(body.limit * HYBRID_CANDIDATE_FACTOR, HYBRID_MIN_CANDIDATES)
+    return _rrf_fuse(
+        [
+            _vector_search(
+                conn,
+                collection_id,
+                body,
+                embedder,
+                returned,
+                candidate_limit,
+            ),
+            _lexical_search(conn, collection_id, body, returned, candidate_limit),
+        ],
+        body.limit,
+    )
+
+
 @router.post("", response_model=list[SearchResult])
 def search_collection(
     collection_id: UUID,
@@ -246,28 +285,11 @@ def search_collection(
     key: Annotated[ApiKeyContext, Depends(require_search_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> list[SearchResult]:
-    allow_restricted = RESTRICTED_SCOPE in key.scopes
-    schema = _load_schema(conn, collection_id, key.workspace_id)
-    _check_filters(schema, body.filters, allow_restricted)
-    returned = _returned_fields(schema, allow_restricted)
-    if body.mode == "lexical":
-        return _lexical_search(conn, collection_id, body, returned, body.limit)
-    if body.mode == "vector":
-        return _vector_search(
-            conn, collection_id, body, get_embedder(request), returned, body.limit
-        )
-    candidate_limit = max(body.limit * HYBRID_CANDIDATE_FACTOR, HYBRID_MIN_CANDIDATES)
-    return _rrf_fuse(
-        [
-            _vector_search(
-                conn,
-                collection_id,
-                body,
-                get_embedder(request),
-                returned,
-                candidate_limit,
-            ),
-            _lexical_search(conn, collection_id, body, returned, candidate_limit),
-        ],
-        body.limit,
+    return execute_search(
+        conn,
+        collection_id,
+        body,
+        lambda: get_embedder(request),
+        allow_restricted=RESTRICTED_SCOPE in key.scopes,
+        workspace_id=key.workspace_id,
     )
