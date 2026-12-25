@@ -99,3 +99,10 @@ Not finished: nothing.
 Next step: P1.7 freshness test, or finish P1.3 when model downloads complete.
 Problems: none.
 Commits: chore(board): start P1.6; feat(importer): add CSV/XLSX importer with change-only re-import [P1.6].
+
+## 2026-12-25 14:05 · opencode/deepseek-v4.1-flash-free · P1.7
+Did: added tests/test_freshness.py (end-to-end push via items API -> Worker indexes -> SQL vector search finds item; asserts elapsed < 60 s, price-only upsert leaves chunks/content_hash intact and causes no second embed_documents call). Pulled P2.1-P2.3 into Ready.
+Not finished: nothing.
+Next step: P2.1 vector search with filters.
+Problems: none.
+Commits: chore(board): start P1.7; test(freshness): verify indexed within 60s and price updates skip re-embedding [P1.7].
