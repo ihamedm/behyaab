@@ -1,0 +1,436 @@
+{
+  "generated_at": "2026-12-26T06:55:59.656981+00:00",
+  "machine": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "processor": "unknown",
+    "cpu": "06/3d",
+    "python": "3.12.16"
+  },
+  "mode": "vector",
+  "domain": "business_listings",
+  "split": "all",
+  "variants": true,
+  "results": [
+    {
+      "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dimensions": 384,
+      "k_values": [
+        1,
+        5,
+        10
+      ],
+      "index_seconds": 9.415,
+      "dataset": {
+        "parts_items": 0,
+        "business_listings": 180,
+        "queries": 600
+      },
+      "metrics": {
+        "overall": {
+          "queries": 600,
+          "recall@1": 0.3069,
+          "recall@5": 0.5614,
+          "recall@10": 0.6333,
+          "mrr": 0.4624,
+          "ndcg@10": 0.4933,
+          "latency_ms": {
+            "mean": 35.859,
+            "p50": 31.596,
+            "p95": 72.442
+          }
+        },
+        "by_split": {
+          "dev": {
+            "queries": 300,
+            "recall@1": 0.2606,
+            "recall@5": 0.5544,
+            "recall@10": 0.615,
+            "mrr": 0.4316,
+            "ndcg@10": 0.4658,
+            "latency_ms": {
+              "mean": 35.591,
+              "p50": 32.031,
+              "p95": 64.865
+            }
+          },
+          "test": {
+            "queries": 300,
+            "recall@1": 0.3533,
+            "recall@5": 0.5683,
+            "recall@10": 0.6517,
+            "mrr": 0.4933,
+            "ndcg@10": 0.5209,
+            "latency_ms": {
+              "mean": 36.128,
+              "p50": 31.075,
+              "p95": 77.816
+            }
+          }
+        },
+        "by_domain": {
+          "business_listings": {
+            "queries": 600,
+            "recall@1": 0.3069,
+            "recall@5": 0.5614,
+            "recall@10": 0.6333,
+            "mrr": 0.4624,
+            "ndcg@10": 0.4933,
+            "latency_ms": {
+              "mean": 35.859,
+              "p50": 31.596,
+              "p95": 72.442
+            }
+          }
+        },
+        "by_style": {
+          "colloquial": {
+            "queries": 120,
+            "recall@1": 0.3931,
+            "recall@5": 0.6861,
+            "recall@10": 0.7556,
+            "mrr": 0.5757,
+            "ndcg@10": 0.606,
+            "latency_ms": {
+              "mean": 35.543,
+              "p50": 30.155,
+              "p95": 73.797
+            }
+          },
+          "finglish": {
+            "queries": 120,
+            "recall@1": 0.0208,
+            "recall@5": 0.0917,
+            "recall@10": 0.1458,
+            "mrr": 0.0662,
+            "ndcg@10": 0.0803,
+            "latency_ms": {
+              "mean": 37.929,
+              "p50": 34.117,
+              "p95": 73.513
+            }
+          },
+          "formal": {
+            "queries": 120,
+            "recall@1": 0.3764,
+            "recall@5": 0.6944,
+            "recall@10": 0.7639,
+            "mrr": 0.5686,
+            "ndcg@10": 0.6044,
+            "latency_ms": {
+              "mean": 35.002,
+              "p50": 31.0,
+              "p95": 63.835
+            }
+          },
+          "typo": {
+            "queries": 120,
+            "recall@1": 0.3639,
+            "recall@5": 0.6403,
+            "recall@10": 0.7375,
+            "mrr": 0.5317,
+            "ndcg@10": 0.5695,
+            "latency_ms": {
+              "mean": 35.464,
+              "p50": 30.615,
+              "p95": 65.494
+            }
+          },
+          "zwnj": {
+            "queries": 120,
+            "recall@1": 0.3806,
+            "recall@5": 0.6944,
+            "recall@10": 0.7639,
+            "mrr": 0.5699,
+            "ndcg@10": 0.6065,
+            "latency_ms": {
+              "mean": 35.36,
+              "p50": 30.991,
+              "p95": 67.894
+            }
+          }
+        }
+      }
+    },
+    {
+      "model": "Xenova/multilingual-e5-small",
+      "dimensions": 384,
+      "k_values": [
+        1,
+        5,
+        10
+      ],
+      "index_seconds": 9.244,
+      "dataset": {
+        "parts_items": 0,
+        "business_listings": 180,
+        "queries": 600
+      },
+      "metrics": {
+        "overall": {
+          "queries": 600,
+          "recall@1": 0.56,
+          "recall@5": 0.8472,
+          "recall@10": 0.8875,
+          "mrr": 0.7585,
+          "ndcg@10": 0.7863,
+          "latency_ms": {
+            "mean": 43.728,
+            "p50": 35.738,
+            "p95": 81.84
+          }
+        },
+        "by_split": {
+          "dev": {
+            "queries": 300,
+            "recall@1": 0.535,
+            "recall@5": 0.8511,
+            "recall@10": 0.8883,
+            "mrr": 0.7469,
+            "ndcg@10": 0.7799,
+            "latency_ms": {
+              "mean": 41.232,
+              "p50": 35.404,
+              "p95": 79.16
+            }
+          },
+          "test": {
+            "queries": 300,
+            "recall@1": 0.585,
+            "recall@5": 0.8433,
+            "recall@10": 0.8867,
+            "mrr": 0.7701,
+            "ndcg@10": 0.7928,
+            "latency_ms": {
+              "mean": 46.224,
+              "p50": 36.581,
+              "p95": 85.216
+            }
+          }
+        },
+        "by_domain": {
+          "business_listings": {
+            "queries": 600,
+            "recall@1": 0.56,
+            "recall@5": 0.8472,
+            "recall@10": 0.8875,
+            "mrr": 0.7585,
+            "ndcg@10": 0.7863,
+            "latency_ms": {
+              "mean": 43.728,
+              "p50": 35.738,
+              "p95": 81.84
+            }
+          }
+        },
+        "by_style": {
+          "colloquial": {
+            "queries": 120,
+            "recall@1": 0.6861,
+            "recall@5": 0.9889,
+            "recall@10": 1.0,
+            "mrr": 0.8996,
+            "ndcg@10": 0.9228,
+            "latency_ms": {
+              "mean": 41.638,
+              "p50": 35.0,
+              "p95": 76.246
+            }
+          },
+          "finglish": {
+            "queries": 120,
+            "recall@1": 0.0597,
+            "recall@5": 0.2847,
+            "recall@10": 0.4458,
+            "mrr": 0.1963,
+            "ndcg@10": 0.245,
+            "latency_ms": {
+              "mean": 50.311,
+              "p50": 39.881,
+              "p95": 93.625
+            }
+          },
+          "formal": {
+            "queries": 120,
+            "recall@1": 0.6986,
+            "recall@5": 0.9972,
+            "recall@10": 1.0,
+            "mrr": 0.9093,
+            "ndcg@10": 0.932,
+            "latency_ms": {
+              "mean": 41.89,
+              "p50": 35.745,
+              "p95": 79.065
+            }
+          },
+          "typo": {
+            "queries": 120,
+            "recall@1": 0.6569,
+            "recall@5": 0.9681,
+            "recall@10": 0.9917,
+            "mrr": 0.8781,
+            "ndcg@10": 0.9,
+            "latency_ms": {
+              "mean": 43.452,
+              "p50": 34.74,
+              "p95": 75.612
+            }
+          },
+          "zwnj": {
+            "queries": 120,
+            "recall@1": 0.6986,
+            "recall@5": 0.9972,
+            "recall@10": 1.0,
+            "mrr": 0.9093,
+            "ndcg@10": 0.932,
+            "latency_ms": {
+              "mean": 41.35,
+              "p50": 34.411,
+              "p95": 80.229
+            }
+          }
+        }
+      }
+    },
+    {
+      "model": "sentence-transformers/static-similarity-mrl-multilingual-v1",
+      "dimensions": 1024,
+      "k_values": [
+        1,
+        5,
+        10
+      ],
+      "index_seconds": 1.715,
+      "dataset": {
+        "parts_items": 0,
+        "business_listings": 180,
+        "queries": 600
+      },
+      "metrics": {
+        "overall": {
+          "queries": 600,
+          "recall@1": 0.5697,
+          "recall@5": 0.805,
+          "recall@10": 0.8628,
+          "mrr": 0.7387,
+          "ndcg@10": 0.7645,
+          "latency_ms": {
+            "mean": 22.976,
+            "p50": 21.361,
+            "p95": 35.363
+          }
+        },
+        "by_split": {
+          "dev": {
+            "queries": 300,
+            "recall@1": 0.6028,
+            "recall@5": 0.79,
+            "recall@10": 0.8622,
+            "mrr": 0.7463,
+            "ndcg@10": 0.7714,
+            "latency_ms": {
+              "mean": 23.01,
+              "p50": 21.746,
+              "p95": 35.553
+            }
+          },
+          "test": {
+            "queries": 300,
+            "recall@1": 0.5367,
+            "recall@5": 0.82,
+            "recall@10": 0.8633,
+            "mrr": 0.7311,
+            "ndcg@10": 0.7576,
+            "latency_ms": {
+              "mean": 22.941,
+              "p50": 20.948,
+              "p95": 35.33
+            }
+          }
+        },
+        "by_domain": {
+          "business_listings": {
+            "queries": 600,
+            "recall@1": 0.5697,
+            "recall@5": 0.805,
+            "recall@10": 0.8628,
+            "mrr": 0.7387,
+            "ndcg@10": 0.7645,
+            "latency_ms": {
+              "mean": 22.976,
+              "p50": 21.361,
+              "p95": 35.363
+            }
+          }
+        },
+        "by_style": {
+          "colloquial": {
+            "queries": 120,
+            "recall@1": 0.6819,
+            "recall@5": 0.9167,
+            "recall@10": 0.9569,
+            "mrr": 0.8632,
+            "ndcg@10": 0.8815,
+            "latency_ms": {
+              "mean": 22.767,
+              "p50": 20.931,
+              "p95": 35.363
+            }
+          },
+          "finglish": {
+            "queries": 120,
+            "recall@1": 0.1375,
+            "recall@5": 0.4028,
+            "recall@10": 0.4972,
+            "mrr": 0.2712,
+            "ndcg@10": 0.3189,
+            "latency_ms": {
+              "mean": 22.686,
+              "p50": 21.833,
+              "p95": 31.481
+            }
+          },
+          "formal": {
+            "queries": 120,
+            "recall@1": 0.6861,
+            "recall@5": 0.9167,
+            "recall@10": 0.9569,
+            "mrr": 0.8652,
+            "ndcg@10": 0.884,
+            "latency_ms": {
+              "mean": 22.553,
+              "p50": 21.136,
+              "p95": 31.812
+            }
+          },
+          "typo": {
+            "queries": 120,
+            "recall@1": 0.6569,
+            "recall@5": 0.8722,
+            "recall@10": 0.9417,
+            "mrr": 0.8275,
+            "ndcg@10": 0.8524,
+            "latency_ms": {
+              "mean": 22.965,
+              "p50": 21.452,
+              "p95": 33.824
+            }
+          },
+          "zwnj": {
+            "queries": 120,
+            "recall@1": 0.6861,
+            "recall@5": 0.9167,
+            "recall@10": 0.9611,
+            "mrr": 0.8663,
+            "ndcg@10": 0.8856,
+            "latency_ms": {
+              "mean": 23.908,
+              "p50": 21.631,
+              "p95": 40.948
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -2,7 +2,6 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.4] Compare embedding models. · opencode/deepseek-v4.1-flash-free · 2026-12-26 10:18 · main · Next step: benchmark e5-small, MiniLM and static models on the Phase 4 question set with retrieval_report.
 
 ## Ready
 - [P4.5] Compare lexical methods and fusion weights.
@@ -14,6 +13,7 @@
 ## Blocked
 
 ## Done
+- [P4.4] Compare embedding models. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/compare_embedding_models.py runs retrieval_report per model with --domain/--model-path and writes a combined JSON with machine metadata (no DB URL); benchmarks/results/embedding_models_listings_2026-12-26.json on low-end reference host (MacBook 2015 Intel i5-5257U, Linux x86_64 container) vector mode, 180 listings x 600 questions: e5-small MRR 0.7585/nDCG 0.7863/R@10 0.8875/p50 35.7ms; static MRL MRR 0.7387/nDCG 0.7645/R@10 0.8628/p50 21.4ms/index 1.7s; MiniLM MRR 0.4624/nDCG 0.4933/R@10 0.6333; formal base R@10 e5 1.000; Finglish hardest for all (static 0.2712 MRR > e5 0.1963 > MiniLM 0.0662); default stays e5-small; benchmarks/README.md comparison table; tests/test_compare_embedding_models.py 2 tests + load_cases domain test; suite 120 passed against pgvector; ruff clean; full 21k-part comparison not run on this host.
 - [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/retrieval_report.py CLI (hybrid/vector/lexical, --split, --variants, --output JSON, --smoke deterministic hash embedder with 180 listings/12 dev queries) seeds an isolated workspace through execute_search and reports Recall@1/5/10, MRR, nDCG@10, latency mean/p50/p95 overall and by split/domain/style; CI test job runs smoke; benchmarks/README.md docs; tests/test_retrieval_report.py 4 tests incl end-to-end smoke CLI and workspace cleanup; suite 118 passed against pgvector; ruff clean; parts seeding verified on 200-item subset; full 21k real-embedding run not completed locally (slow embedding in container).
 - [P4.2] Variants: formal, colloquial, Finglish, typo, ZWNJ. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · generator extended with deterministic variant builders; benchmarks/data/retrieval_variants.json 1,200 variants (240 base x 5 styles) with matching domain/split/gold; benchmarks/README.md documents styles; tests/test_question_variants.py 2 tests; suite 114 passed against pgvector; ruff check/format clean.
 - [P4.1] Question set (200+) with gold results for parts and business listings; dev/test split · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/generate_question_set.py deterministic generator; benchmarks/data/retrieval_questions.json 240 questions (120 parts, 120 business_listings; 60 dev/60 test per domain; unique queries, non-empty binary gold item external_ids/listing ids); benchmarks/data/business_listings.json 180 synthetic listings across 12 categories; benchmarks/README.md schema; tests/test_question_set.py 3 tests; suite 112 passed against pgvector; ruff check/format clean.

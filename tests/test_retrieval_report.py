@@ -82,6 +82,12 @@ def test_load_cases_selects_smoke_and_variant_subsets():
     assert all(case["split"] == "dev" for case in smoke)
     assert all(case["style"] == "base" for case in smoke)
 
+    listings = report.load_cases(
+        variants=False, split="all", smoke=False, domain="business_listings"
+    )
+    assert len(listings) == 120
+    assert all(case["domain"] == "business_listings" for case in listings)
+
     variants = report.load_cases(variants=True, split="test", smoke=False)
     assert len(variants) == 600
     assert {case["style"] for case in variants} == {

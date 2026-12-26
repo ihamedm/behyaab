@@ -77,12 +77,53 @@ PYTHONPATH=src python benchmarks/retrieval_report.py --smoke \
 ```
 
 Options: `--mode hybrid|vector|lexical` (default `hybrid`), `--split
-all|dev|test` (default `all`), `--variants`, `--smoke`, `--embedding-model` and
-`--output`. Recall@k is macro-averaged over questions against binary gold sets;
-MRR uses the first relevant result; nDCG@10 uses binary gains; latency is
-per-query `execute_search` wall time (mean, p50, p95). The report also breaks
-metrics down by split, domain and style. CI runs the smoke command against its
-pgvector test database.
+all|dev|test` (default `all`), `--domain all|parts|business_listings` (default
+`all`), `--variants`, `--smoke`, `--embedding-model`, `--model-path` (staged
+local model directory, required for static models) and `--output`. Recall@k is
+macro-averaged over questions against binary gold sets; MRR uses the first
+relevant result; nDCG@10 uses binary gains; latency is per-query `execute_search`
+wall time (mean, p50, p95). The report also breaks metrics down by split, domain
+and style. CI runs the smoke command against its pgvector test database.
+
+### Comparing embedding models (P4.4)
+
+`compare_embedding_models.py` runs the report once per model and combines the
+results with machine metadata:
+
+```bash
+PYTHONPATH=src python benchmarks/compare_embedding_models.py \
+  --mode vector --domain business_listings --variants \
+  --models-dir <staged-models-dir> \
+  --output benchmarks/results/embedding_models_listings_2026-12-26.json
+```
+
+The default model list is MiniLM, e5-small and static-similarity-mrl. Cached
+models load from the fastembed cache; static models need a staged local
+directory at `--models-dir/<model-name>/` with the quantized ONNX model and
+tokenizer files. The combined JSON keeps each model's overall and per-style
+metrics plus index time and dataset sizes, and does not include the database
+URL.
+
+#### Latest comparison (2026-12-26)
+
+Run on the low-end reference host (MacBook 2015, Intel Core i5-5257U, Linux
+x86_64 container, Python 3.12.16) in vector mode over all 180 business listings
+and 600 questions (120 base questions × 5 surface styles). Results:
+`results/embedding_models_listings_2026-12-26.json`.
+
+| Model | Dim | R@1 | R@5 | R@10 | MRR | nDCG@10 | p50 ms | Index s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Xenova/paraphrase-multilingual-MiniLM-L12-v2` | 384 | 0.3069 | 0.5614 | 0.6333 | 0.4624 | 0.4933 | 31.6 | 9.4 |
+| `Xenova/multilingual-e5-small` | 384 | 0.5600 | 0.8472 | 0.8875 | **0.7585** | **0.7863** | 35.7 | 9.2 |
+| `sentence-transformers/static-similarity-mrl-multilingual-v1` | 1024 | **0.5697** | 0.8050 | 0.8628 | 0.7387 | 0.7645 | **21.4** | **1.7** |
+
+On the 120 formal (base) questions e5-small leads (MRR 0.9093, R@10 1.000)
+ahead of static (0.8652, 0.9569) and MiniLM (0.5686, 0.7639). Static beats e5
+only on Finglish (MRR 0.2712 vs 0.1963), the hardest style for every model
+(MiniLM 0.0662). e5-small remains the default: better Persian style quality and
+overall MRR/nDCG at half the vector dimensions. The full 21,000-part corpus
+comparison was not run on this low-end host (indexing 180 listings takes ~9 s
+with e5-small); run it on faster hardware before revisiting the default.
 
 The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`

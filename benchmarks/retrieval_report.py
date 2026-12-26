@@ -238,6 +238,7 @@ def load_cases(
     variants: bool,
     split: str,
     smoke: bool,
+    domain: str = "all",
 ) -> list[dict[str, Any]]:
     path = VARIANTS_PATH if variants else QUESTIONS_PATH
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -246,6 +247,8 @@ def load_cases(
     cases: list[dict[str, Any]] = []
     for item in items:
         if split != "all" and item["split"] != split:
+            continue
+        if domain != "all" and item["domain"] != domain:
             continue
         if smoke and (item["domain"] != "business_listings" or item["split"] != "dev"):
             continue
@@ -324,10 +327,12 @@ def run_report(
     smoke: bool,
     ks: tuple[int, ...],
     embedding_model: str | None = None,
+    model_path: str | Path | None = None,
+    domain: str = "all",
 ) -> dict[str, Any]:
     if not database_url:
         raise RuntimeError("database URL is required")
-    cases = load_cases(variants=variants, split=split, smoke=smoke)
+    cases = load_cases(variants=variants, split=split, smoke=smoke, domain=domain)
     if not cases:
         raise RuntimeError("no questions selected")
     needs_parts = not smoke and any(case["domain"] == "parts" for case in cases)
@@ -344,7 +349,7 @@ def run_report(
     elif mode == "lexical":
         embedder = None
     else:
-        embedder = FastEmbedder(model_name=embedding_model)
+        embedder = FastEmbedder(model_name=embedding_model, model_path=model_path)
 
     index_start = time.perf_counter()
     collections: dict[str, str] = {}
@@ -413,9 +418,11 @@ def run_report(
         "generated_at": datetime.now(UTC).isoformat(),
         "mode": mode,
         "split": split,
+        "domain": domain,
         "variants": variants,
         "smoke": smoke,
         "embedding_model": embedder.model_id if embedder else None,
+        "embedding_dimensions": embedder.dimensions if embedder else None,
         "k_values": list(ks),
         "index_seconds": round(index_seconds, 3),
         "dataset": {
@@ -444,6 +451,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--split", choices=("all", "dev", "test"), default="all")
     parser.add_argument(
+        "--domain",
+        choices=("all", "parts", "business_listings"),
+        default="all",
+    )
+    parser.add_argument(
         "--variants", action="store_true", help="evaluate surface-form variants"
     )
     parser.add_argument(
@@ -455,6 +467,12 @@ def main(argv: list[str] | None = None) -> None:
         "--embedding-model",
         default=None,
         help="override BEHYAAB_EMBEDDING_MODEL for full runs",
+    )
+    parser.add_argument(
+        "--model-path",
+        type=Path,
+        default=None,
+        help="staged local model directory (required for static models)",
     )
     parser.add_argument(
         "--output", type=Path, default=None, help="write the full JSON report here"
@@ -471,6 +489,8 @@ def main(argv: list[str] | None = None) -> None:
         smoke=args.smoke,
         ks=DEFAULT_KS,
         embedding_model=args.embedding_model,
+        model_path=args.model_path,
+        domain=args.domain,
     )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -481,8 +501,9 @@ def main(argv: list[str] | None = None) -> None:
     overall = report["metrics"]["overall"]
     print(
         f"mode={report['mode']} split={report['split']} "
-        f"variants={report['variants']} smoke={report['smoke']} "
-        f"queries={overall['queries']} model={report['embedding_model']} "
+        f"domain={report['domain']} variants={report['variants']} "
+        f"smoke={report['smoke']} queries={overall['queries']} "
+        f"model={report['embedding_model']} "
         f"index_seconds={report['index_seconds']}"
     )
     print(json.dumps(overall, ensure_ascii=False))
