@@ -1,0 +1,108 @@
+"""Generation fallback chain: cloud -> local -> results-only (P5.3)."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from behyaab.generation import (
+    ChatMessage,
+    GenerationError,
+    GenerationResult,
+    Generator,
+    create_cloud_generator,
+    create_local_generator,
+)
+
+logger = logging.getLogger("behyaab.generation")
+
+
+@dataclass(frozen=True)
+class FallbackOutcome:
+    """Result of trying the generation chain.
+
+    ``result is None`` (``provider == "results-only"``) means every configured
+    provider failed or none was available; callers should show search results
+    without a generated answer.
+    """
+
+    result: GenerationResult | None
+    provider: str
+    attempts: tuple[str, ...] = ()
+    errors: tuple[str, ...] = ()
+
+    @property
+    def results_only(self) -> bool:
+        return self.result is None
+
+
+class FallbackGenerator:
+    """Try cloud generation first, then the local model, then results-only."""
+
+    def __init__(
+        self,
+        cloud: Generator | None = None,
+        local: Generator | None = None,
+    ) -> None:
+        self.cloud = cloud
+        self.local = local
+
+    @property
+    def providers(self) -> tuple[tuple[str, Generator], ...]:
+        providers: list[tuple[str, Generator]] = []
+        if self.cloud is not None:
+            providers.append(("cloud", self.cloud))
+        if self.local is not None:
+            providers.append(("local", self.local))
+        return tuple(providers)
+
+    def generate(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> FallbackOutcome:
+        attempted: list[str] = []
+        errors: list[str] = []
+        for name, provider in self.providers:
+            attempted.append(name)
+            try:
+                result = provider.generate(
+                    messages,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                )
+            except (GenerationError, OSError) as exc:
+                message = str(exc).strip() or type(exc).__name__
+                errors.append(f"{name}: {message}")
+                logger.warning("generation provider %s failed: %s", name, message)
+                continue
+            return FallbackOutcome(
+                result=result,
+                provider=name,
+                attempts=tuple(attempted),
+                errors=tuple(errors),
+            )
+        if attempted:
+            logger.warning("all generation providers failed; using results-only")
+        else:
+            logger.info("no generation provider configured; using results-only")
+        return FallbackOutcome(
+            result=None,
+            provider="results-only",
+            attempts=tuple(attempted),
+            errors=tuple(errors),
+        )
+
+
+def create_fallback_generator(
+    cloud: Generator | None = None,
+    local: Generator | None = None,
+) -> FallbackGenerator:
+    """Build the chain from explicit providers or the configured settings."""
+    return FallbackGenerator(
+        cloud=cloud if cloud is not None else create_cloud_generator(),
+        local=local if local is not None else create_local_generator(),
+    )

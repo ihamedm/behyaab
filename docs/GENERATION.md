@@ -85,6 +85,38 @@ PYTHONPATH=src python benchmarks/benchmark_local_generation.py \
 `--smoke` runs the same report offline with a deterministic smoke generator
 and needs no model or server.
 
+## Fallback chain
+
+`src/behyaab/fallback.py` implements the order cloud -> local -> results-only:
+
+```python
+from behyaab.fallback import create_fallback_generator
+from behyaab.generation import ChatMessage
+
+outcome = create_fallback_generator().generate(
+    [ChatMessage("user", "رگولاتور پنج ولت چه مدل‌هایی دارد؟")],
+    max_tokens=256,
+)
+if outcome.results_only:
+    ...  # show search results without a generated answer
+else:
+    print(outcome.provider, outcome.result.text)
+```
+
+- `FallbackGenerator(cloud=..., local=...)` tries the cloud provider first and
+  catches `GenerationError`/`OSError` (timeouts, network outages, HTTP errors);
+  it then tries the local provider.
+- `FallbackOutcome(result, provider, attempts, errors)` reports which provider
+  answered (`cloud`, `local`, or `results-only`), which providers were tried
+  and sanitized errors. If no provider is configured or all fail,
+  `provider == "results-only"` and `result is None`; callers should present
+  retrieved results without a generated answer.
+- Provider timeouts come from `BEHYAAB_CLOUD_LLM_TIMEOUT_SECONDS` and
+  `BEHYAAB_LOCAL_LLM_TIMEOUT_SECONDS`; a timed-out provider moves to the next
+  step. Programming errors such as invalid messages are not swallowed.
+- `create_fallback_generator()` uses `create_cloud_generator()` and
+  `create_local_generator()`; disabled or unconfigured providers are skipped.
+
 ## Example
 
 ```python

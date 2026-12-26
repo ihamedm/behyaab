@@ -286,3 +286,11 @@ Not finished: real local model benchmark on reference machine and P5.2 tick.
 Next step: P5.3 fallback chain cloud -> local -> results-only with timeout/outage tests.
 Problems: no local LLM server/model on this device (owner said skip resource-heavy tasks and return on stronger machine).
 Commits: chore(board): start P5.2 (09b85a6); this commit (feat(generation): add local model adapter and local benchmark script [P5.2]).
+
+
+## 2026-12-26 17:28 · QwenWork · P5.3
+Did: added src/behyaab/fallback.py with FallbackGenerator(cloud, local), FallbackOutcome(result, provider, attempts, errors) and results_only property; generate() tries cloud then local, catches GenerationError/OSError (provider timeouts/network/HTTP outages), logs sanitized warning and records provider-prefixed errors, returns provider="results-only" result=None when no provider configured or all fail; programming errors such as ValueError propagate; create_fallback_generator() uses create_cloud_generator()/create_local_generator() and skips disabled/unconfigured providers. Documented fallback section in docs/GENERATION.md. Added tests/test_fallback.py 8 tests: cloud-first/local-skip, cloud timeout -> local, cloud outage -> local, both timeout+outage -> results-only (the P5.3 done-when), missing providers -> results-only, settings factory disabled, programming errors propagate, patchable factory imports. Targeted tests 8 passed; full suite 166 passed against pgvector; ruff check/format clean.
+Not finished: nothing for P5.3.
+Next step: P5.4 Cited, streaming answers and "I don't know" (Ready has P5.4, P5.5, P5.6; P5.2/P4.6 blocked on local model/stronger machine).
+Problems: none.
+Commits: chore(board): start P5.3 (0c151cf); this commit (feat(generation): add cloud -> local -> results-only fallback chain [P5.3]).
