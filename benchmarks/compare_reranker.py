@@ -188,6 +188,7 @@ def run_comparison(
     model_path: str | Path | None = None,
     reranker_model: str | None = None,
     reranker_cache_dir: str | Path | None = None,
+    threads: int | None = None,
     ks: tuple[int, ...] = DEFAULT_KS,
     baseline_weights: tuple[tuple[float, float], ...] = DEFAULT_BASELINE_WEIGHTS,
     rerank_weights: tuple[float, float] = DEFAULT_RERANK_WEIGHTS,
@@ -215,9 +216,11 @@ def run_comparison(
         embedder: Any = report.SmokeEmbedder()
         reranker: Any = SmokeReranker()
     else:
-        embedder = FastEmbedder(model_name=embedding_model, model_path=model_path)
+        embedder = FastEmbedder(
+            model_name=embedding_model, model_path=model_path, threads=threads
+        )
         reranker = FastEmbedReranker(
-            model_name=reranker_model, cache_dir=reranker_cache_dir
+            model_name=reranker_model, cache_dir=reranker_cache_dir, threads=threads
         )
 
     index_start = time.perf_counter()
@@ -306,6 +309,7 @@ def run_comparison(
         "embedding_model": embedder.model_id,
         "embedding_dimensions": embedder.dimensions,
         "reranker_model": reranker.model_id,
+        "onnx_threads": threads,
         "k_values": list(ks),
         "index_seconds": round(index_seconds, 3),
         "dataset": {
@@ -393,6 +397,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--reranker-model", default=None)
     parser.add_argument("--reranker-cache-dir", type=Path, default=None)
     parser.add_argument(
+        "--threads",
+        type=int,
+        default=None,
+        help="ONNX runtime threads for embedder and reranker (default: runtime auto)",
+    )
+    parser.add_argument(
         "--candidates",
         type=parse_candidates,
         default=DEFAULT_CANDIDATES,
@@ -414,6 +424,7 @@ def main(argv: list[str] | None = None) -> None:
         model_path=args.model_path,
         reranker_model=args.reranker_model,
         reranker_cache_dir=args.reranker_cache_dir,
+        threads=args.threads,
     )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
