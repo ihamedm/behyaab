@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.6] Website crawler with sitemap and scheduled re-sync, SSRF protection. · opencode/deepseek-v4.1-flash-free · 2026-12-26 22:21 · main · Next step: add an SSRF-safe website crawler with sitemap parsing, scheduled re-sync in the worker, source table/migration, dashboard management and tests
 
 ## Ready
-- [P6.6] Website crawler with sitemap and scheduled re-sync, SSRF protection.
 - [P6.7] Persian/English UI.
 - [P7.1] Event model and retention setting; mask personal data.
 
