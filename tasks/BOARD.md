@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.1] Generation interface and OpenAI-compatible cloud provider. · QwenWork · 2026-12-26 17:07 · main · Next step: add a Generator protocol + GenerationResult/ChatMessage types, an OpenAI-compatible chat-completions cloud provider with config/env settings and timeout/error handling, docs and tests with a local fake HTTP server.
 
 ## Ready
-- [P5.1] Generation interface and OpenAI-compatible cloud provider.
 - [P5.2] Local model adapter and benchmark on the reference machine.
 - [P5.3] Fallback chain: cloud, local, results-only. Done when: tests simulate timeout and outage.
 
