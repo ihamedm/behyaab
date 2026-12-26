@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P4.5] Compare lexical methods and fusion weights. · opencode/deepseek-v4.1-flash-free · 2026-12-26 10:30 · main · Next step: measure lexical modes and RRF weighting on the Phase 4 question set with retrieval_report.
 
 ## Ready
-- [P4.5] Compare lexical methods and fusion weights.
 - [P4.6] Reranker: quality vs CPU latency.
 - [P4.7] Query rewriting, synonym and alias dictionary.
 
