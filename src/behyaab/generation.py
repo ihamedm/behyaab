@@ -182,7 +182,7 @@ class OpenAICompatibleGenerator:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "behyaab/0.1",
+            "User-Agent": "behyaab/0.2",
         }
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"

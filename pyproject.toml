@@ -1,6 +1,6 @@
 [project]
 name = "behyaab"
-version = "0.1.0"
+version = "0.2.0"
 description = "Behyaab: open-source self-hosted Persian semantic search and RAG core"
 readme = "README.md"
 requires-python = ">=3.12"
