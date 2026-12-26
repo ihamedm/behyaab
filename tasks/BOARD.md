@@ -2,15 +2,15 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.6] Reranker: quality vs CPU latency. · QwenWork · 2026-12-26 11:46 · main · RESUMED 2026-12-26 14:52: code+tests committed (optional reranker in execute_search via rerank flag, FastEmbedReranker BAAI/bge-reranker-v2-m3-int8, benchmarks/compare_reranker.py, 131 tests pass, ruff clean). Next step: add --limit/--style subsetting to compare_reranker.py (deterministic stratified sample) and run a feasible comparison on the low-end host (e.g., 60 stratified base listing questions with --candidates 10 --threads 2, plus a hard-style variant sample), then add results table to benchmarks/README.md and recommendation for P4.8.
+- [P4.7] Query rewriting, synonym and alias dictionary. · QwenWork · 2026-12-26 15:46 · main · Next step: design a Persian query rewrite layer (synonyms/aliases from DB/config) integrated into only lexical+vector query paths, with tests and benchmark evidence (smoke first; full listings benchmark only if light enough for this host).
 
 ## Ready
-- [P4.7] Query rewriting, synonym and alias dictionary.
 - [P4.8] Set defaults and publish the benchmark and technical report.
 
 ## Review (waiting for owner)
 
 ## Blocked
+- [P4.6] Reranker: quality vs CPU latency. · QwenWork · 2026-12-26 · main · WAITING FOR MORE RESOURCES (owner: this 2-core device is too slow for the real cross-encoder benchmark; return on a machine with more CPU). Code+tests committed: optional reranker stage (src/behyaab/rerankers.py, BAAI/bge-reranker-v2-m3-int8 Apache-2.0 quantized ONNX, execute_search rerank flag + restricted-field-safe chunk input), benchmarks/compare_reranker.py with --limit/--style/--threads/--smoke and stratified subsetting, docs in benchmarks/README.md + docs/API.md; tests 131 passed against pgvector, ruff clean; staged model in Docker volume behyaab_model_cache. Next step on a stronger machine: run `compare_reranker.py --domain business_listings --limit 60 --candidates 10 --threads 2 --output benchmarks/results/reranker_listings_base60_2026-12-26.json` (real run did not finish locally: >40 min for 60 questions x top10 with no results file; probe ~0.7-1 s/doc), then add results table and recommendation for P4.8 and close P4.6.
 
 ## Done
 - [P4.5] Compare lexical methods and fusion weights. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · added weighted RRF weights and lexical_method tuning (combined/no_code/fts/trigram/code) to internal execute_search; benchmarks/compare_lexical_fusion.py seeds once, runs lexical methods, vector baseline and hybrid weights 1:1/2:1/1:2, writes combined JSON with machine metadata; benchmarks/results/lexical_fusion_listings_2026-12-26.json on low-end host (MacBook 2015 Intel i5-5257U, Linux x86_64 container), e5-small, 180 listings x 600 variants: lexical combined MRR 0.7841/nDCG 0.7854/R@10 0.7983 vs fts 0.7444/0.7562/0.7892 and trigram 0.6763/0.6522/0.6533 (no_code equals combined, code returns 0 because listings have no searchable code field); hybrid weights 1:1 MRR 0.8115/nDCG 0.8277/R@1 0.6408/R@10 0.8875 vs 2:1 0.7845/0.8071/0.5950/0.8875 and 1:2 0.8229/0.8357/0.6592/0.8883 (improves on both dev and test splits); recommends P4.8 default vector 1x lexical 2x (default left 1:1 in P4.5); benchmarks/README.md results tables; tests/test_compare_lexical_fusion.py smoke CLI test + weighted RRF/unknown-method unit tests; suite 122 passed against pgvector; ruff clean; full parts comparison not run on low-end host (slow 21k trigram scans).
