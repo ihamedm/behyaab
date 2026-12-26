@@ -33,7 +33,7 @@ v0.2 released: data core, search API, seller demo, and cited streaming answers w
 
 This repository is developed with AI agents under a kanban protocol defined in `AGENTS.md`. Task board: `tasks/BOARD.md`, history: `tasks/WORKLOG.md`.
 
-API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`. Generation providers: `docs/GENERATION.md`. Interactive Swagger UI: `http://localhost:8000/docs`.
+API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`. Generation providers: `docs/GENERATION.md`. Embeddable widget: `docs/WIDGET.md`. Interactive Swagger UI: `http://localhost:8000/docs`.
 
 ## License
 
@@ -61,7 +61,7 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 
 نسخه ۰٫۲ منتشر شد: هستهٔ داده، API جست‌وجو، دموی فروشنده، و پاسخ‌های استناددار جریانی با تولید متن ابری/محلی، حافظهٔ گفت‌وگو، ارزیابی پاسخ‌گویی و امتناع، ثبت مصرف و سقف هزینه. یادداشت انتشار: `docs/RELEASE_v0.2.md`؛ نسخهٔ ۰٫۱: `docs/RELEASE_v0.1.md` · کیفیت بازیابی فاز ۴: گزارش فنی `docs/TECHNICAL_REPORT.md` و بنچمارک‌ها `benchmarks/README.md` · نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
 
-مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`. ارائه‌دهندگان تولید متن: `docs/GENERATION.md`. رابط Swagger: `http://localhost:8000/docs`.
+مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`. ارائه‌دهندگان تولید متن: `docs/GENERATION.md`. ویجت قابل جاسازی: `docs/WIDGET.md`. رابط Swagger: `http://localhost:8000/docs`.
 
 ## مجوز
 
