@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.4] Search and chat playground. · opencode/deepseek-v4.1-flash-free · 2026-12-26 22:10 · main · Next step: add a dashboard playground page for running hybrid search and cited chat on workspace collections
 
 ## Ready
-- [P6.4] Search and chat playground.
 - [P6.5] RTL widget (search and chat), one-line install, iframe.
 - [P6.6] Website crawler with sitemap and scheduled re-sync, SSRF protection.
 
