@@ -2,17 +2,18 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.1] Question set (200+) with gold results for parts and business listings; dev/test split · opencode/deepseek-v4.1-flash-free · 2026-12-26 08:56 · main · Next step: design question/gold schema and generate 200+ Persian queries with dev/test split from the synthetic catalogue
 
 ## Ready
 - [P4.2] Variants: formal, colloquial, Finglish, typo, ZWNJ.
 - [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI.
+- [P4.4] Compare embedding models.
 
 ## Review (waiting for owner)
 
 ## Blocked
 
 ## Done
+- [P4.1] Question set (200+) with gold results for parts and business listings; dev/test split · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/generate_question_set.py deterministic generator; benchmarks/data/retrieval_questions.json 240 questions (120 parts, 120 business_listings; 60 dev/60 test per domain; unique queries, non-empty binary gold item external_ids/listing ids); benchmarks/data/business_listings.json 180 synthetic listings across 12 categories; benchmarks/README.md schema; tests/test_question_set.py 3 tests; suite 112 passed against pgvector; ruff check/format clean.
 - [P3.6] Release v0.1, demo video, first post · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · owner approved; tag v0.1.0 pushed; GitHub release https://github.com/ihamedm/behyaab/releases/tag/v0.1.0 published with demo video asset behyaab-v0.1-demo.mp4 (3.3 MB, verified via GitHub API); docs/RELEASE_v0.1.md, README status en/fa, docs/FIRST_POST_v0.1.md with video link; Chrome verified release page "Latest".
 - [P3.5] Import the real data locally (outside git) and collect failed queries from the seller · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · owner approved; local-data/sample-parts.xlsx (5,000 rows) imported into Docker demo collection e972a3b5-c820-4472-a8a4-b05b87ef4715; execute_search on_lexical_miss callback records zero-lexical-match seller queries in events (search_failed, payload query/role/reason=no_lexical_matches) even when hybrid vector neighbours return rows; tests/test_seller_page.py assertions + suite 109 passed against pgvector; ruff clean; live verified: bogus query logs one event, «رگولاتور پنج ولت» returns 20 rows and logs none.
 - [P3.4] Vague queries: "رگولاتور پنج ولت", Latin codes in Persian text · opencode/deepseek-v4.1-flash-free · 2026-12-25 · main · normalize.expand_query maps standalone Persian number words (صفر..صد, including یه/شیش colloquial) to ASCII digits, applied for both lexical and vector/hybrid query embeddings so «رگولاتور پنج ولت» retrieves "5 ولت" parts; extract_code_terms pulls lowercased Latin/alphanumeric part codes (including dotted/hyphenated such as AMS1117-5.0, 78L05) from mixed Persian text and feeds exact/fuzzy code matching and trigram similarity query; tests/test_query.py 2 unit tests + lexical API test (vague numbers and embedded Latin codes) + seller page asserts expanded embed query; suite 108 passed against pgvector; live seller page query «رگولاتور پنج ولت» returns 20 regulator rows all 5V visibly verified in Chrome no console errors.

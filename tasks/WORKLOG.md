@@ -204,3 +204,10 @@ Not finished: first post not posted outside GitHub release (no other platform/ac
 Next step: P4.1 build 200+ Persian question set with gold results and dev/test split.
 Problems: none.
 Commits: docs(release): publish v0.1.0 release links and mark P3.6 done [P3.6].
+
+## 2026-12-26 09:15 · opencode/deepseek-v4.1-flash-free · P4.1
+Did: started Phase 4. Built deterministic synthetic retrieval question set: benchmarks/generate_question_set.py generates benchmarks/data/retrieval_questions.json (240 questions: 120 parts from 21,000-row catalogue, 120 business_listings; stratified 60 dev/60 test per domain; unique queries; non-empty binary gold sets) and benchmarks/data/business_listings.json (180 synthetic listings across 12 categories/8 neighborhoods); documented schema in benchmarks/README.md; added tests/test_question_set.py (3 tests). Suite 112 passed against pgvector; ruff check/format clean. Pulled P4.4 into Ready.
+Not finished: none for P4.1. P4.2-P4.4 remain Ready.
+Next step: P4.2 add formal/colloquial/Finglish/typo/ZWNJ variants to question set.
+Problems: none.
+Commits: feat(bench): add 240-question Persian retrieval set with dev/test split [P4.1].

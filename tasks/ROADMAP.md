@@ -35,7 +35,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [x] P3.6 Release v0.1, demo video, first post. (owner approved 2026-12-26; tag v0.1.0 pushed; GitHub release https://github.com/ihamedm/behyaab/releases/tag/v0.1.0 with 18s demo video attachment behyaab-v0.1-demo.mp4 verified via GitHub API; release notes docs/RELEASE_v0.1.md; README status en/fa; first post docs/FIRST_POST_v0.1.md with video link)
 
 ## Phase 4 · Persian retrieval quality (~36 h)
-- [ ] P4.1 Question set (200+) with gold results for parts and business listings; dev/test split.
+- [x] P4.1 Question set (200+) with gold results for parts and business listings; dev/test split. (benchmarks/generate_question_set.py deterministic; benchmarks/data/retrieval_questions.json 240 questions: 120 parts + 120 business_listings, 60 dev/60 test per domain, unique queries, binary gold item external_ids/listings ids; benchmarks/data/business_listings.json 180 synthetic listings across 12 categories; tests/test_question_set.py 3 tests; suite 112 passed against pgvector; ruff check/format clean)
 - [ ] P4.2 Variants: formal, colloquial, Finglish, typo, ZWNJ.
 - [ ] P4.3 One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI.
 - [ ] P4.4 Compare embedding models.
