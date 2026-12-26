@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.5] RTL widget (search and chat), one-line install, iframe. · opencode/deepseek-v4.1-flash-free · 2026-12-26 22:11 · main · Next step: add a public RTL iframe widget for search and cited chat with one-line embed installation
 
 ## Ready
-- [P6.5] RTL widget (search and chat), one-line install, iframe.
 - [P6.6] Website crawler with sitemap and scheduled re-sync, SSRF protection.
 - [P6.7] Persian/English UI.
+- [P7.1] Event model and retention setting; mask personal data.
 
 ## Review (waiting for owner)
 
