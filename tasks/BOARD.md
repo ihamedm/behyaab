@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P4.4] Compare embedding models. · opencode/deepseek-v4.1-flash-free · 2026-12-26 10:18 · main · Next step: benchmark e5-small, MiniLM and static models on the Phase 4 question set with retrieval_report.
 
 ## Ready
-- [P4.4] Compare embedding models.
 - [P4.5] Compare lexical methods and fusion weights.
 - [P4.6] Reranker: quality vs CPU latency.
+- [P4.7] Query rewriting, synonym and alias dictionary.
 
 ## Review (waiting for owner)
 
