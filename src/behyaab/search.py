@@ -20,8 +20,13 @@ from behyaab.api_keys import (
 )
 from behyaab.db import get_db
 from behyaab.embeddings import Embedder, create_embedder
-from behyaab.normalize import expand_query, extract_code_terms
+from behyaab.normalize import extract_code_terms
 from behyaab.rerankers import Reranker, create_reranker
+from behyaab.rewrite import (
+    RewriteResult,
+    baseline_rewrite,
+    rewrite_query,
+)
 
 router = APIRouter(prefix="/collections/{collection_id}/search", tags=["search"])
 
@@ -57,6 +62,7 @@ class SearchRequest(BaseModel):
     limit: int = Field(default=10, ge=1, le=100)
     mode: Literal["hybrid", "vector", "lexical"] = "hybrid"
     rerank: bool = False
+    rewrite: bool = True
 
     @field_validator("query")
     @classmethod
@@ -164,10 +170,9 @@ def _vector_search(
     embedder: Embedder,
     returned: set[str],
     limit: int,
+    query_text: str,
 ) -> list[SearchResult]:
-    vector = json.dumps(
-        [float(value) for value in embedder.embed_query(expand_query(body.query))]
-    )
+    vector = json.dumps([float(value) for value in embedder.embed_query(query_text)])
     where = ["i.collection_id = %s", "v.model = %s"]
     params: list[Any] = [vector, collection_id, embedder.model_id]
     if body.filters:
@@ -198,14 +203,21 @@ def _lexical_search(
     returned: set[str],
     limit: int,
     method: str = "combined",
+    rewrite_result: RewriteResult | None = None,
 ) -> list[SearchResult]:
     if method not in _LEXICAL_METHODS:
         raise ValueError(f"unknown lexical method: {method}")
     exact_w, code_w, trigram_w, fts_w, use_code, use_trigram, use_fts = (
         _LEXICAL_METHODS[method]
     )
-    normalized = expand_query(body.query).lower()
+    if rewrite_result is None:
+        rewrite_result = rewrite_query(body.query)
+    normalized = rewrite_result.rewritten.lower()
     tokens = list(dict.fromkeys(re.findall(r"\w+", normalized)))
+    for term in rewrite_result.added_terms:
+        for token in re.findall(r"\w+", term.lower()):
+            if token not in tokens:
+                tokens.append(token)
     fts_query = " OR ".join(token for token in tokens if token not in _STOP_WORDS)
     latin_codes = extract_code_terms(normalized)
     code_terms = list(dict.fromkeys([normalized, *tokens, *latin_codes]))
@@ -352,6 +364,7 @@ def execute_search(
     lexical_weight: float = 1.0,
     reranker: Reranker | None = None,
     rerank_candidates: int = RERANK_CANDIDATES,
+    query_rewrite: bool = True,
 ) -> list[SearchResult]:
     """Run a search for internal callers (API endpoint and server-rendered pages)."""
     schema = _load_schema(conn, collection_id, workspace_id)
@@ -361,11 +374,22 @@ def execute_search(
         raise ValueError("reranker is required when rerank is enabled")
     if rerank_candidates < 1:
         raise ValueError("rerank_candidates must be positive")
-    rerank_query = expand_query(body.query)
+    rewrite_result = (
+        rewrite_query(body.query)
+        if body.rewrite and query_rewrite
+        else baseline_rewrite(body.query)
+    )
+    rerank_query = rewrite_result.embedding_text
     pool_limit = max(body.limit, rerank_candidates) if body.rerank else body.limit
     if body.mode == "lexical":
         lexical_only = _lexical_search(
-            conn, collection_id, body, returned, pool_limit, lexical_method
+            conn,
+            collection_id,
+            body,
+            returned,
+            pool_limit,
+            lexical_method,
+            rewrite_result,
         )
         if body.rerank:
             assert reranker is not None
@@ -376,7 +400,13 @@ def execute_search(
     embedder = get_embedder_fn()
     if body.mode == "vector":
         vector_only = _vector_search(
-            conn, collection_id, body, embedder, returned, pool_limit
+            conn,
+            collection_id,
+            body,
+            embedder,
+            returned,
+            pool_limit,
+            rewrite_result.embedding_text,
         )
         if body.rerank:
             assert reranker is not None
@@ -392,9 +422,16 @@ def execute_search(
         embedder,
         returned,
         candidate_limit,
+        rewrite_result.embedding_text,
     )
     lexical_results = _lexical_search(
-        conn, collection_id, body, returned, candidate_limit, lexical_method
+        conn,
+        collection_id,
+        body,
+        returned,
+        candidate_limit,
+        lexical_method,
+        rewrite_result,
     )
     if not lexical_results and on_lexical_miss is not None:
         on_lexical_miss()

@@ -2,7 +2,7 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.7] Query rewriting, synonym and alias dictionary. · QwenWork · 2026-12-26 15:46 · main · Next step: design a Persian query rewrite layer (synonyms/aliases from DB/config) integrated into only lexical+vector query paths, with tests and benchmark evidence (smoke first; full listings benchmark only if light enough for this host).
+- [P4.7] Query rewriting, synonym and alias dictionary. · QwenWork · 2026-12-26 15:46 · main · Next step: run benchmarks/compare_query_rewrite.py (smoke + listings variants; lightweight e5-small run) and document before/after metrics in benchmarks/README.md, then close P4.7.
 
 ## Ready
 - [P4.8] Set defaults and publish the benchmark and technical report.

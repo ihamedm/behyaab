@@ -59,10 +59,15 @@ def test_search_request_strips_query_and_validates_fields():
     assert request.filters == {"price": 100}
     assert request.mode == "lexical"
     assert request.rerank is False
+    assert request.rewrite is True
     default = SearchRequest.model_validate({"query": "x"})
     assert default.mode == "hybrid"
     assert default.rerank is False
+    assert default.rewrite is True
     assert SearchRequest.model_validate({"query": "x", "rerank": True}).rerank is True
+    assert (
+        SearchRequest.model_validate({"query": "x", "rewrite": False}).rewrite is False
+    )
     for bad in (
         {"query": "   "},
         {"query": ""},
@@ -767,3 +772,92 @@ class TestSearchDatabase:
                 reranker=fake,
                 rerank_candidates=0,
             )
+
+    def test_query_rewrite_aliases_synonyms_and_disable_flag(self, client, conn):
+        collection_id = self._collection(
+            conn,
+            fields=[("name", "text", True, False, True, False)],
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "CAP-470",
+            {"name": "خازن الکترولیتی 470 میکروفاراد"},
+            "خازن الکترولیتی 470 میکروفاراد",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "DOC-1",
+            {"name": "مطب پزشک عمومی"},
+            "مطب پزشک عمومی",
+        )
+        self._lexical_item(
+            conn,
+            collection_id,
+            "BAKERY-1",
+            {"name": "نان و شیرینی سنتی"},
+            "نان و شیرینی سنتی",
+        )
+        self._authorize(client, conn, collection_id)
+        url = f"/collections/{collection_id}/search"
+
+        finglish = client.post(
+            url,
+            json={
+                "query": "khazen electroliti microfarad",
+                "mode": "lexical",
+            },
+        )
+        assert finglish.status_code == 200
+        assert [row["external_id"] for row in finglish.json()] == ["CAP-470"]
+        assert client.app.state.embedder.queries == []
+
+        without_rewrite = client.post(
+            url,
+            json={
+                "query": "khazen electroliti microfarad",
+                "mode": "lexical",
+                "rewrite": False,
+            },
+        )
+        assert without_rewrite.status_code == 200
+        assert without_rewrite.json() == []
+
+        synonym = client.post(url, json={"query": "دکتر", "mode": "lexical"})
+        assert synonym.status_code == 200
+        assert [row["external_id"] for row in synonym.json()] == ["DOC-1"]
+        no_synonym = client.post(
+            url,
+            json={"query": "دکتر", "mode": "lexical", "rewrite": False},
+        )
+        assert no_synonym.json() == []
+
+        bakery = client.post(url, json={"query": "قنادی سنتی", "mode": "lexical"})
+        assert [row["external_id"] for row in bakery.json()] == ["BAKERY-1"]
+
+        vector = client.post(
+            url,
+            json={"query": "khazen electroliti microfarad", "mode": "vector"},
+        )
+        assert vector.status_code == 200
+        assert client.app.state.embedder.queries[-1] == "خازن الکترولیتی میکروفاراد"
+        client.post(
+            url,
+            json={
+                "query": "khazen electroliti microfarad",
+                "mode": "vector",
+                "rewrite": False,
+            },
+        )
+        assert client.app.state.embedder.queries[-1] == "khazen electroliti microfarad"
+
+        direct = execute_search(
+            conn,
+            uuid.UUID(collection_id),
+            SearchRequest(query="khazen electroliti microfarad", mode="lexical"),
+            lambda: FakeEmbedder(),
+            allow_restricted=False,
+            query_rewrite=False,
+        )
+        assert direct == []

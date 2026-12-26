@@ -24,6 +24,7 @@ class Settings:
     embedding_cache_dir: str = ""
     reranker_model: str = "BAAI/bge-reranker-v2-m3-int8"
     reranker_cache_dir: str = ""
+    query_dictionary_path: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -50,6 +51,7 @@ class Settings:
                 "BEHYAAB_RERANKER_CACHE_DIR",
                 str(Path.home() / ".cache" / "behyaab" / "rerankers"),
             ),
+            query_dictionary_path=os.environ.get("BEHYAAB_QUERY_DICTIONARY", ""),
         )
 
 
