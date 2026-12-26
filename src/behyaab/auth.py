@@ -501,6 +501,17 @@ def render_dashboard(user: DashboardUser) -> str:
     <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
     <span class="soon">نیازمند دسترسی مدیریت مدل‌ها</span>
   </div>"""
+    if user.can("view_collections"):
+        playground_card = """<div class="card">
+    <h2><a href="/dashboard/playground">جست‌وجو و پرسش</a></h2>
+    <p>آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.</p>
+  </div>"""
+    else:
+        playground_card = """<div class="card">
+    <h2>جست‌وجو و پرسش</h2>
+    <p>آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.</p>
+    <span class="soon">نیازمند دسترسی مشاهده کالکشن‌ها</span>
+  </div>"""
     body = f"""<header>
   <div>
     <h1>داشبورد بهیاب</h1>
@@ -522,11 +533,7 @@ def render_dashboard(user: DashboardUser) -> str:
 <div class="grid">
   {collections_card}
   {providers_card}
-  <div class="card">
-    <h2>جست‌وجو و پرسش</h2>
-    <p>آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.</p>
-    <span class="soon">در گام‌های بعدی</span>
-  </div>
+  {playground_card}
   {users_card}
 </div>"""
     return page_shell("داشبورد بهیاب", body)

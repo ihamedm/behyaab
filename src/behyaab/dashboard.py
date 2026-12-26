@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import tempfile
@@ -18,6 +19,13 @@ from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import ValidationError
 
+from behyaab.answers import (
+    AnswerPayload,
+    build_messages,
+    build_sources,
+    generate_answer,
+    get_fallback_generator,
+)
 from behyaab.auth import (
     COOKIE_NAME,
     DashboardUser,
@@ -25,6 +33,12 @@ from behyaab.auth import (
     forbidden_page,
     page_shell,
     resolve_session,
+)
+from behyaab.conversations import (
+    append_message,
+    create_conversation,
+    get_conversation,
+    load_history,
 )
 from behyaab.db import get_db
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
@@ -38,6 +52,14 @@ from behyaab.provider_config import (
     encryption_key_configured,
     load_provider_settings,
     save_provider_settings,
+)
+from behyaab.rewrite import rewrite_follow_up
+from behyaab.search import SearchRequest, execute_search, get_embedder
+from behyaab.usage import (
+    SpendLimitExceeded,
+    check_spend_limits,
+    record_usage,
+    usage_from_outcome,
 )
 
 logger = logging.getLogger("behyaab.dashboard")
@@ -351,6 +373,10 @@ def _header(user: DashboardUser, title: str, meta_html: str = "") -> str:
       <a href="/dashboard">داشبورد</a> ·
       <a href="/dashboard/collections">کالکشن‌ها</a> ·
       <a href="/dashboard/jobs">کارها</a>{
+        ' · <a href="/dashboard/playground">آزمایشگاه</a>'
+        if user.can("view_collections")
+        else ""
+    }{
         ' · <a href="/dashboard/providers">مدل‌های زبانی</a>'
         if user.can("manage_providers")
         else ""
@@ -1328,4 +1354,338 @@ async def save_providers_page(
         ),
         status_code=400,
         headers={"Cache-Control": "no-store"},
+    )
+
+
+PLAYGROUND_MODES_FA = {
+    "search": "جست‌وجو",
+    "chat": "پرسش و پاسخ استناددار",
+}
+PLAYGROUND_STATUS_FA = {
+    "ok": "پاسخ استناددار",
+    "i_dont_know": "پاسخی پیدا نشد",
+    "results_only": "فقط نتایج",
+}
+
+
+def _field_value(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def _fields_html(fields: dict[str, Any]) -> str:
+    if not fields:
+        return "—"
+    return " · ".join(
+        f'<span class="mono">{esc(key)}</span>: {esc(_field_value(value))}'
+        for key, value in sorted(fields.items())
+    )
+
+
+def _search_results_html(results: list[Any]) -> str:
+    if not results:
+        return (
+            '<div class="card section"><h2>نتایج جست‌وجو</h2>'
+            '<p class="small">نتیجه‌ای پیدا نشد.</p></div>'
+        )
+    rows = "".join(
+        "<tr>"
+        f"<td>{_fa_digits(index)}</td>"
+        f'<td><span class="mono">{esc(result.external_id)}</span></td>'
+        f"<td>{_fields_html(result.fields)}</td>"
+        f'<td class="mono">{esc(f"{result.score:.4f}")}</td>'
+        "</tr>"
+        for index, result in enumerate(results, start=1)
+    )
+    return (
+        '<div class="card section"><h2>نتایج جست‌وجو</h2>'
+        f'<p class="small">{_fa_digits(len(results))} نتیجه</p>'
+        '<table class="dash"><thead><tr><th>#</th><th>شناسه بیرونی</th>'
+        "<th>فیلدها</th><th>امتیاز</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+    )
+
+
+def _answer_html(answer: AnswerPayload, *, rewritten_query: str | None) -> str:
+    cited_ids = {citation.id for citation in answer.citations}
+    rows = "".join(
+        "<tr>"
+        f"<td>[{_fa_digits(source.index)}]</td>"
+        f'<td><span class="mono">{esc(source.external_id)}</span></td>'
+        f"<td>{_fields_html(source.fields)}</td>"
+        f"<td>{'✓' if source.id in cited_ids else '—'}</td>"
+        "</tr>"
+        for source in answer.sources
+    )
+    sources = (
+        '<table class="dash"><thead><tr><th>منبع</th><th>شناسه بیرونی</th>'
+        "<th>فیلدها</th><th>استناد</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table>"
+        if rows
+        else '<p class="small">منبعی برای این پرسش پیدا نشد.</p>'
+    )
+    rewritten = (
+        f'<p class="small">پرسش بازنویسی‌شده: {esc(rewritten_query)}</p>'
+        if rewritten_query
+        else ""
+    )
+    status = PLAYGROUND_STATUS_FA.get(answer.status, answer.status)
+    return (
+        '<div class="card section">'
+        f"<h2>{esc(status)}</h2>"
+        f'<p class="small">تولیدکننده: {esc(answer.provider)}</p>'
+        f"{rewritten}"
+        '<p style="white-space: pre-wrap; font-size: 14px; color: var(--text)">'
+        f"{esc(answer.answer)}</p></div>"
+        f'<div class="card section"><h2>منابع</h2>{sources}</div>'
+    )
+
+
+def render_playground_page(
+    user: DashboardUser,
+    collections: list[CollectionRow],
+    *,
+    collection_id: str = "",
+    query: str = "",
+    mode: str = "search",
+    conversation_id: str | None = None,
+    error: str | None = None,
+    results: list[Any] | None = None,
+    answer: AnswerPayload | None = None,
+    rewritten_query: str | None = None,
+) -> str:
+    if not collections:
+        form = (
+            '<p class="small">هنوز کالکشنی وجود ندارد. '
+            '<a href="/dashboard/collections">ابتدا کالکشن بسازید و داده وارد کنید</a>.</p>'
+        )
+    else:
+        selected_collection = collection_id or str(collections[0].info.id)
+        options = "".join(
+            f'<option value="{row.info.id}"'
+            f"{' selected' if str(row.info.id) == selected_collection else ''}>"
+            f"{esc(row.info.name)}</option>"
+            for row in collections
+        )
+        mode_options = "".join(
+            f'<option value="{key}"{" selected" if key == mode else ""}>'
+            f"{esc(label)}</option>"
+            for key, label in PLAYGROUND_MODES_FA.items()
+        )
+        hidden = (
+            '<input type="hidden" name="conversation_id"'
+            f' value="{esc(conversation_id)}">'
+            if conversation_id
+            else ""
+        )
+        form = f"""<form method="post" action="/dashboard/playground">
+  {hidden}
+  <label for="collection_id">کالکشن</label>
+  <select id="collection_id" name="collection_id">{options}</select>
+  <label for="mode">حالت</label>
+  <select id="mode" name="mode">{mode_options}</select>
+  <label for="query">پرسش</label>
+  <input id="query" name="query" maxlength="2000" required value="{esc(query)}"
+    placeholder="مثلاً رگولاتور پنج ولت">
+  <button type="submit">اجرا</button>
+  <p class="small">پاسخ‌ها با تنظیمات «مدل‌های زبانی» این فضای کاری تولید می‌شوند.
+  فیلدهای محرمانه در نتایج و منابع نمایش داده نمی‌شوند.</p>
+</form>"""
+    body = (
+        _header(
+            user,
+            "آزمایشگاه جست‌وجو و پرسش",
+            f"فضای کاری: {esc(user.workspace_name)}",
+        )
+        + _banners(error=error)
+        + f'<div class="card section"><h2>اجرای آزمایش</h2>{form}</div>'
+    )
+    if results is not None:
+        body += _search_results_html(results)
+    if answer is not None:
+        body += _answer_html(answer, rewritten_query=rewritten_query)
+    return page_shell("آزمایشگاه جست‌وجو و پرسش", body)
+
+
+@router.get(
+    "/dashboard/playground",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def playground_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("view_collections"):
+        return forbidden_page()
+    return HTMLResponse(
+        render_playground_page(user, list_collections(conn, user.workspace_id)),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post(
+    "/dashboard/playground",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def playground_submit(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("view_collections"):
+        return forbidden_page()
+    form = await _form(request)
+    collections = list_collections(conn, user.workspace_id)
+    collection_raw = _value(form, "collection_id").strip()
+    query = _value(form, "query").strip()
+    mode = _value(form, "mode").strip() or "search"
+    conversation_raw = _value(form, "conversation_id").strip()
+
+    def page(**kwargs: Any) -> HTMLResponse:
+        status_code = kwargs.pop("status_code", 200)
+        return HTMLResponse(
+            render_playground_page(
+                user,
+                collections,
+                collection_id=collection_raw,
+                query=query,
+                mode=mode,
+                **kwargs,
+            ),
+            status_code=status_code,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    if mode not in PLAYGROUND_MODES_FA:
+        return page(error="حالت اجرا نامعتبر است.", status_code=400)
+    try:
+        collection_uuid = UUID(collection_raw)
+    except ValueError:
+        return page(error="کالکشن انتخاب‌شده پیدا نشد.", status_code=400)
+    collection = get_collection(conn, user.workspace_id, collection_uuid)
+    if collection is None:
+        return page(error="کالکشن انتخاب‌شده پیدا نشد.", status_code=400)
+    if not query:
+        return page(error="پرسش را وارد کنید.", status_code=400)
+    if len(query) > 2000:
+        return page(
+            error="پرسش بیش از حد طولانی است (حداکثر ۲۰۰۰ نویسه).",
+            status_code=400,
+        )
+    if mode == "search":
+        results = execute_search(
+            conn,
+            collection.id,
+            SearchRequest(query=query, limit=10, mode="hybrid"),
+            lambda: get_embedder(request),
+            allow_restricted=False,
+            workspace_id=user.workspace_id,
+        )
+        logger.info(
+            "dashboard playground search workspace_id=%s collection_id=%s"
+            " user_id=%s results=%s",
+            user.workspace_id,
+            collection.id,
+            user.id,
+            len(results),
+        )
+        return page(results=results)
+
+    try:
+        check_spend_limits(conn, user.workspace_id)
+    except SpendLimitExceeded as exc:
+        logger.warning("dashboard playground answer blocked by spend limit: %s", exc)
+        return page(
+            error="سقف مصرف روزانه یا ماهانه این فضای کاری پر شده است.",
+            status_code=429,
+        )
+    if conversation_raw:
+        try:
+            conversation_uuid = UUID(conversation_raw)
+        except ValueError:
+            return page(error="گفت‌وگوی انتخاب‌شده پیدا نشد.", status_code=400)
+        conversation = get_conversation(
+            conn, conversation_uuid, user.workspace_id, collection.id
+        )
+        if conversation is None:
+            return page(error="گفت‌وگوی انتخاب‌شده پیدا نشد.", status_code=400)
+        conversation_id = conversation.id
+    else:
+        conversation_id = create_conversation(conn, user.workspace_id, collection.id)
+    # Dashboard answers never see or send restricted fields to a model.
+    history = load_history(conn, conversation_id, allow_restricted=False)
+    follow_up = rewrite_follow_up(
+        query, [(message.role, message.content) for message in history]
+    )
+    search_query = follow_up.rewritten_query if follow_up.is_follow_up else query
+    rewritten_query = follow_up.rewritten_query if follow_up.is_follow_up else None
+    append_message(
+        conn,
+        conversation_id,
+        "user",
+        query,
+        rewritten_query=rewritten_query,
+        restricted=False,
+    )
+    results = execute_search(
+        conn,
+        collection.id,
+        SearchRequest(query=search_query, limit=5, mode="hybrid"),
+        lambda: get_embedder(request),
+        allow_restricted=False,
+        workspace_id=user.workspace_id,
+    )
+    sources = build_sources(results)
+    messages = build_messages(query, sources, history=history)
+    chain = get_fallback_generator(request, conn, user.workspace_id)
+
+    def record_answer_usage(
+        payload: AnswerPayload, outcome: Any, latency_ms: int
+    ) -> None:
+        usage = usage_from_outcome(outcome, messages, payload.answer, latency_ms)
+        record_usage(
+            conn,
+            user.workspace_id,
+            collection.id,
+            usage,
+            status=payload.status,
+        )
+
+    answer = generate_answer(
+        query, sources, messages, chain, on_trace=record_answer_usage
+    )
+    append_message(
+        conn,
+        conversation_id,
+        "assistant",
+        answer.answer,
+        restricted=False,
+        citations=[citation.model_dump(mode="json") for citation in answer.citations],
+    )
+    logger.info(
+        "dashboard playground answer workspace_id=%s collection_id=%s"
+        " user_id=%s status=%s",
+        user.workspace_id,
+        collection.id,
+        user.id,
+        answer.status,
+    )
+    return page(
+        answer=answer,
+        rewritten_query=rewritten_query,
+        conversation_id=str(conversation_id),
     )

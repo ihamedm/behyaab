@@ -1,7 +1,8 @@
 # Dashboard
 
 Dashboard pages are server-rendered Persian RTL HTML. Login and roles are
-described first; collections, field mapping, imports and job status follow.
+described first; collections, field mapping, imports, job status, the search
+and chat playground and model providers follow.
 
 ## Login and roles (P6.1)
 
@@ -108,6 +109,34 @@ is HTML-escaped, and all authenticated dashboard responses send
 `Cache-Control: no-store`. Temporary uploads are deleted after import; files
 from abandoned previews stay in the container temp directory until cleanup
 (there is no background sweep yet).
+
+## Search and chat playground (P6.4)
+
+The playground requires a session and the `view_collections` permission
+(owner, admin and viewer by default); unauthenticated requests redirect to
+`/login?next=/dashboard/playground` and other signed-in users get `403`.
+
+- `GET /dashboard/playground` — Persian RTL form to pick a workspace
+  collection, a mode (search or cited chat) and a query.
+- `POST /dashboard/playground` — runs the request and renders the result on
+  the same page with `Cache-Control: no-store`:
+  - `search` mode runs the shared hybrid search (top 10) and lists external
+    IDs, returned fields and scores.
+  - `chat` mode runs the answer pipeline (top 5 sources, follow-up rewriting,
+    conversation memory, spend limits and usage logging): it creates a
+    conversation or continues one via the hidden `conversation_id`, renders
+    the cited answer, provider, status (`ok`, `i_dont_know` or `results_only`)
+    and retrieved sources, and records usage in `llm_usage`. Results-only and
+    no-source answers skip the model when appropriate. Hitting the workspace
+    spend limit returns `429` with an error banner without calling a model.
+  - Errors (unknown/foreign collection, foreign conversation, blank or too
+    long query, invalid mode) return `400`.
+
+The playground uses the workspace's provider settings from `/dashboard/providers`
+(or environment settings when none are saved). It always searches with
+restricted fields disabled: restricted fields are never rendered and are never
+sent to a model in chat prompts or sources. User-supplied text (queries,
+answers, fields, collection names) is HTML-escaped.
 
 ## Model providers with encrypted keys and fallback order (P6.3)
 
