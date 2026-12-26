@@ -183,6 +183,31 @@ are left at 1:1 in P4.5. The parts corpus comparison was not run on this
 low-end host because lexical trigram scans over the 21,000-part catalogue were
 too slow for an interactive sweep.
 
+### Comparing reranker quality vs CPU latency (P4.6)
+
+The optional cross-encoder reranker lives in `src/behyaab/rerankers.py`
+(`BAAI/bge-reranker-v2-m3-int8`, Apache-2.0, quantized ONNX on CPU) and is
+integrated into `execute_search` behind `SearchRequest.rerank=true` (public API
+field `rerank`, default `false`). Only the top candidates from hybrid, vector
+or lexical retrieval are re-scored and only indexed searchable chunk text is
+sent to the model, so restricted fields never reach the reranker.
+
+`compare_reranker.py` seeds the selected corpus once, runs the hybrid baselines
+without reranking (vector:lexical 1:1 and 1:2), then the same hybrid search
+with the reranker over each candidate depth. It reports Recall@k, MRR, nDCG@10
+and total, search and rerank-stage latency with machine metadata:
+
+```bash
+PYTHONPATH=src python benchmarks/compare_reranker.py \
+  --domain business_listings --candidates 10,20 --threads 2 \
+  --output benchmarks/results/reranker_listings_2026-12-26.json
+```
+
+`--smoke` uses the deterministic hash embedder and a trigram-overlap smoke
+reranker (180 listings, 12 dev questions) so tests and CI need no model
+download. `--threads` pins the ONNX runtime thread count for the embedder and
+reranker so numbers are reproducible on the low-end reference host.
+
 The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`
 with `id`, `name`, `category`, `neighborhood`, `services`, `description`,
