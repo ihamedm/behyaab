@@ -41,6 +41,7 @@ class Settings:
     cloud_llm_output_cost_per_million_usd: float = 0.0
     daily_spend_limit_usd: float = 0.0
     monthly_spend_limit_usd: float = 0.0
+    session_cookie_secure: bool = False
     local_llm_enabled: bool = True
     local_llm_base_url: str = "http://localhost:11434/v1"
     local_llm_api_key: str = ""
@@ -86,6 +87,7 @@ class Settings:
             ),
             daily_spend_limit_usd=_float("BEHYAAB_DAILY_SPEND_LIMIT_USD", 0.0),
             monthly_spend_limit_usd=_float("BEHYAAB_MONTHLY_SPEND_LIMIT_USD", 0.0),
+            session_cookie_secure=_bool("BEHYAAB_SESSION_COOKIE_SECURE", False),
             local_llm_enabled=_bool("BEHYAAB_LOCAL_LLM_ENABLED", True),
             local_llm_base_url=os.environ.get(
                 "BEHYAAB_LOCAL_LLM_BASE_URL", "http://localhost:11434/v1"
