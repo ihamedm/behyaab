@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.4] Cited, streaming answers and "I don't know". · QwenWork · 2026-12-26 17:45 · main · Next step: add provider streaming + SSE, answer endpoint with cited sources, refusal on no sources/refusal text, results-only fallback, docs and tests.
 
 ## Ready
-- [P5.4] Cited, streaming answers and "I don't know".
 - [P5.5] Conversation memory and follow-up rewriting.
 - [P5.6] Faithfulness and refusal evaluation.
+- [P5.7] Token, cost and latency logging; spend limits. Release v0.2.
 
 ## Review (waiting for owner)
 
