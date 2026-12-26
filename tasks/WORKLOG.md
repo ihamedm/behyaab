@@ -218,3 +218,10 @@ Not finished: none for P4.2. P4.3-P4.5 Ready.
 Next step: P4.3 one-command retrieval report with Recall@k/MRR/nDCG/latency and CI smoke set.
 Problems: none.
 Commits: feat(bench): add surface-form query variants [P4.2].
+
+## 2026-12-26 10:15 · opencode/deepseek-v4.1-flash-free · P4.3
+Did: added benchmarks/retrieval_report.py one-command retrieval report. It seeds an isolated throwaway workspace (direct chunk+normalize indexing matching the worker), runs the question set (or 1,200 surface variants with --variants) through execute_search in hybrid/vector/lexical modes for all/dev/test splits, and removes the workspace in a finally block. Reports Recall@1/5/10, MRR, nDCG@10 and latency mean/p50/p95 overall and by split/domain/style, with --output JSON. --smoke runs 180 listings + 12 dev listing questions with a deterministic 64-d hash-embedder (no model download, ~1s index) and auto-detects BEHYAAB_DATABASE_URL/BEHYAAB_TEST_DATABASE_URL. Added smoke step to CI test job (.github/workflows/ci.yml) and docs in benchmarks/README.md. Added tests/test_retrieval_report.py 4 tests (metric math, summarize/percentiles, load_cases smoke/variants, end-to-end smoke CLI writing JSON and cleaning up workspace); suite 118 passed against pgvector; ruff check/format clean. Smoke runs in container: hybrid 12 queries recall@10 0.9583, MRR 0.7986, nDCG@10 0.8376; lexical recall@10 1.0, MRR 1.0; variants smoke works. Verify parts schema path: seeded 200 catalogue parts, hybrid search returned 5 rows, restricted purchase_price hidden, cleanup ok. Killed a full 21k e5-small run after ~6 min embedding (slow on this Docker host) before its results; no baseline committed.
+Not finished: full 21k corpus report with real embedding model was not completed locally. P4.4-P4.6 Ready.
+Next step: P4.4 compare embedding models using benchmarks/retrieval_report.py (allow enough time / native host for full 21k embedding).
+Problems: full run is slow (21k-part corpus embedding); smoke + 200-part subset verified the non-smoke code path.
+Commits: feat(bench): add one-command retrieval quality report [P4.3].

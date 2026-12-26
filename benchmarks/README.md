@@ -57,6 +57,33 @@ Regenerate deterministically:
 PYTHONPATH=src python benchmarks/generate_question_set.py
 ```
 
+### Retrieval quality report (P4.3)
+
+One command seeds an isolated throwaway workspace, indexes the selected corpus,
+runs the questions through the same `execute_search` path as the API, prints the
+aggregate metrics and removes the workspace afterwards.
+
+```bash
+# Full report using BEHYAAB_DATABASE_URL and the configured local embedding model
+PYTHONPATH=src python benchmarks/retrieval_report.py \
+  --output benchmarks/results/retrieval_report.json
+
+# Surface-form variants on the test split
+PYTHONPATH=src python benchmarks/retrieval_report.py --variants --split test
+
+# Smoke run for CI: 180 listings, 12 dev questions, deterministic hash embedder
+PYTHONPATH=src python benchmarks/retrieval_report.py --smoke \
+  --database-url postgresql://behyaab:behyaab@localhost:5432/behyaab_test
+```
+
+Options: `--mode hybrid|vector|lexical` (default `hybrid`), `--split
+all|dev|test` (default `all`), `--variants`, `--smoke`, `--embedding-model` and
+`--output`. Recall@k is macro-averaged over questions against binary gold sets;
+MRR uses the first relevant result; nDCG@10 uses binary gains; latency is
+per-query `execute_search` wall time (mean, p50, p95). The report also breaks
+metrics down by split, domain and style. CI runs the smoke command against its
+pgvector test database.
+
 The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`
 with `id`, `name`, `category`, `neighborhood`, `services`, `description`,

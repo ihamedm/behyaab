@@ -2,17 +2,18 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI. · opencode/deepseek-v4.1-flash-free · 2026-12-26 10:02 · main · Next step: finish retrieval_report.py CLI, add metric/smoke tests and CI smoke step.
 
 ## Ready
 - [P4.4] Compare embedding models.
 - [P4.5] Compare lexical methods and fusion weights.
+- [P4.6] Reranker: quality vs CPU latency.
 
 ## Review (waiting for owner)
 
 ## Blocked
 
 ## Done
+- [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/retrieval_report.py CLI (hybrid/vector/lexical, --split, --variants, --output JSON, --smoke deterministic hash embedder with 180 listings/12 dev queries) seeds an isolated workspace through execute_search and reports Recall@1/5/10, MRR, nDCG@10, latency mean/p50/p95 overall and by split/domain/style; CI test job runs smoke; benchmarks/README.md docs; tests/test_retrieval_report.py 4 tests incl end-to-end smoke CLI and workspace cleanup; suite 118 passed against pgvector; ruff clean; parts seeding verified on 200-item subset; full 21k real-embedding run not completed locally (slow embedding in container).
 - [P4.2] Variants: formal, colloquial, Finglish, typo, ZWNJ. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · generator extended with deterministic variant builders; benchmarks/data/retrieval_variants.json 1,200 variants (240 base x 5 styles) with matching domain/split/gold; benchmarks/README.md documents styles; tests/test_question_variants.py 2 tests; suite 114 passed against pgvector; ruff check/format clean.
 - [P4.1] Question set (200+) with gold results for parts and business listings; dev/test split · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/generate_question_set.py deterministic generator; benchmarks/data/retrieval_questions.json 240 questions (120 parts, 120 business_listings; 60 dev/60 test per domain; unique queries, non-empty binary gold item external_ids/listing ids); benchmarks/data/business_listings.json 180 synthetic listings across 12 categories; benchmarks/README.md schema; tests/test_question_set.py 3 tests; suite 112 passed against pgvector; ruff check/format clean.
 - [P3.6] Release v0.1, demo video, first post · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · owner approved; tag v0.1.0 pushed; GitHub release https://github.com/ihamedm/behyaab/releases/tag/v0.1.0 published with demo video asset behyaab-v0.1-demo.mp4 (3.3 MB, verified via GitHub API); docs/RELEASE_v0.1.md, README status en/fa, docs/FIRST_POST_v0.1.md with video link; Chrome verified release page "Latest".
