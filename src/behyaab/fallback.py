@@ -119,8 +119,24 @@ class FallbackGenerator:
             chunks: list[str] = []
             emitted = False
             try:
+                stream_chunks_fn = getattr(provider, "stream_chunks", None)
                 stream_fn = getattr(provider, "stream", None)
-                if callable(stream_fn):
+                if callable(stream_chunks_fn):
+                    result: GenerationResult | None = None
+                    for chunk in stream_chunks_fn(
+                        messages,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                    ):
+                        if chunk.delta:
+                            chunks.append(chunk.delta)
+                            emitted = True
+                            yield StreamUpdate(delta=chunk.delta)
+                        if chunk.result is not None:
+                            result = chunk.result
+                    if result is None or not result.text.strip():
+                        raise GenerationError("generation stream returned no text")
+                elif callable(stream_fn):
                     for delta in stream_fn(
                         messages,
                         max_tokens=max_tokens,

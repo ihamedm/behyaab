@@ -153,7 +153,11 @@ Streaming events (`text/event-stream`): `sources` (all sources with index,
 id, external_id, score and returned fields), one or more `token` events with
 `{"text": "..."}` deltas, then `done` with the complete `AnswerPayload`.
 Restricted fields are filtered before results or prompts reach any model or
-public client, exactly like search.
+public client, exactly like search. If a configured workspace spend limit
+(`BEHYAAB_DAILY_SPEND_LIMIT_USD` / `BEHYAAB_MONTHLY_SPEND_LIMIT_USD`) is
+reached, the endpoint returns `429` before calling any model; every answer
+request records token, cost and latency usage in `llm_usage` and the
+`behyaab.usage` log (see `docs/GENERATION.md`).
 
 Every answer response includes `conversation_id`; when the question is
 rewritten as a follow-up, `rewritten_query` contains the standalone search

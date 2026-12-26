@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from collections.abc import Callable, Iterator
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -40,6 +41,12 @@ from behyaab.generation import ChatMessage
 from behyaab.normalize import normalize_persian
 from behyaab.rewrite import rewrite_follow_up
 from behyaab.search import FilterValue, SearchRequest, execute_search, get_embedder
+from behyaab.usage import (
+    SpendLimitExceeded,
+    check_spend_limits,
+    record_usage,
+    usage_from_outcome,
+)
 
 router = APIRouter(prefix="/collections/{collection_id}/answer", tags=["answers"])
 logger = logging.getLogger("behyaab.answers")
@@ -106,6 +113,9 @@ class AnswerPayload(BaseModel):
     sources: list[AnswerSource]
     conversation_id: UUID | None = None
     rewritten_query: str | None = None
+
+
+TraceCallback = Callable[[AnswerPayload, Any | None, int], None]
 
 
 def build_sources(results: list[Any]) -> list[AnswerSource]:
@@ -214,9 +224,12 @@ def generate_answer(
     sources: list[AnswerSource],
     messages: list[ChatMessage],
     chain: FallbackGenerator,
+    *,
+    on_trace: TraceCallback | None = None,
 ) -> AnswerPayload:
+    started = time.perf_counter()
     if not sources:
-        return AnswerPayload(
+        payload = AnswerPayload(
             query=query,
             status="i_dont_know",
             answer=I_DONT_KNOW_TEXT,
@@ -224,6 +237,12 @@ def generate_answer(
             citations=[],
             sources=[],
         )
+        if on_trace is not None:
+            try:
+                on_trace(payload, None, 0)
+            except Exception:
+                logger.exception("failed to record answer usage")
+        return payload
     chunks: list[str] = []
     outcome: Any = None
     for update in chain.stream(messages, max_tokens=ANSWER_MAX_TOKENS, temperature=0.0):
@@ -231,8 +250,15 @@ def generate_answer(
             outcome = update.outcome
         elif update.delta:
             chunks.append(update.delta)
+    latency_ms = round((time.perf_counter() - started) * 1000)
     text = "".join(chunks).strip()
-    return _payload_from_outcome(query, sources, text, outcome)
+    payload = _payload_from_outcome(query, sources, text, outcome)
+    if on_trace is not None:
+        try:
+            on_trace(payload, outcome, latency_ms)
+        except Exception:
+            logger.exception("failed to record answer usage")
+    return payload
 
 
 def _sse_event(event: str, data: dict[str, Any]) -> str:
@@ -266,6 +292,7 @@ def stream_answer_events(
     conversation_id: UUID | None = None,
     rewritten_query: str | None = None,
     on_complete: Callable[[AnswerPayload], None] | None = None,
+    on_trace: TraceCallback | None = None,
 ) -> Iterator[str]:
     yield _sse_event("sources", {"sources": _sources_json(sources)})
     if not sources:
@@ -282,6 +309,11 @@ def stream_answer_events(
             rewritten_query,
         )
         yield _sse_event("token", {"text": I_DONT_KNOW_TEXT})
+        if on_trace is not None:
+            try:
+                on_trace(payload, None, 0)
+            except Exception:
+                logger.exception("failed to record answer usage")
         if on_complete is not None:
             try:
                 on_complete(payload)
@@ -289,6 +321,7 @@ def stream_answer_events(
                 logger.exception("failed to persist conversation answer")
         yield _sse_event("done", payload.model_dump(mode="json"))
         return
+    started = time.perf_counter()
     chunks: list[str] = []
     outcome: Any = None
     emitted = False
@@ -300,6 +333,7 @@ def stream_answer_events(
             chunks.append(update.delta)
             emitted = True
             yield _sse_event("token", {"text": update.delta})
+    latency_ms = round((time.perf_counter() - started) * 1000)
     text = "".join(chunks).strip()
     payload = _apply_context(
         _payload_from_outcome(query, sources, text, outcome),
@@ -308,6 +342,11 @@ def stream_answer_events(
     )
     if not emitted and payload.answer:
         yield _sse_event("token", {"text": payload.answer})
+    if on_trace is not None:
+        try:
+            on_trace(payload, outcome, latency_ms)
+        except Exception:
+            logger.exception("failed to record answer usage")
     if on_complete is not None:
         try:
             on_complete(payload)
@@ -338,6 +377,11 @@ def answer_collection(
     ).fetchone()
     if collection_exists is None:
         raise HTTPException(status_code=404, detail="collection not found")
+    try:
+        check_spend_limits(conn, key.workspace_id)
+    except SpendLimitExceeded as exc:
+        logger.warning("answer blocked by spend limit: %s", exc)
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
     allow_restricted = RESTRICTED_SCOPE in key.scopes
     if body.conversation_id is None:
         conversation_id = create_conversation(conn, key.workspace_id, collection_id)
@@ -391,6 +435,20 @@ def answer_collection(
             ],
         )
 
+    def record_answer_usage(
+        payload: AnswerPayload,
+        outcome: Any | None,
+        latency_ms: int,
+    ) -> None:
+        usage = usage_from_outcome(outcome, messages, payload.answer, latency_ms)
+        record_usage(
+            conn,
+            key.workspace_id,
+            collection_id,
+            usage,
+            status=payload.status,
+        )
+
     if body.stream:
         return StreamingResponse(
             stream_answer_events(
@@ -401,6 +459,7 @@ def answer_collection(
                 conversation_id=conversation_id,
                 rewritten_query=rewritten_query,
                 on_complete=persist_answer,
+                on_trace=record_answer_usage,
             ),
             media_type="text/event-stream",
             headers={
@@ -408,7 +467,13 @@ def answer_collection(
                 "X-Accel-Buffering": "no",
             },
         )
-    payload = generate_answer(body.query, sources, messages, chain)
+    payload = generate_answer(
+        body.query,
+        sources,
+        messages,
+        chain,
+        on_trace=record_answer_usage,
+    )
     payload = _apply_context(payload, conversation_id, rewritten_query)
     persist_answer(payload)
     return payload

@@ -37,6 +37,10 @@ class Settings:
     cloud_llm_api_key: str = ""
     cloud_llm_model: str = ""
     cloud_llm_timeout_seconds: float = 30.0
+    cloud_llm_input_cost_per_million_usd: float = 0.0
+    cloud_llm_output_cost_per_million_usd: float = 0.0
+    daily_spend_limit_usd: float = 0.0
+    monthly_spend_limit_usd: float = 0.0
     local_llm_enabled: bool = True
     local_llm_base_url: str = "http://localhost:11434/v1"
     local_llm_api_key: str = ""
@@ -74,6 +78,14 @@ class Settings:
             cloud_llm_api_key=os.environ.get("BEHYAAB_CLOUD_LLM_API_KEY", ""),
             cloud_llm_model=os.environ.get("BEHYAAB_CLOUD_LLM_MODEL", ""),
             cloud_llm_timeout_seconds=_float("BEHYAAB_CLOUD_LLM_TIMEOUT_SECONDS", 30.0),
+            cloud_llm_input_cost_per_million_usd=_float(
+                "BEHYAAB_CLOUD_LLM_INPUT_COST_PER_MILLION_USD", 0.0
+            ),
+            cloud_llm_output_cost_per_million_usd=_float(
+                "BEHYAAB_CLOUD_LLM_OUTPUT_COST_PER_MILLION_USD", 0.0
+            ),
+            daily_spend_limit_usd=_float("BEHYAAB_DAILY_SPEND_LIMIT_USD", 0.0),
+            monthly_spend_limit_usd=_float("BEHYAAB_MONTHLY_SPEND_LIMIT_USD", 0.0),
             local_llm_enabled=_bool("BEHYAAB_LOCAL_LLM_ENABLED", True),
             local_llm_base_url=os.environ.get(
                 "BEHYAAB_LOCAL_LLM_BASE_URL", "http://localhost:11434/v1"

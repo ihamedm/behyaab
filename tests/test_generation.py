@@ -403,6 +403,37 @@ def test_stream_error_and_empty_stream_raise_sanitized_errors(fake_api):
     assert "sk-secret" not in str(excinfo.value)
 
 
+def test_stream_requests_and_parses_usage(fake_api):
+    state, base_url = fake_api
+    state.content_type = "text/event-stream"
+    sse = (
+        'data: {"model":"gpt-stream","choices":[{"delta":{"content":"سلام"},'
+        '"finish_reason":null}]}\n\n'
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n'
+        'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":4,'
+        '"total_tokens":16}}\n\n'
+        "data: [DONE]\n\n"
+    )
+    state.body = sse.encode()
+    generator = OpenAICompatibleGenerator(
+        base_url, model="gpt-test", api_key="sk-secret", timeout_seconds=5
+    )
+    chunks = list(generator.stream_chunks([ChatMessage("user", "سلام")]))
+    assert [chunk.delta for chunk in chunks if chunk.delta] == ["سلام"]
+    result = chunks[-1].result
+    assert result is not None
+    assert result.text == "سلام"
+    assert result.model == "gpt-stream"
+    assert (result.prompt_tokens, result.completion_tokens, result.total_tokens) == (
+        12,
+        4,
+        16,
+    )
+    assert result.finish_reason == "stop"
+    body = state.requests[-1]["body"]
+    assert body["stream_options"] == {"include_usage": True}
+
+
 def test_local_generator_inherits_stream(fake_api):
     state, base_url = fake_api
     state.body = (

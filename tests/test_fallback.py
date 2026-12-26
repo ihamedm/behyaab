@@ -14,7 +14,12 @@ from behyaab.fallback import (
     FallbackOutcome,
     create_fallback_generator,
 )
-from behyaab.generation import ChatMessage, GenerationError, GenerationResult
+from behyaab.generation import (
+    ChatMessage,
+    GenerationError,
+    GenerationResult,
+    StreamChunk,
+)
 
 
 class FakeProvider:
@@ -271,6 +276,38 @@ def test_stream_uses_generate_for_non_streaming_providers():
     assert outcome is not None
     assert outcome.provider == "local"
     assert outcome.attempts == ("cloud", "local")
+
+
+def test_stream_uses_provider_usage_from_stream_chunks():
+    class ChunkProvider(FakeStreamProvider):
+        def stream_chunks(self, messages, *, max_tokens=None, temperature=0.0):
+            self.calls.append((list(messages), max_tokens, temperature))
+            yield StreamChunk(delta="سلام")
+            yield StreamChunk(delta=" دنیا")
+            yield StreamChunk(
+                result=GenerationResult(
+                    text="سلام دنیا",
+                    model="fake/cloud",
+                    prompt_tokens=11,
+                    completion_tokens=7,
+                    total_tokens=18,
+                )
+            )
+
+    cloud = ChunkProvider("cloud")
+    updates = list(FallbackGenerator(cloud=cloud).stream([ChatMessage("user", "x")]))
+    assert [u.delta for u in updates if u.outcome is None] == ["سلام", " دنیا"]
+    outcome = updates[-1].outcome
+    assert outcome is not None
+    assert outcome.provider == "cloud"
+    assert outcome.result is not None
+    assert outcome.result.text == "سلام دنیا"
+    assert (
+        outcome.result.prompt_tokens,
+        outcome.result.completion_tokens,
+        outcome.result.total_tokens,
+    ) == (11, 7, 18)
+    assert cloud.stream_calls == 0
 
 
 def test_stream_error_after_delta_stops_with_results_only():

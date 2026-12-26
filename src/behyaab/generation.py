@@ -45,6 +45,14 @@ class GenerationResult:
     finish_reason: str | None = None
 
 
+@dataclass(frozen=True)
+class StreamChunk:
+    """One streamed text delta, or the final result carrying token usage."""
+
+    delta: str = ""
+    result: GenerationResult | None = None
+
+
 class GenerationError(RuntimeError):
     """Generation failed because of network, timeout, HTTP or response errors."""
 
@@ -254,17 +262,22 @@ class OpenAICompatibleGenerator:
             raise GenerationError("cloud generation returned invalid JSON") from exc
         return _parse_response(data, self.model_id)
 
-    def stream(
+    def stream_chunks(
         self,
         messages: Sequence[ChatMessage],
         *,
         max_tokens: int | None = None,
         temperature: float = 0.0,
-    ) -> Iterator[str]:
+    ) -> Iterator[StreamChunk]:
+        """Yield deltas and a final StreamChunk carrying model/usage metadata."""
         payload = self._prepare_payload(messages, max_tokens, temperature)
         payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
         request = self._build_request(payload)
-        yielded = False
+        chunks: list[str] = []
+        usage: dict[str, object] = {}
+        model = self.model_id
+        finish_reason: str | None = None
         try:
             with urllib.request.urlopen(
                 request, timeout=self.timeout_seconds
@@ -293,23 +306,55 @@ class OpenAICompatibleGenerator:
                             "cloud generation stream error: "
                             f"{_sanitize(str(detail), self._api_key)}"
                         )
+                    if isinstance(parsed.get("model"), str) and parsed["model"].strip():
+                        model = parsed["model"]
+                    chunk_usage = parsed.get("usage")
+                    if isinstance(chunk_usage, dict):
+                        usage = chunk_usage
                     choices = parsed.get("choices")
                     if not isinstance(choices, list) or not choices:
                         continue
                     first = choices[0] if isinstance(choices[0], dict) else {}
+                    if isinstance(first.get("finish_reason"), str):
+                        finish_reason = first["finish_reason"]
                     delta = first.get("delta")
                     if not isinstance(delta, dict):
                         continue
                     content = delta.get("content")
                     if isinstance(content, str) and content:
-                        yielded = True
-                        yield content
+                        chunks.append(content)
+                        yield StreamChunk(delta=content)
         except urllib.error.HTTPError as exc:
             raise self._http_error(exc) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise self._request_failed(exc) from exc
-        if not yielded:
+        if not chunks:
             raise GenerationError("cloud generation stream returned no text")
+        yield StreamChunk(
+            result=GenerationResult(
+                text="".join(chunks).strip(),
+                model=model,
+                prompt_tokens=_int_or_none(usage.get("prompt_tokens")),
+                completion_tokens=_int_or_none(usage.get("completion_tokens")),
+                total_tokens=_int_or_none(usage.get("total_tokens")),
+                finish_reason=finish_reason,
+            )
+        )
+
+    def stream(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> Iterator[str]:
+        for chunk in self.stream_chunks(
+            messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        ):
+            if chunk.delta:
+                yield chunk.delta
 
 
 def cloud_generation_configured() -> bool:

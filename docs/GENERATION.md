@@ -160,6 +160,34 @@ needs no model. See `benchmarks/README.md` for the metrics, commands and
 current smoke numbers. The check is a lexical/numeric heuristic, not a
 semantic judge.
 
+## Token, cost and latency logging; spend limits (P5.7)
+
+Every answer request records one row in `llm_usage` (migration `0004`) with
+workspace/collection, status, provider, model, prompt/completion/total tokens,
+estimated cost in USD, generation latency in milliseconds and a flag saying
+whether tokens were estimated. The same data is emitted as one structured JSON
+log line from logger `behyaab.usage` (`message: "answer usage: ..."` plus a
+`usage` object). Streaming provider requests ask for
+`stream_options.include_usage` so the final SSE usage chunk can be logged;
+if a provider does not report usage, tokens are estimated at roughly 4
+characters per token and `estimated` is `true`. Local providers cost `0`.
+
+Cost prices and workspace spend limits come from environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BEHYAAB_CLOUD_LLM_INPUT_COST_PER_MILLION_USD` | `0` | Cloud input price per 1M prompt tokens in USD. |
+| `BEHYAAB_CLOUD_LLM_OUTPUT_COST_PER_MILLION_USD` | `0` | Cloud output price per 1M completion tokens in USD. |
+| `BEHYAAB_DAILY_SPEND_LIMIT_USD` | `0` | Per-workspace UTC daily limit; `0` disables it. |
+| `BEHYAAB_MONTHLY_SPEND_LIMIT_USD` | `0` | Per-workspace UTC monthly limit; `0` disables it. |
+
+Before an answer request creates a conversation or calls a model, the API sums
+the workspace's `llm_usage.cost_usd` for the current UTC day and month. When a
+configured limit is reached it returns HTTP `429` with a detail naming the
+daily or monthly limit and does not call any provider. Limits and prices are
+global server settings for now; per-workspace overrides and a usage dashboard
+belong to later phases.
+
 ## Safety
 
 - API keys are never logged and are redacted from provider error messages.
