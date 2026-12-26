@@ -22,6 +22,8 @@ class Settings:
     database_url: str = ""
     embedding_model: str = "Xenova/multilingual-e5-small"
     embedding_cache_dir: str = ""
+    reranker_model: str = "BAAI/bge-reranker-v2-m3-int8"
+    reranker_cache_dir: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -39,6 +41,14 @@ class Settings:
             embedding_cache_dir=os.environ.get(
                 "BEHYAAB_EMBEDDING_CACHE_DIR",
                 str(Path.home() / ".cache" / "behyaab" / "embeddings"),
+            ),
+            reranker_model=os.environ.get(
+                "BEHYAAB_RERANKER_MODEL",
+                "BAAI/bge-reranker-v2-m3-int8",
+            ),
+            reranker_cache_dir=os.environ.get(
+                "BEHYAAB_RERANKER_CACHE_DIR",
+                str(Path.home() / ".cache" / "behyaab" / "rerankers"),
             ),
         )
 

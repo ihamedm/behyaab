@@ -22,6 +22,7 @@ from behyaab.search import (
     SearchResult,
     _lexical_search,
     _rrf_fuse,
+    execute_search,
 )
 
 TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
@@ -57,7 +58,11 @@ def test_search_request_strips_query_and_validates_fields():
     assert request.query == "رگولاتور"
     assert request.filters == {"price": 100}
     assert request.mode == "lexical"
-    assert SearchRequest.model_validate({"query": "x"}).mode == "hybrid"
+    assert request.rerank is False
+    default = SearchRequest.model_validate({"query": "x"})
+    assert default.mode == "hybrid"
+    assert default.rerank is False
+    assert SearchRequest.model_validate({"query": "x", "rerank": True}).rerank is True
     for bad in (
         {"query": "   "},
         {"query": ""},
@@ -629,3 +634,136 @@ class TestSearchDatabase:
             url, json={"query": "LM2596", "filters": {"category": "other"}}
         )
         assert [row["external_id"] for row in filtered.json()] == ["TEXT-1"]
+
+    def test_rerank_reorders_candidates_and_only_sees_searchable_chunks(
+        self, client, conn
+    ):
+        class FakeReranker:
+            model_id = "fake/reranker"
+
+            def __init__(self):
+                self.calls = []
+
+            def rerank(self, query, documents):
+                docs = list(documents)
+                self.calls.append((query, docs))
+                return [
+                    10.0 if "خازن" in doc else (5.0 if "مطلوب" in doc else 0.0)
+                    for doc in docs
+                ]
+
+        collection_id = self._collection(conn)
+        self._item(
+            conn,
+            collection_id,
+            "SKU-1",
+            {
+                "name": "رگولاتور ولتاژ",
+                "price": 100,
+                "category": "eq",
+                "secret": "top-secret",
+                "note": "n",
+            },
+            [1.0, 0.0, 0.0],
+            text="رگولاتور ولتاژ",
+        )
+        self._item(
+            conn,
+            collection_id,
+            "SKU-2",
+            {
+                "name": "رگولاتور مطلوب",
+                "price": 200,
+                "category": "eq",
+                "secret": "top-secret",
+                "note": "n",
+            },
+            [0.8, 0.6, 0.0],
+            text="رگولاتور مطلوب",
+        )
+        self._item(
+            conn,
+            collection_id,
+            "SKU-3",
+            {
+                "name": "خازن",
+                "price": 300,
+                "category": "other",
+                "secret": "top-secret",
+                "note": "n",
+            },
+            [0.0, 1.0, 0.0],
+            text="خازن",
+        )
+        self._authorize(client, conn, collection_id)
+        url = f"/collections/{collection_id}/search"
+        fake = FakeReranker()
+        client.app.state.reranker = fake
+
+        baseline = client.post(url, json={"query": "رگولاتور", "mode": "hybrid"})
+        assert baseline.status_code == 200
+        assert fake.calls == []
+        baseline_rows = baseline.json()
+        assert baseline_rows[0]["external_id"] in {"SKU-1", "SKU-2"}
+        assert [row["external_id"] for row in baseline_rows][-1] == "SKU-3"
+        assert baseline_rows[-1]["score"] != 10.0
+
+        response = client.post(
+            url, json={"query": "رگولاتور", "mode": "hybrid", "rerank": True}
+        )
+        assert response.status_code == 200
+        rows = response.json()
+        assert [row["external_id"] for row in rows] == ["SKU-3", "SKU-2", "SKU-1"]
+        assert [row["score"] for row in rows] == [10.0, 5.0, 0.0]
+        assert rows[0]["fields"] == {
+            "name": "خازن",
+            "price": 300,
+            "category": "other",
+        }
+        assert len(fake.calls) == 1
+        query_sent, documents = fake.calls[0]
+        assert query_sent == "رگولاتور"
+        assert len(documents) == 3
+        assert "رگولاتور ولتاژ" in documents
+        assert "رگولاتور مطلوب" in documents
+        assert all("top-secret" not in document for document in documents)
+
+        limited = client.post(
+            url, json={"query": "رگولاتور", "limit": 1, "rerank": True}
+        )
+        assert [row["external_id"] for row in limited.json()] == ["SKU-3"]
+
+        lexical = client.post(
+            url, json={"query": "رگولاتور", "mode": "lexical", "rerank": True}
+        )
+        assert lexical.status_code == 200
+        assert [row["external_id"] for row in lexical.json()] == ["SKU-2", "SKU-1"]
+
+        vector = client.post(
+            url, json={"query": "رگولاتور", "mode": "vector", "rerank": True}
+        )
+        assert vector.status_code == 200
+        assert [row["external_id"] for row in vector.json()] == [
+            "SKU-3",
+            "SKU-2",
+            "SKU-1",
+        ]
+
+        with pytest.raises(ValueError, match="reranker is required"):
+            execute_search(
+                conn,
+                uuid.UUID(collection_id),
+                SearchRequest(query="رگولاتور", rerank=True),
+                lambda: FakeEmbedder(),
+                allow_restricted=False,
+            )
+        with pytest.raises(ValueError, match="rerank_candidates"):
+            execute_search(
+                conn,
+                uuid.UUID(collection_id),
+                SearchRequest(query="رگولاتور"),
+                lambda: FakeEmbedder(),
+                allow_restricted=False,
+                reranker=fake,
+                rerank_candidates=0,
+            )

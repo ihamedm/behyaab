@@ -21,6 +21,7 @@ from behyaab.api_keys import (
 from behyaab.db import get_db
 from behyaab.embeddings import Embedder, create_embedder
 from behyaab.normalize import expand_query, extract_code_terms
+from behyaab.rerankers import Reranker, create_reranker
 
 router = APIRouter(prefix="/collections/{collection_id}/search", tags=["search"])
 
@@ -32,6 +33,12 @@ _STOP_WORDS = {"و"}
 RRF_K = 60
 HYBRID_CANDIDATE_FACTOR = 4
 HYBRID_MIN_CANDIDATES = 50
+# When rerank=true the top candidates are re-scored by the cross-encoder. The
+# depth trades rerank CPU time for quality: only the top N fused/found rows go
+# to the model, then the best `limit` are returned.
+RERANK_CANDIDATES = 20
+# Bound the document text sent to the cross-encoder (CPU cost grows with length).
+RERANK_MAX_DOC_CHARS = 1500
 
 # method: (exact_code, code_sim, trigram, fts, use_code, use_trigram, use_fts)
 _LEXICAL_METHODS: dict[str, tuple[float, float, float, float, bool, bool, bool]] = {
@@ -49,6 +56,7 @@ class SearchRequest(BaseModel):
     filters: dict[str, FilterValue] = Field(default_factory=dict)
     limit: int = Field(default=10, ge=1, le=100)
     mode: Literal["hybrid", "vector", "lexical"] = "hybrid"
+    rerank: bool = False
 
     @field_validator("query")
     @classmethod
@@ -72,6 +80,14 @@ def get_embedder(request: Request) -> Embedder:
         embedder = create_embedder()
         request.app.state.embedder = embedder
     return embedder
+
+
+def get_reranker(request: Request) -> Reranker:
+    reranker = getattr(request.app.state, "reranker", None)
+    if reranker is None:
+        reranker = create_reranker()
+        request.app.state.reranker = reranker
+    return reranker
 
 
 def _load_schema(
@@ -282,6 +298,46 @@ def _rrf_fuse(
     ]
 
 
+def _rerank_documents(
+    conn: psycopg.Connection, item_ids: list[UUID]
+) -> dict[UUID, str]:
+    """Return indexed searchable text per item (chunks never hold restricted fields)."""
+    if not item_ids:
+        return {}
+    rows = conn.execute(
+        "SELECT c.item_id, string_agg(c.text, ' ' ORDER BY c.chunk_index)"
+        " FROM chunks c"
+        " WHERE c.item_id = ANY(%s)"
+        " GROUP BY c.item_id",
+        (item_ids,),
+    ).fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+def _rerank_results(
+    conn: psycopg.Connection,
+    query: str,
+    results: list[SearchResult],
+    reranker: Reranker,
+    limit: int,
+) -> list[SearchResult]:
+    if not results:
+        return []
+    documents = _rerank_documents(conn, [result.id for result in results])
+    texts = [documents.get(result.id, "")[:RERANK_MAX_DOC_CHARS] for result in results]
+    scores = reranker.rerank(query, texts)
+    if len(scores) != len(results):
+        raise RuntimeError(
+            f"reranker returned {len(scores)} scores for {len(results)} results"
+        )
+    ranked = [
+        result.model_copy(update={"score": float(score)})
+        for result, score in zip(results, scores, strict=True)
+    ]
+    ranked.sort(key=lambda item: (-item.score, str(item.id)))
+    return ranked[:limit]
+
+
 def execute_search(
     conn: psycopg.Connection,
     collection_id: UUID,
@@ -294,19 +350,41 @@ def execute_search(
     lexical_method: str = "combined",
     vector_weight: float = 1.0,
     lexical_weight: float = 1.0,
+    reranker: Reranker | None = None,
+    rerank_candidates: int = RERANK_CANDIDATES,
 ) -> list[SearchResult]:
     """Run a search for internal callers (API endpoint and server-rendered pages)."""
     schema = _load_schema(conn, collection_id, workspace_id)
     _check_filters(schema, body.filters, allow_restricted)
     returned = _returned_fields(schema, allow_restricted)
+    if body.rerank and reranker is None:
+        raise ValueError("reranker is required when rerank is enabled")
+    if rerank_candidates < 1:
+        raise ValueError("rerank_candidates must be positive")
+    rerank_query = expand_query(body.query)
+    pool_limit = max(body.limit, rerank_candidates) if body.rerank else body.limit
     if body.mode == "lexical":
-        return _lexical_search(
-            conn, collection_id, body, returned, body.limit, lexical_method
+        lexical_only = _lexical_search(
+            conn, collection_id, body, returned, pool_limit, lexical_method
         )
+        if body.rerank:
+            assert reranker is not None
+            return _rerank_results(
+                conn, rerank_query, lexical_only, reranker, body.limit
+            )
+        return lexical_only
     embedder = get_embedder_fn()
     if body.mode == "vector":
-        return _vector_search(conn, collection_id, body, embedder, returned, body.limit)
-    candidate_limit = max(body.limit * HYBRID_CANDIDATE_FACTOR, HYBRID_MIN_CANDIDATES)
+        vector_only = _vector_search(
+            conn, collection_id, body, embedder, returned, pool_limit
+        )
+        if body.rerank:
+            assert reranker is not None
+            return _rerank_results(
+                conn, rerank_query, vector_only, reranker, body.limit
+            )
+        return vector_only
+    candidate_limit = max(pool_limit * HYBRID_CANDIDATE_FACTOR, HYBRID_MIN_CANDIDATES)
     vector_results = _vector_search(
         conn,
         collection_id,
@@ -320,11 +398,15 @@ def execute_search(
     )
     if not lexical_results and on_lexical_miss is not None:
         on_lexical_miss()
-    return _rrf_fuse(
+    fused = _rrf_fuse(
         [vector_results, lexical_results],
-        body.limit,
+        pool_limit,
         [vector_weight, lexical_weight],
     )
+    if body.rerank:
+        assert reranker is not None
+        return _rerank_results(conn, rerank_query, fused, reranker, body.limit)
+    return fused
 
 
 @router.post("", response_model=list[SearchResult])
@@ -342,4 +424,5 @@ def search_collection(
         lambda: get_embedder(request),
         allow_restricted=RESTRICTED_SCOPE in key.scopes,
         workspace_id=key.workspace_id,
+        reranker=get_reranker(request) if body.rerank else None,
     )

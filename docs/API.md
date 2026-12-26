@@ -86,6 +86,7 @@ Request body:
 | `filters` | no | Exact-match filters on fields marked `filterable` (and not `restricted` for public keys). Keys must exist in the collection schema; otherwise `422`. |
 | `limit` | no | Result count, 1–100; default `10`. |
 | `mode` | no | `hybrid` (default), `vector` or `lexical`. Hybrid fuses vector cosine ranking and lexical word/trigram/part-code ranking with RRF (`k = 60`). |
+| `rerank` | no | `true` re-scores the top candidates with the local CPU cross-encoder reranker before returning the first `limit` rows; default `false`. Adds model latency per candidate (see the P4.6 benchmark); restricted fields are never part of the reranker input. |
 
 Response (`200`) is a list sorted by `score` descending:
 
@@ -107,7 +108,8 @@ Response (`200`) is a list sorted by `score` descending:
 Only fields marked `returned` and not `restricted` are exposed; a key with the
 `restricted` scope also receives returned restricted fields. The `score`
 depends on `mode` (RRF score for `hybrid`, cosine similarity for `vector`,
-lexical score for `lexical`).
+lexical score for `lexical`); with `rerank: true` it is the reranker relevance
+score.
 
 Lexical matching covers normalized words (PostgreSQL simple FTS), character
 trigrams (fuzzy tolerance) and exact/fuzzy part-code matching on fields whose
