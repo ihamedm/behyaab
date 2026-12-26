@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.7] Persian/English UI. · opencode/deepseek-v4.1-flash-free · 2026-12-26 22:50 · main · Next step: add language selection and English translations for dashboard, login and widget
 
 ## Ready
-- [P6.7] Persian/English UI.
 - [P7.1] Event model and retention setting; mask personal data.
 - [P7.2] Top queries, zero-result queries, clicks, ratings.
 
