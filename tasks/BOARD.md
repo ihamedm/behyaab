@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI. · opencode/deepseek-v4.1-flash-free · 2026-12-26 10:02 · main · Next step: finish retrieval_report.py CLI, add metric/smoke tests and CI smoke step.
 
 ## Ready
-- [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI.
 - [P4.4] Compare embedding models.
 - [P4.5] Compare lexical methods and fusion weights.
 
