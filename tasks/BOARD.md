@@ -2,17 +2,18 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.5] Compare lexical methods and fusion weights. · opencode/deepseek-v4.1-flash-free · 2026-12-26 10:30 · main · Next step: measure lexical modes and RRF weighting on the Phase 4 question set with retrieval_report.
 
 ## Ready
 - [P4.6] Reranker: quality vs CPU latency.
 - [P4.7] Query rewriting, synonym and alias dictionary.
+- [P4.8] Set defaults and publish the benchmark and technical report.
 
 ## Review (waiting for owner)
 
 ## Blocked
 
 ## Done
+- [P4.5] Compare lexical methods and fusion weights. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · added weighted RRF weights and lexical_method tuning (combined/no_code/fts/trigram/code) to internal execute_search; benchmarks/compare_lexical_fusion.py seeds once, runs lexical methods, vector baseline and hybrid weights 1:1/2:1/1:2, writes combined JSON with machine metadata; benchmarks/results/lexical_fusion_listings_2026-12-26.json on low-end host (MacBook 2015 Intel i5-5257U, Linux x86_64 container), e5-small, 180 listings x 600 variants: lexical combined MRR 0.7841/nDCG 0.7854/R@10 0.7983 vs fts 0.7444/0.7562/0.7892 and trigram 0.6763/0.6522/0.6533 (no_code equals combined, code returns 0 because listings have no searchable code field); hybrid weights 1:1 MRR 0.8115/nDCG 0.8277/R@1 0.6408/R@10 0.8875 vs 2:1 0.7845/0.8071/0.5950/0.8875 and 1:2 0.8229/0.8357/0.6592/0.8883 (improves on both dev and test splits); recommends P4.8 default vector 1x lexical 2x (default left 1:1 in P4.5); benchmarks/README.md results tables; tests/test_compare_lexical_fusion.py smoke CLI test + weighted RRF/unknown-method unit tests; suite 122 passed against pgvector; ruff clean; full parts comparison not run on low-end host (slow 21k trigram scans).
 - [P4.4] Compare embedding models. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/compare_embedding_models.py runs retrieval_report per model with --domain/--model-path and writes a combined JSON with machine metadata (no DB URL); benchmarks/results/embedding_models_listings_2026-12-26.json on low-end reference host (MacBook 2015 Intel i5-5257U, Linux x86_64 container) vector mode, 180 listings x 600 questions: e5-small MRR 0.7585/nDCG 0.7863/R@10 0.8875/p50 35.7ms; static MRL MRR 0.7387/nDCG 0.7645/R@10 0.8628/p50 21.4ms/index 1.7s; MiniLM MRR 0.4624/nDCG 0.4933/R@10 0.6333; formal base R@10 e5 1.000; Finglish hardest for all (static 0.2712 MRR > e5 0.1963 > MiniLM 0.0662); default stays e5-small; benchmarks/README.md comparison table; tests/test_compare_embedding_models.py 2 tests + load_cases domain test; suite 120 passed against pgvector; ruff clean; full 21k-part comparison not run on this host.
 - [P4.3] One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · benchmarks/retrieval_report.py CLI (hybrid/vector/lexical, --split, --variants, --output JSON, --smoke deterministic hash embedder with 180 listings/12 dev queries) seeds an isolated workspace through execute_search and reports Recall@1/5/10, MRR, nDCG@10, latency mean/p50/p95 overall and by split/domain/style; CI test job runs smoke; benchmarks/README.md docs; tests/test_retrieval_report.py 4 tests incl end-to-end smoke CLI and workspace cleanup; suite 118 passed against pgvector; ruff clean; parts seeding verified on 200-item subset; full 21k real-embedding run not completed locally (slow embedding in container).
 - [P4.2] Variants: formal, colloquial, Finglish, typo, ZWNJ. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · generator extended with deterministic variant builders; benchmarks/data/retrieval_variants.json 1,200 variants (240 base x 5 styles) with matching domain/split/gold; benchmarks/README.md documents styles; tests/test_question_variants.py 2 tests; suite 114 passed against pgvector; ruff check/format clean.

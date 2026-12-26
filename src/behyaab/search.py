@@ -33,6 +33,16 @@ RRF_K = 60
 HYBRID_CANDIDATE_FACTOR = 4
 HYBRID_MIN_CANDIDATES = 50
 
+# method: (exact_code, code_sim, trigram, fts, use_code, use_trigram, use_fts)
+_LEXICAL_METHODS: dict[str, tuple[float, float, float, float, bool, bool, bool]] = {
+    "combined": (3.0, 2.0, 1.0, 2.0, True, True, True),
+    "no_code": (0.0, 0.0, 1.0, 2.0, False, True, True),
+    "fts": (0.0, 0.0, 0.0, 1.0, False, False, True),
+    "trigram": (0.0, 0.0, 1.0, 0.0, False, True, False),
+    "code": (3.0, 2.0, 0.0, 0.0, True, False, False),
+}
+LEXICAL_METHODS = tuple(_LEXICAL_METHODS)
+
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
@@ -171,7 +181,13 @@ def _lexical_search(
     body: SearchRequest,
     returned: set[str],
     limit: int,
+    method: str = "combined",
 ) -> list[SearchResult]:
+    if method not in _LEXICAL_METHODS:
+        raise ValueError(f"unknown lexical method: {method}")
+    exact_w, code_w, trigram_w, fts_w, use_code, use_trigram, use_fts = (
+        _LEXICAL_METHODS[method]
+    )
     normalized = expand_query(body.query).lower()
     tokens = list(dict.fromkeys(re.findall(r"\w+", normalized)))
     fts_query = " OR ".join(token for token in tokens if token not in _STOP_WORDS)
@@ -215,9 +231,10 @@ def _lexical_search(
         " LEFT JOIN code_scored cs ON cs.id = f.id"
         ")"
         " SELECT id, external_id, fields,"
-        " exact_code * 3.0 + code_sim * 2.0 + trigram + fts_rank * 2.0 AS score"
+        " exact_code * %s + code_sim * %s + trigram * %s + fts_rank * %s AS score"
         " FROM combined"
-        " WHERE exact_code = 1 OR code_sim >= 0.45 OR trigram >= 0.45 OR fts_rank > 0"
+        " WHERE (%s AND (exact_code = 1 OR code_sim >= 0.45))"
+        " OR (%s AND trigram >= 0.45) OR (%s AND fts_rank > 0)"
         " ORDER BY score DESC, id LIMIT %s",
         (
             *filter_params,
@@ -226,19 +243,38 @@ def _lexical_search(
             code_terms,
             code_similarity_query,
             collection_id,
+            exact_w,
+            code_w,
+            trigram_w,
+            fts_w,
+            use_code,
+            use_trigram,
+            use_fts,
             limit,
         ),
     ).fetchall()
     return [_result(row, returned) for row in rows]
 
 
-def _rrf_fuse(ranked_lists: list[list[SearchResult]], limit: int) -> list[SearchResult]:
+def _rrf_fuse(
+    ranked_lists: list[list[SearchResult]],
+    limit: int,
+    weights: list[float] | None = None,
+) -> list[SearchResult]:
+    if weights is None:
+        weights = [1.0] * len(ranked_lists)
+    if len(weights) != len(ranked_lists):
+        raise ValueError("weights must match ranked lists")
+    if any(weight < 0 for weight in weights):
+        raise ValueError("weights must not be negative")
     scores: dict[UUID, float] = {}
     by_id: dict[UUID, SearchResult] = {}
-    for ranked in ranked_lists:
+    for ranked, weight in zip(ranked_lists, weights):
+        if weight == 0:
+            continue
         for rank, result in enumerate(ranked, start=1):
             by_id.setdefault(result.id, result)
-            scores[result.id] = scores.get(result.id, 0.0) + 1.0 / (RRF_K + rank)
+            scores[result.id] = scores.get(result.id, 0.0) + weight / (RRF_K + rank)
     ordered = sorted(by_id.values(), key=lambda item: (-scores[item.id], str(item.id)))
     return [
         result.model_copy(update={"score": scores[result.id]})
@@ -255,13 +291,18 @@ def execute_search(
     allow_restricted: bool,
     workspace_id: UUID | None = None,
     on_lexical_miss: Callable[[], None] | None = None,
+    lexical_method: str = "combined",
+    vector_weight: float = 1.0,
+    lexical_weight: float = 1.0,
 ) -> list[SearchResult]:
     """Run a search for internal callers (API endpoint and server-rendered pages)."""
     schema = _load_schema(conn, collection_id, workspace_id)
     _check_filters(schema, body.filters, allow_restricted)
     returned = _returned_fields(schema, allow_restricted)
     if body.mode == "lexical":
-        return _lexical_search(conn, collection_id, body, returned, body.limit)
+        return _lexical_search(
+            conn, collection_id, body, returned, body.limit, lexical_method
+        )
     embedder = get_embedder_fn()
     if body.mode == "vector":
         return _vector_search(conn, collection_id, body, embedder, returned, body.limit)
@@ -275,11 +316,15 @@ def execute_search(
         candidate_limit,
     )
     lexical_results = _lexical_search(
-        conn, collection_id, body, returned, candidate_limit
+        conn, collection_id, body, returned, candidate_limit, lexical_method
     )
     if not lexical_results and on_lexical_miss is not None:
         on_lexical_miss()
-    return _rrf_fuse([vector_results, lexical_results], body.limit)
+    return _rrf_fuse(
+        [vector_results, lexical_results],
+        body.limit,
+        [vector_weight, lexical_weight],
+    )
 
 
 @router.post("", response_model=list[SearchResult])

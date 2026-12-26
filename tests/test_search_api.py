@@ -16,7 +16,13 @@ from pydantic import ValidationError
 from behyaab.api_keys import create_api_key
 from behyaab.db import apply_migrations, get_db
 from behyaab.main import create_app
-from behyaab.search import RRF_K, SearchRequest
+from behyaab.search import (
+    RRF_K,
+    SearchRequest,
+    SearchResult,
+    _lexical_search,
+    _rrf_fuse,
+)
 
 TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
 requires_db = pytest.mark.skipif(
@@ -62,6 +68,48 @@ def test_search_request_strips_query_and_validates_fields():
     ):
         with pytest.raises(ValidationError):
             SearchRequest.model_validate(bad)
+
+
+def test_weighted_rrf_fusion_uses_weights_and_skips_zero_weight_lists():
+    def result(name):
+        return SearchResult(
+            id=uuid.uuid5(uuid.NAMESPACE_DNS, name),
+            external_id=name,
+            fields={},
+            score=0.0,
+        )
+
+    vector = [result("vector-first"), result("shared")]
+    lexical = [result("lexical-first"), result("shared")]
+    equal = _rrf_fuse([vector, lexical], 10)
+    assert [row.external_id for row in equal] == [
+        "shared",
+        "vector-first",
+        "lexical-first",
+    ]
+    assert equal[0].score == pytest.approx(2 / (RRF_K + 2))
+
+    weighted = _rrf_fuse([vector, lexical], 10, [2.0, 1.0])
+    assert [row.external_id for row in weighted] == [
+        "shared",
+        "vector-first",
+        "lexical-first",
+    ]
+    assert weighted[1].score == pytest.approx(2.0 / (RRF_K + 1))
+
+    lexical_only = _rrf_fuse([vector, lexical], 1, [0.0, 1.0])
+    assert [row.external_id for row in lexical_only] == ["lexical-first"]
+    assert lexical_only[0].score == pytest.approx(1 / (RRF_K + 1))
+
+    with pytest.raises(ValueError):
+        _rrf_fuse([vector, lexical], 10, [1.0])
+    with pytest.raises(ValueError):
+        _rrf_fuse([vector, lexical], 10, [-1.0, 1.0])
+
+    with pytest.raises(ValueError, match="unknown lexical method"):
+        _lexical_search(
+            None, uuid.uuid4(), SearchRequest(query="x"), set(), 10, "bogus"
+        )
 
 
 @requires_db

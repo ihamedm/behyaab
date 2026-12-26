@@ -125,6 +125,64 @@ overall MRR/nDCG at half the vector dimensions. The full 21,000-part corpus
 comparison was not run on this low-end host (indexing 180 listings takes ~9 s
 with e5-small); run it on faster hardware before revisiting the default.
 
+### Comparing lexical methods and fusion weights (P4.5)
+
+`compare_lexical_fusion.py` seeds the selected corpus once, runs every lexical
+method (`combined`, `no_code`, `fts`, `trigram`, `code`) through
+`execute_search`, then the vector baseline and weighted-RRF hybrid runs:
+
+```bash
+PYTHONPATH=src python benchmarks/compare_lexical_fusion.py \
+  --domain business_listings --variants \
+  --output benchmarks/results/lexical_fusion_listings_2026-12-26.json
+```
+
+`--smoke` runs the same comparison on 180 listings and 12 dev questions with
+the deterministic hash embedder. Lexical methods are passed as internal tuning
+options to `execute_search`; the public API still defaults to
+`lexical_method="combined"` and RRF weights `1:1`.
+
+#### Latest comparison (2026-12-26)
+
+Same low-end reference host (MacBookPro12,1, Intel i5-5257U, Linux x86_64
+container, Python 3.12.16), e5-small embeddings, 180 business listings and 600
+variant questions. Results: `results/lexical_fusion_listings_2026-12-26.json`.
+
+Lexical methods (`mode=lexical`):
+
+| Method | R@1 | R@5 | R@10 | MRR | nDCG@10 | p50 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| `combined` (current: exact code×3 + code sim×2 + trigram + FTS×2) | **0.6514** | **0.7878** | **0.7983** | **0.7841** | **0.7854** | 52.6 |
+| `no_code` (trigram + FTS×2) | **0.6514** | **0.7878** | **0.7983** | **0.7841** | **0.7854** | 52.2 |
+| `fts` (word FTS only) | 0.6039 | 0.7744 | 0.7892 | 0.7444 | 0.7562 | 80.3 |
+| `trigram` (word trigram only) | 0.5614 | 0.6503 | 0.6533 | 0.6763 | 0.6522 | 83.5 |
+| `code` (code fields only) | 0 | 0 | 0 | 0 | 0 | 57.1 |
+
+Listings have no searchable `code` field, so `combined` equals `no_code` and
+`code` returns nothing; part-code weights are covered by the search API tests.
+FTS alone has better recall@10 than trigram alone, while trigram contributes
+fuzzy/typo matches that lift the combined lexical score by ~4 MRR points over
+FTS alone and ~11 over trigram alone.
+
+Weighted RRF (`mode=hybrid`, weight = vector:lexical):
+
+| Weights | R@1 | R@5 | R@10 | MRR | nDCG@10 | p50 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| vector only | 0.5600 | 0.8472 | 0.8875 | 0.7585 | 0.7863 | 31.9 |
+| 2 : 1 | 0.5950 | 0.8531 | 0.8875 | 0.7845 | 0.8071 | 116.2 |
+| 1 : 1 (current default) | 0.6408 | 0.8531 | 0.8875 | 0.8115 | 0.8277 | 107.9 |
+| 1 : 2 | **0.6592** | **0.8539** | **0.8883** | **0.8229** | **0.8357** | 124.8 |
+
+Weighting lexical 2× over vector improves MRR by +0.0114, nDCG@10 by +0.0080
+and R@1 by +0.0184 over the current 1:1 fusion, consistently on both dev and
+test splits; vector-heavy 2:1 hurts. R@10 is nearly unchanged because vector
+still supplies the semantic long tail. Finglish stays the weakest style
+(MRR 0.1963, R@10 0.4458) across all fusion weights. Recommendation for P4.8:
+set weighted RRF to vector 1× and lexical 2× (`RRF_K=60` unchanged); defaults
+are left at 1:1 in P4.5. The parts corpus comparison was not run on this
+low-end host because lexical trigram scans over the 21,000-part catalogue were
+too slow for an interactive sweep.
+
 The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`
 with `id`, `name`, `category`, `neighborhood`, `services`, `description`,

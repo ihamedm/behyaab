@@ -318,6 +318,68 @@ def summarize(metrics: list[dict[str, Any]], ks: tuple[int, ...]) -> dict[str, A
     return summary
 
 
+def summarize_groups(
+    per_case: list[dict[str, Any]], ks: tuple[int, ...]
+) -> dict[str, Any]:
+    by_split = {
+        name: summarize([item for item in per_case if item["split"] == name], ks)
+        for name in ("dev", "test")
+        if any(item["split"] == name for item in per_case)
+    }
+    by_domain = {
+        name: summarize([item for item in per_case if item["domain"] == name], ks)
+        for name in ("parts", "business_listings")
+        if any(item["domain"] == name for item in per_case)
+    }
+    by_style = {
+        name: summarize([item for item in per_case if item["style"] == name], ks)
+        for name in sorted({item["style"] for item in per_case})
+    }
+    return {
+        "overall": summarize(per_case, ks),
+        "by_split": by_split,
+        "by_domain": by_domain,
+        "by_style": by_style,
+    }
+
+
+def evaluate_cases(
+    *,
+    conn: psycopg.Connection,
+    collections: dict[str, str],
+    cases: list[dict[str, Any]],
+    ks: tuple[int, ...],
+    mode: str,
+    embedder: Embedder | None,
+    **search_options: Any,
+) -> list[dict[str, Any]]:
+    get_embedder = lambda: embedder
+    per_case: list[dict[str, Any]] = []
+    k_max = max(ks)
+    for case in cases:
+        started = time.perf_counter()
+        results = execute_search(
+            conn,
+            uuid.UUID(collections[case["domain"]]),
+            SearchRequest(query=case["query"], limit=k_max, mode=mode),
+            get_embedder,
+            allow_restricted=False,
+            **search_options,
+        )
+        latency_ms = (time.perf_counter() - started) * 1000.0
+        retrieved = [result.external_id for result in results]
+        per_case.append(
+            {
+                **case,
+                "recall": {k: recall_at_k(retrieved, case["gold"], k) for k in ks},
+                "mrr": mrr(retrieved, case["gold"]),
+                "ndcg": ndcg_at_k(retrieved, case["gold"], k_max),
+                "latency_ms": latency_ms,
+            }
+        )
+    return per_case
+
+
 def run_report(
     *,
     database_url: str,
@@ -370,50 +432,18 @@ def run_report(
                 collections["parts"] = collection_id
                 workspace_ids.append(workspace_id)
             index_seconds = time.perf_counter() - index_start
-
-            get_embedder = lambda: embedder
-            per_case: list[dict[str, Any]] = []
-            k_max = max(ks)
-            for case in cases:
-                started = time.perf_counter()
-                results = execute_search(
-                    conn,
-                    uuid.UUID(collections[case["domain"]]),
-                    SearchRequest(query=case["query"], limit=k_max, mode=mode),
-                    get_embedder,
-                    allow_restricted=False,
-                )
-                latency_ms = (time.perf_counter() - started) * 1000.0
-                retrieved = [result.external_id for result in results]
-                per_case.append(
-                    {
-                        **case,
-                        "recall": {
-                            k: recall_at_k(retrieved, case["gold"], k) for k in ks
-                        },
-                        "mrr": mrr(retrieved, case["gold"]),
-                        "ndcg": ndcg_at_k(retrieved, case["gold"], k_max),
-                        "latency_ms": latency_ms,
-                    }
-                )
+            per_case = evaluate_cases(
+                conn=conn,
+                collections=collections,
+                cases=cases,
+                ks=ks,
+                mode=mode,
+                embedder=embedder,
+            )
         finally:
             for workspace_id in workspace_ids:
                 conn.execute("DELETE FROM workspaces WHERE id = %s", (workspace_id,))
 
-    by_split = {
-        name: summarize([item for item in per_case if item["split"] == name], ks)
-        for name in ("dev", "test")
-        if any(item["split"] == name for item in per_case)
-    }
-    by_domain = {
-        name: summarize([item for item in per_case if item["domain"] == name], ks)
-        for name in ("parts", "business_listings")
-        if any(item["domain"] == name for item in per_case)
-    }
-    by_style = {
-        name: summarize([item for item in per_case if item["style"] == name], ks)
-        for name in sorted({item["style"] for item in per_case})
-    }
     return {
         "generated_at": datetime.now(UTC).isoformat(),
         "mode": mode,
@@ -430,12 +460,7 @@ def run_report(
             "business_listings": len(listing_records) if needs_listings else 0,
             "queries": len(per_case),
         },
-        "metrics": {
-            "overall": summarize(per_case, ks),
-            "by_split": by_split,
-            "by_domain": by_domain,
-            "by_style": by_style,
-        },
+        "metrics": summarize_groups(per_case, ks),
     }
 
 
