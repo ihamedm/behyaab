@@ -85,7 +85,7 @@ Request body:
 | `query` | yes | Search text, non-blank (up to 2000 chars). Normalized server-side for Persian variants, digits, diacritics and ZWNJ. |
 | `filters` | no | Exact-match filters on fields marked `filterable` (and not `restricted` for public keys). Keys must exist in the collection schema; otherwise `422`. |
 | `limit` | no | Result count, 1–100; default `10`. |
-| `mode` | no | `hybrid` (default), `vector` or `lexical`. Hybrid fuses vector cosine ranking and lexical word/trigram/part-code ranking with RRF (`k = 60`). |
+| `mode` | no | `hybrid` (default), `vector` or `lexical`. Hybrid fuses vector cosine ranking and lexical word/trigram/part-code ranking with weighted RRF (`k = 60`, vector 1× + lexical 2× by default). |
 | `rerank` | no | `true` re-scores the top candidates with the local CPU cross-encoder reranker before returning the first `limit` rows; default `false`. Adds model latency per candidate (see the P4.6 benchmark); restricted fields are never part of the reranker input. |
 | `rewrite` | no | `false` disables query rewriting (default `true`). Rewriting applies the Persian synonym/alias dictionary: Finglish and colloquial forms become canonical Persian, product codes are preserved, and synonym groups add missing terms to both lexical and vector queries. Extend the dictionary with `BEHYAAB_QUERY_DICTIONARY` pointing to a JSON file with `aliases` and `synonyms`. |
 

@@ -253,10 +253,19 @@ By style (MRR baseline -> rewritten): Finglish 0.1898 -> **0.9583** (R@10
 nDCG@10 and +0.1117 R@10 on dev variants with essentially unchanged latency,
 almost entirely by rescuing Finglish queries through transliteration aliases.
 The already-strong styles lose 0-3 MRR points on these 60-question samples
-(likely from added synonym terms slightly diluting the ranking). Recommendation
-for P4.8: keep `rewrite: true` as default; trim generic synonym additions if
-formal/typo precision becomes a priority. The test split/full 600 variants and
-the parts corpus were not run on this low-end host.
+(likely from added synonym terms slightly diluting the ranking). P4.8 keeps
+`rewrite: true` as default; trim generic synonym additions if formal/typo
+precision becomes a priority. These numbers were measured with the pre-P4.8
+hybrid default 1:1; P4.8 changes the default to vector 1× + lexical 2×. The test
+split/full 600 variants and the parts corpus were not run on this low-end host.
+
+### Final defaults (P4.8)
+
+Shipped defaults after Phase 4: embedding `Xenova/multilingual-e5-small`
+(384d quantized ONNX, local CPU), hybrid weighted RRF (`k = 60`, vector 1× +
+lexical 2×), combined lexical method, query rewriting enabled (`rewrite: true`,
+341 aliases / 13 synonym groups), optional reranker disabled (`rerank: false`).
+The full technical report is in `docs/TECHNICAL_REPORT.md`.
 
 The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`

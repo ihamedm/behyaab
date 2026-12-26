@@ -36,6 +36,10 @@ FilterValue = str | int | float | bool
 _STOP_WORDS = {"و"}
 
 RRF_K = 60
+# P4.5 measured vector 1x + lexical 2x RRF as the best default on the Phase 4
+# listings question set; P4.8 sets it as the shipped default.
+DEFAULT_VECTOR_WEIGHT = 1.0
+DEFAULT_LEXICAL_WEIGHT = 2.0
 HYBRID_CANDIDATE_FACTOR = 4
 HYBRID_MIN_CANDIDATES = 50
 # When rerank=true the top candidates are re-scored by the cross-encoder. The
@@ -360,8 +364,8 @@ def execute_search(
     workspace_id: UUID | None = None,
     on_lexical_miss: Callable[[], None] | None = None,
     lexical_method: str = "combined",
-    vector_weight: float = 1.0,
-    lexical_weight: float = 1.0,
+    vector_weight: float = DEFAULT_VECTOR_WEIGHT,
+    lexical_weight: float = DEFAULT_LEXICAL_WEIGHT,
     reranker: Reranker | None = None,
     rerank_candidates: int = RERANK_CANDIDATES,
     query_rewrite: bool = True,

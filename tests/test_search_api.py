@@ -619,8 +619,8 @@ class TestSearchDatabase:
         rows = hybrid.json()
         assert [row["external_id"] for row in rows] == ["CODE-1", "TEXT-1", "SEM-1"]
         expected = {
-            "CODE-1": 1 / (RRF_K + 2) + 1 / (RRF_K + 1),
-            "TEXT-1": 1 / (RRF_K + 3) + 1 / (RRF_K + 2),
+            "CODE-1": 1 / (RRF_K + 2) + 2 / (RRF_K + 1),
+            "TEXT-1": 1 / (RRF_K + 3) + 2 / (RRF_K + 2),
             "SEM-1": 1 / (RRF_K + 1),
         }
         for row in rows:
