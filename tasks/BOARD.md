@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.6] Faithfulness and refusal evaluation. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · Next step: add an evaluation script and tests for grounded answers, citations, and refusal on unanswerable questions
 
 ## Ready
-- [P5.6] Faithfulness and refusal evaluation.
 - [P5.7] Token, cost and latency logging; spend limits. Release v0.2.
 - [P6.1] Login and roles.
 
