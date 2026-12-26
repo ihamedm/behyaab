@@ -280,7 +280,8 @@ class TestSellerPageDatabase:
         assert "نام قطعه، شماره قطعه" in empty.text
         assert "<table>" not in empty.text
 
-        missing = client.get(f"/seller/{collection_id[:-1]}0", params={"q": "x"})
+        missing_id = collection_id[:-1] + ("1" if collection_id[-1] != "1" else "2")
+        missing = client.get(f"/seller/{missing_id}", params={"q": "x"})
         assert missing.status_code == 404
 
         logged = conn.execute(

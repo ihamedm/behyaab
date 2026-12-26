@@ -208,6 +208,56 @@ reranker (180 listings, 12 dev questions) so tests and CI need no model
 download. `--threads` pins the ONNX runtime thread count for the embedder and
 reranker so numbers are reproducible on the low-end reference host.
 
+### Comparing query rewriting (P4.7)
+
+`src/behyaab/rewrite.py` applies the Persian synonym and alias dictionary in
+`src/behyaab/data/query_dictionary.json` (341 aliases, 13 synonym groups).
+Aliases canonicalise Finglish, English, loanword and colloquial forms to
+Persian and remove conversational frames; synonym groups add missing terms
+without dropping the original query; number expansion runs after aliasing and
+dotted/hyphenated product codes are left untouched. Rewriting is on by default
+(`rewrite: true` in the search body); `BEHYAAB_QUERY_DICTIONARY` can add a
+deployment JSON overlay with `aliases` and `synonyms`.
+
+`compare_query_rewrite.py` seeds the corpus once and evaluates the same hybrid
+search with `query_rewrite=false` (baseline) and `query_rewrite=true`
+(rewritten), reporting overall, by-split and by-style metrics plus the number
+of queries changed by rewriting:
+
+```bash
+PYTHONPATH=src python benchmarks/compare_query_rewrite.py \
+  --domain business_listings --variants --split dev --threads 2 \
+  --output benchmarks/results/query_rewrite_listings_dev_2026-12-26.json
+```
+
+`--smoke` uses the deterministic hash embedder (180 listings, 12 dev
+questions) so tests and CI need no model download.
+
+#### Latest comparison (2026-12-26)
+
+Same low-end reference host (MacBook 2015, Intel i5-5257U, Linux x86_64
+container), e5-small, hybrid default 1:1, 180 listings and 300 dev variant
+questions (60 per style), `--threads 2`. Results:
+`results/query_rewrite_listings_dev_2026-12-26.json`. Rewriting changed
+278/300 queries (92.7%): formal 53/60, colloquial 60/60, finglish 60/60, typo
+52/60, zwnj 53/60.
+
+| Run | R@1 | R@5 | R@10 | MRR | nDCG@10 | p50 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline (`rewrite: false`) | 0.6533 | 0.8594 | 0.8883 | 0.8174 | 0.8334 | 101.1 |
+| rewritten (default `rewrite: true`) | **0.7822** | **0.9944** | **1.0000** | **0.9611** | **0.9716** | 101.2 |
+
+By style (MRR baseline -> rewritten): Finglish 0.1898 -> **0.9583** (R@10
+0.4417 -> 1.0000), colloquial 0.9667 -> 0.9667, formal 0.9750 -> 0.9667, typo
+0.9806 -> 0.9472, zwnj 0.9750 -> 0.9667. Rewriting adds +0.1437 MRR, +0.1382
+nDCG@10 and +0.1117 R@10 on dev variants with essentially unchanged latency,
+almost entirely by rescuing Finglish queries through transliteration aliases.
+The already-strong styles lose 0-3 MRR points on these 60-question samples
+(likely from added synonym terms slightly diluting the ranking). Recommendation
+for P4.8: keep `rewrite: true` as default; trim generic synonym additions if
+formal/typo precision becomes a priority. The test split/full 600 variants and
+the parts corpus were not run on this low-end host.
+
 The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`
 with `id`, `name`, `category`, `neighborhood`, `services`, `description`,
