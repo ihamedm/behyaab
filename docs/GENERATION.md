@@ -118,6 +118,27 @@ else:
   step. Programming errors such as invalid messages are not swallowed.
 - `create_fallback_generator()` uses `create_cloud_generator()` and
   `create_local_generator()`; disabled or unconfigured providers are skipped.
+- `FallbackGenerator(..., order=("local", "cloud"))` changes the attempt order;
+  `order` must be a permutation of `("cloud", "local")`.
+
+## Workspace provider settings (P6.3)
+
+The dashboard page `/dashboard/providers` (permission `manage_providers`) saves
+per-workspace cloud and local provider settings plus fallback order in
+`workspace_providers` (`migrations/0006_workspace_providers.sql`). API keys are
+encrypted with Fernet using `BEHYAAB_PROVIDER_ENCRYPTION_KEY` and are never
+returned to the browser or logged. Generate a key with:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+The answer endpoint resolves the chain per workspace: if the workspace has
+saved rows, they are used in priority order and disabled providers are skipped
+(disabling both gives `results_only`); if the workspace has no rows, the
+environment-variable chain above is used. A stored key that cannot be decrypted
+(missing or changed encryption key) skips that provider with a warning. See
+`docs/DASHBOARD.md` for the page details.
 
 ## Example
 

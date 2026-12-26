@@ -29,6 +29,16 @@ from behyaab.auth import (
 from behyaab.db import get_db
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
+from behyaab.provider_config import (
+    DEFAULT_BASE_URLS,
+    DEFAULT_TIMEOUTS,
+    ProviderConfigError,
+    ProviderInput,
+    ProviderSettings,
+    encryption_key_configured,
+    load_provider_settings,
+    save_provider_settings,
+)
 
 logger = logging.getLogger("behyaab.dashboard")
 
@@ -117,6 +127,29 @@ class ImportPreview:
     filename: str
     headers: tuple[str, ...]
     row_count: int
+
+
+@dataclass(frozen=True)
+class ProviderFormState:
+    order: str
+    cloud_enabled: bool
+    cloud_base_url: str
+    cloud_model: str
+    cloud_has_key: bool
+    local_enabled: bool
+    local_base_url: str
+    local_model: str
+    local_has_key: bool
+
+
+PROVIDER_ORDER_OPTIONS_FA = {
+    "cloud_first": "اول مدل ابری، بعد مدل محلی",
+    "local_first": "اول مدل محلی، بعد مدل ابری",
+}
+PROVIDER_ORDER_MAP = {
+    "cloud_first": ("cloud", "local"),
+    "local_first": ("local", "cloud"),
+}
 
 
 def _fa_digits(value: object) -> str:
@@ -317,7 +350,11 @@ def _header(user: DashboardUser, title: str, meta_html: str = "") -> str:
     <div class="meta">
       <a href="/dashboard">داشبورد</a> ·
       <a href="/dashboard/collections">کالکشن‌ها</a> ·
-      <a href="/dashboard/jobs">کارها</a>
+      <a href="/dashboard/jobs">کارها</a>{
+        ' · <a href="/dashboard/providers">مدل‌های زبانی</a>'
+        if user.can("manage_providers")
+        else ""
+    }
     </div>
   </div>
   <form method="post" action="/logout">
@@ -1019,5 +1056,276 @@ def jobs_page(
     )
     return HTMLResponse(
         page_shell("وضعیت کارها", body),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _provider_state(
+    rows: list[ProviderSettings], order: str | None = None
+) -> ProviderFormState:
+    by_kind = {row.kind: row for row in rows}
+    cloud = by_kind.get("cloud")
+    local = by_kind.get("local")
+    if order is None:
+        order = "local_first" if rows and rows[0].kind == "local" else "cloud_first"
+    return ProviderFormState(
+        order=order,
+        cloud_enabled=cloud.enabled if cloud else False,
+        cloud_base_url=cloud.base_url if cloud else DEFAULT_BASE_URLS["cloud"],
+        cloud_model=cloud.model if cloud else "",
+        cloud_has_key=bool(cloud and cloud.has_api_key),
+        local_enabled=local.enabled if local else False,
+        local_base_url=local.base_url if local else DEFAULT_BASE_URLS["local"],
+        local_model=local.model if local else "",
+        local_has_key=bool(local and local.has_api_key),
+    )
+
+
+def _provider_key_section(
+    kind: str,
+    label: str,
+    help_text: str,
+    enabled: bool,
+    base_url: str,
+    model: str,
+    has_key: bool,
+    base_placeholder: str,
+    model_placeholder: str,
+) -> str:
+    key_note = (
+        "کلید ذخیره شده است (رمزنگاری‌شده)؛ برای تغییر، کلید تازه وارد کنید."
+        " کلید ذخیره‌شده هرگز نمایش داده نمی‌شود."
+        if has_key
+        else "کلید API ثبت نشده است."
+    )
+    clear = (
+        '<label class="check"><input type="checkbox"'
+        f' name="{kind}_clear_key"> پاک کردن کلید ذخیره‌شده</label>'
+        if has_key
+        else ""
+    )
+    checked = " checked" if enabled else ""
+    return f"""<div class="card section">
+  <h2>{esc(label)}</h2>
+  <p class="small">{esc(help_text)}</p>
+  <label class="check"><input type="checkbox" name="{kind}_enabled"{checked}>
+    فعال باشد</label>
+  <label for="{kind}_base_url">نشانی سرویس (base_url)</label>
+  <input id="{kind}_base_url" name="{kind}_base_url" dir="ltr"
+    value="{esc(base_url)}" placeholder="{esc(base_placeholder)}">
+  <label for="{kind}_model">نام مدل</label>
+  <input id="{kind}_model" name="{kind}_model" dir="ltr"
+    value="{esc(model)}" placeholder="{esc(model_placeholder)}">
+  <label for="{kind}_api_key">کلید API</label>
+  <input id="{kind}_api_key" name="{kind}_api_key" type="password" dir="ltr"
+    autocomplete="new-password" value="">
+  <p class="small">{esc(key_note)}</p>
+  {clear}
+</div>"""
+
+
+def render_providers_page(
+    user: DashboardUser,
+    state: ProviderFormState,
+    *,
+    configured: bool,
+    encryption_configured: bool,
+    notice: str | None = None,
+    error: str | None = None,
+) -> str:
+    order_options = "".join(
+        f'<option value="{key}"{" selected" if key == state.order else ""}>'
+        f"{esc(label)}</option>"
+        for key, label in PROVIDER_ORDER_OPTIONS_FA.items()
+    )
+    source_note = (
+        "تنظیمات ذخیره‌شده این فضای کاری برای پاسخ‌های تولیدی استفاده می‌شود."
+        if configured
+        else "تنظیمات این فضای کاری هنوز ذخیره نشده است؛ تنظیمات محیطی "
+        "(BEHYAAB_CLOUD_LLM_* و BEHYAAB_LOCAL_LLM_*) استفاده می‌شود."
+    )
+    encryption_note = (
+        '<div class="error">برای ذخیره کلید API، متغیر محیطی '
+        "BEHYAAB_PROVIDER_ENCRYPTION_KEY را روی سرور تنظیم کنید.</div>"
+        if not encryption_configured
+        else ""
+    )
+    cloud = _provider_key_section(
+        "cloud",
+        "مدل ابری (OpenAI-compatible)",
+        "اگر فعال باشد، پرسش کاربر و متن منابع بازیابی‌شده برای تولید پاسخ به"
+        " سرویس ابری ارسال می‌شود. برای جلوگیری از ارسال داده به ابر، آن را"
+        " غیرفعال کنید.",
+        state.cloud_enabled,
+        state.cloud_base_url,
+        state.cloud_model,
+        state.cloud_has_key,
+        "https://api.openai.com/v1",
+        "gpt-4o-mini",
+    )
+    local = _provider_key_section(
+        "local",
+        "مدل محلی (Ollama / llama.cpp)",
+        "مدل محلی از پروتکل OpenAI-compatible روی نشانی محلی استفاده می‌کند؛"
+        " مثلاً Ollama روی http://localhost:11434/v1.",
+        state.local_enabled,
+        state.local_base_url,
+        state.local_model,
+        state.local_has_key,
+        "http://localhost:11434/v1",
+        "qwen2.5:1.5b",
+    )
+    body = (
+        _header(user, "مدل‌های زبانی", f"فضای کاری: {esc(user.workspace_name)}")
+        + _banners(notice=notice, error=error)
+        + encryption_note
+        + f'<p class="small">{esc(source_note)}</p>'
+        + f"""<form method="post" action="/dashboard/providers">
+<div class="card section">
+  <h2>ترتیب جایگزینی</h2>
+  <label for="order">اگر مدل اول در دسترس نباشد یا خطا بدهد، مدل بعدی امتحان
+    می‌شود و در نهایت نتایج جست‌وجو بدون پاسخ تولیدی نمایش داده می‌شوند.</label>
+  <select id="order" name="order">{order_options}</select>
+</div>
+{cloud}
+{local}
+<button type="submit">ذخیره تنظیمات مدل‌ها</button>
+</form>"""
+    )
+    return page_shell("مدل‌های زبانی", body)
+
+
+def _submitted_provider_state(
+    form: dict[str, list[str]], rows: list[ProviderSettings]
+) -> ProviderFormState:
+    order = _value(form, "order")
+    if order not in PROVIDER_ORDER_MAP:
+        order = "cloud_first"
+    existing = {row.kind: row for row in rows}
+    return ProviderFormState(
+        order=order,
+        cloud_enabled="cloud_enabled" in form,
+        cloud_base_url=_value(form, "cloud_base_url").strip(),
+        cloud_model=_value(form, "cloud_model").strip(),
+        cloud_has_key=bool(existing.get("cloud") and existing["cloud"].has_api_key),
+        local_enabled="local_enabled" in form,
+        local_base_url=_value(form, "local_base_url").strip(),
+        local_model=_value(form, "local_model").strip(),
+        local_has_key=bool(existing.get("local") and existing["local"].has_api_key),
+    )
+
+
+def _provider_input(
+    form: dict[str, list[str]], kind: str, existing: ProviderSettings | None
+) -> ProviderInput:
+    raw_key = _value(form, f"{kind}_api_key").strip()
+    if raw_key:
+        api_key: str | None = raw_key
+    elif f"{kind}_clear_key" in form:
+        api_key = ""
+    else:
+        api_key = None
+    return ProviderInput(
+        enabled=f"{kind}_enabled" in form,
+        base_url=_value(form, f"{kind}_base_url"),
+        model=_value(form, f"{kind}_model"),
+        timeout_seconds=(
+            existing.timeout_seconds if existing is not None else DEFAULT_TIMEOUTS[kind]
+        ),
+        api_key=api_key,
+    )
+
+
+@router.get(
+    "/dashboard/providers",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def providers_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("manage_providers"):
+        return forbidden_page()
+    rows = load_provider_settings(conn, user.workspace_id)
+    saved = request.query_params.get("saved") == "1"
+    return HTMLResponse(
+        render_providers_page(
+            user,
+            _provider_state(rows),
+            configured=bool(rows),
+            encryption_configured=encryption_key_configured(),
+            notice="تنظیمات مدل‌ها ذخیره شد." if saved else None,
+        ),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post(
+    "/dashboard/providers",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def save_providers_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("manage_providers"):
+        return forbidden_page()
+    rows = load_provider_settings(conn, user.workspace_id)
+    existing = {row.kind: row for row in rows}
+    form = await _form(request)
+    order_key = _value(form, "order")
+    state = _submitted_provider_state(form, rows)
+    if order_key not in PROVIDER_ORDER_MAP:
+        error = "ترتیب جایگزینی نامعتبر است."
+    else:
+        inputs = {
+            kind: _provider_input(form, kind, existing.get(kind))
+            for kind in ("cloud", "local")
+        }
+        try:
+            save_provider_settings(
+                conn,
+                user.workspace_id,
+                inputs,
+                PROVIDER_ORDER_MAP[order_key],
+            )
+        except ProviderConfigError as exc:
+            error = str(exc)
+        else:
+            logger.info(
+                "dashboard providers updated workspace_id=%s user_id=%s"
+                " order=%s cloud_enabled=%s local_enabled=%s",
+                user.workspace_id,
+                user.id,
+                order_key,
+                inputs["cloud"].enabled,
+                inputs["local"].enabled,
+            )
+            response = RedirectResponse("/dashboard/providers?saved=1", status_code=303)
+            response.headers["Cache-Control"] = "no-store"
+            return response
+    return HTMLResponse(
+        render_providers_page(
+            user,
+            state,
+            configured=bool(rows),
+            encryption_configured=encryption_key_configured(),
+            error=error,
+        ),
+        status_code=400,
         headers={"Cache-Control": "no-store"},
     )

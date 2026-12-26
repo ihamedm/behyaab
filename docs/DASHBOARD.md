@@ -108,3 +108,41 @@ is HTML-escaped, and all authenticated dashboard responses send
 `Cache-Control: no-store`. Temporary uploads are deleted after import; files
 from abandoned previews stay in the container temp directory until cleanup
 (there is no background sweep yet).
+
+## Model providers with encrypted keys and fallback order (P6.3)
+
+The provider settings page requires the `manage_providers` permission (owner
+and admin by default); other signed-in users get `403`.
+
+- `GET /dashboard/providers` — Persian RTL form for the cloud provider
+  (OpenAI-compatible: base URL, model, API key), the local provider
+  (Ollama / llama.cpp OpenAI-compatible base URL, model, optional API key)
+  and the fallback order (`cloud first` or `local first`). It states that
+  enabling the cloud model sends the user query and retrieved source text to
+  the cloud service.
+- `POST /dashboard/providers` — validates and stores both provider rows for
+  the signed-in user's workspace. A provider is used only when its `enabled`
+  flag is set. Leaving a key field empty keeps the stored key; the clear
+  checkbox removes it. Saved keys are never rendered back into HTML, and the
+  logs contain only workspace/user IDs, order and enabled flags.
+
+API keys are encrypted at rest with Fernet (`cryptography`) using the key in
+`BEHYAAB_PROVIDER_ENCRYPTION_KEY`; `migrations/0006_workspace_providers.sql`
+adds `workspace_providers`. Generate a key with:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Set it in the API environment (for Docker Compose, export it before
+`docker compose up -d`; `compose.yaml` passes it through). If the variable is
+missing or invalid, saving a new key fails with `400`; `workspace_providers`
+rows are not changed. Changing the encryption key later makes existing
+provider keys unreadable: those providers are skipped during answers (fail
+closed) and the encrypted key must be re-entered.
+
+Until a workspace saves provider settings, answers use the environment
+settings (`BEHYAAB_CLOUD_LLM_*` / `BEHYAAB_LOCAL_LLM_*`). Once saved, only the
+workspace's rows and fallback order apply; disabling both providers yields
+`results_only` answers without calling any model. Keys are decrypted only in
+memory when building the fallback chain for an answer request.

@@ -121,7 +121,9 @@ type is `code` (marked `searchable` and not `restricted`).
 `POST /collections/{collection_id}/answer` with `X-API-Key`. It runs hybrid
 search with the same filters and field permissions as search, numbers the top
 results as sources (`[1]`, `[2]`, ...) and asks the generation fallback chain
-(cloud, then local) for a grounded Persian answer.
+for a grounded Persian answer. The chain uses the workspace's saved provider
+settings and fallback order (`/dashboard/providers`, P6.3) when present,
+otherwise cloud then local from environment settings.
 
 ```bash
 curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/answer" \

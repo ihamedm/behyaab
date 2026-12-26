@@ -46,24 +46,28 @@ class FallbackOutcome:
 
 
 class FallbackGenerator:
-    """Try cloud generation first, then the local model, then results-only."""
+    """Try configured providers in fallback order, then results-only."""
 
     def __init__(
         self,
         cloud: Generator | None = None,
         local: Generator | None = None,
+        order: Sequence[str] = ("cloud", "local"),
     ) -> None:
+        if len(order) != 2 or set(order) != {"cloud", "local"}:
+            raise ValueError("order must be a permutation of ('cloud', 'local')")
         self.cloud = cloud
         self.local = local
+        self.order = tuple(order)
 
     @property
     def providers(self) -> tuple[tuple[str, Generator], ...]:
-        providers: list[tuple[str, Generator]] = []
-        if self.cloud is not None:
-            providers.append(("cloud", self.cloud))
-        if self.local is not None:
-            providers.append(("local", self.local))
-        return tuple(providers)
+        by_name = {"cloud": self.cloud, "local": self.local}
+        return tuple(
+            (name, provider)
+            for name in self.order
+            if (provider := by_name[name]) is not None
+        )
 
     def generate(
         self,

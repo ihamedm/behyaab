@@ -47,6 +47,7 @@ class Settings:
     local_llm_api_key: str = ""
     local_llm_model: str = ""
     local_llm_timeout_seconds: float = 120.0
+    provider_encryption_key: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -96,6 +97,9 @@ class Settings:
             local_llm_model=os.environ.get("BEHYAAB_LOCAL_LLM_MODEL", ""),
             local_llm_timeout_seconds=_float(
                 "BEHYAAB_LOCAL_LLM_TIMEOUT_SECONDS", 120.0
+            ),
+            provider_encryption_key=os.environ.get(
+                "BEHYAAB_PROVIDER_ENCRYPTION_KEY", ""
             ),
         )
 

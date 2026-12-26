@@ -490,6 +490,17 @@ def render_dashboard(user: DashboardUser) -> str:
     <h2><a href="/dashboard/collections">کالکشن‌ها و داده‌ها</a></h2>
     <p>نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.</p>
   </div>"""
+    if user.can("manage_providers"):
+        providers_card = """<div class="card">
+    <h2><a href="/dashboard/providers">مدل‌های زبانی</a></h2>
+    <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
+  </div>"""
+    else:
+        providers_card = """<div class="card">
+    <h2>مدل‌های زبانی</h2>
+    <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
+    <span class="soon">نیازمند دسترسی مدیریت مدل‌ها</span>
+  </div>"""
     body = f"""<header>
   <div>
     <h1>داشبورد بهیاب</h1>
@@ -510,11 +521,7 @@ def render_dashboard(user: DashboardUser) -> str:
 </div>
 <div class="grid">
   {collections_card}
-  <div class="card">
-    <h2>مدل‌های زبانی</h2>
-    <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
-    <span class="soon">در گام‌های بعدی</span>
-  </div>
+  {providers_card}
   <div class="card">
     <h2>جست‌وجو و پرسش</h2>
     <p>آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.</p>

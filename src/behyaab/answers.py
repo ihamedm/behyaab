@@ -36,9 +36,10 @@ from behyaab.conversations import (
     load_history,
 )
 from behyaab.db import get_db
-from behyaab.fallback import FallbackGenerator, create_fallback_generator
+from behyaab.fallback import FallbackGenerator
 from behyaab.generation import ChatMessage
 from behyaab.normalize import normalize_persian
+from behyaab.provider_config import create_workspace_fallback_generator
 from behyaab.rewrite import rewrite_follow_up
 from behyaab.search import FilterValue, SearchRequest, execute_search, get_embedder
 from behyaab.usage import (
@@ -355,12 +356,13 @@ def stream_answer_events(
     yield _sse_event("done", payload.model_dump(mode="json"))
 
 
-def get_fallback_generator(request: Request) -> FallbackGenerator:
+def get_fallback_generator(
+    request: Request, conn: psycopg.Connection, workspace_id: UUID
+) -> FallbackGenerator:
     chain = getattr(request.app.state, "fallback_generator", None)
-    if chain is None:
-        chain = create_fallback_generator()
-        request.app.state.fallback_generator = chain
-    return chain
+    if chain is not None:
+        return chain
+    return create_workspace_fallback_generator(conn, workspace_id)
 
 
 @router.post("", response_model=AnswerPayload)
@@ -421,7 +423,7 @@ def answer_collection(
     )
     sources = build_sources(results)
     messages = build_messages(body.query, sources, history=history)
-    chain = get_fallback_generator(request)
+    chain = get_fallback_generator(request, conn, key.workspace_id)
 
     def persist_answer(payload: AnswerPayload) -> None:
         append_message(

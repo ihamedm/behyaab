@@ -7,6 +7,7 @@ services:
       BEHYAAB_ENV: production
       BEHYAAB_DATABASE_URL: postgresql://behyaab:behyaab@postgres:5432/behyaab
       BEHYAAB_TASKS_DIR: /app/tasks
+      BEHYAAB_PROVIDER_ENCRYPTION_KEY: ${BEHYAAB_PROVIDER_ENCRYPTION_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
