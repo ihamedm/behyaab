@@ -83,9 +83,11 @@ http://localhost:8000/seller/COLLECTION_ID?q=رگولاتور پنج ولت
 
 ## Demo video
 
-`local-data/behyaab-v0.1-demo.mp4` (18 s, 1280×720, no audio, not committed):
-shows `رگولاتور پنج ولت` as the seller role (purchase and sale prices), then
-switches to the customer role (purchase price column removed, 45% rule price).
+Attached to the GitHub release: https://github.com/ihamedm/behyaab/releases/download/v0.1.0/behyaab-v0.1-demo.mp4
+(18 s, 1280×720, no audio; local copy `local-data/behyaab-v0.1-demo.mp4`,
+not committed). Shows `رگولاتور پنج ولت` as the seller role (purchase and sale
+prices), then switches to the customer role (purchase price column removed,
+45% rule price).
 
 ## Not in v0.1
 

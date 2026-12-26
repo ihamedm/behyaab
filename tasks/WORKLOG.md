@@ -197,3 +197,10 @@ Not finished: v0.1.0 tag/GitHub release, uploading demo video and publishing fir
 Next step: owner reviews release notes/post/video and approves tag; then tag v0.1.0, publish, tick P3.6 and pull Phase 4 tasks.
 Problems: no gh CLI/token available for creating a GitHub Release page; video stored locally outside git.
 Commits: chore(board): start P3.6; docs(release): prepare v0.1 notes, demo video and first post [P3.6].
+
+## 2026-12-26 08:56 · opencode/deepseek-v4.1-flash-free · P3.6
+Did: owner approved publishing. Pushed annotated tag v0.1.0; published GitHub release https://github.com/ihamedm/behyaab/releases/tag/v0.1.0 (Latest) with notes and uploaded behyaab-v0.1-demo.mp4 asset (3,301,470 bytes, verified via GitHub API); updated docs/FIRST_POST_v0.1.md with release/video links and docs/RELEASE_v0.1.md video URL; marked P3.6 done. Next phase pulled: P4.1-P4.3 to Ready, starting P4.1.
+Not finished: first post not posted outside GitHub release (no other platform/account specified).
+Next step: P4.1 build 200+ Persian question set with gold results and dev/test split.
+Problems: none.
+Commits: docs(release): publish v0.1.0 release links and mark P3.6 done [P3.6].

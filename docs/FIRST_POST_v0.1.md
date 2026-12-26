@@ -1,7 +1,7 @@
-# Behyaab v0.1 first post (Persian draft)
+# Behyaab v0.1 first post (Persian)
 
-> Draft for the owner to edit and publish. Replace the demo video placeholder
-> after uploading `local-data/behyaab-v0.1-demo.mp4` (or attach it to the post).
+> Published in the v0.1.0 GitHub release:
+> https://github.com/ihamedm/behyaab/releases/tag/v0.1.0 (demo video attached).
 
 ## بهیاب ۰٫۱ منتشر شد: جست‌وجوی فارسی روی داده‌های کسب‌وکار
 
@@ -18,7 +18,7 @@
 - صفحهٔ نمونهٔ فروشنده با نقش‌های فروشنده، مشتری و همکار؛ قیمت فروش با قاعدهٔ هر نقش در کد حساب می‌شود.
 - اجرای کامل با Docker Compose روی CPU، بدون نیاز به GPU.
 
-ویدئوی کوتاه دمو: [لینک ویدئوی دمو]
+ویدئوی کوتاه دمو: https://github.com/ihamedm/behyaab/releases/download/v0.1.0/behyaab-v0.1-demo.mp4
 
 نسخهٔ ۰٫۱ با دادهٔ ساختگی نمایش داده می‌شود و دادهٔ واقعی فروشگاه فقط به‌صورت محلی وارد می‌شود. قدم بعدی، ساخت مجموعه سؤال و ارزیابی کیفیت بازیابی فارسی است.
 
