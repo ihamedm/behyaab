@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.3] Fallback chain: cloud, local, results-only. Done when: tests simulate timeout and outage. · QwenWork · 2026-12-26 17:22 · main · Next step: add FallbackGenerator (cloud -> local -> results-only outcome with attempts/errors), settings factory, docs and tests that simulate timeout and outage.
 
 ## Ready
-- [P5.3] Fallback chain: cloud, local, results-only. Done when: tests simulate timeout and outage.
 - [P5.4] Cited, streaming answers and "I don't know".
 - [P5.5] Conversation memory and follow-up rewriting.
+- [P5.6] Faithfulness and refusal evaluation.
 
 ## Review (waiting for owner)
 
