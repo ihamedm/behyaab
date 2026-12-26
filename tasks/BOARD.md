@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.1] Login and roles. · opencode/deepseek-v4.1-flash-free · 2026-12-26 21:07 · main · Next step: add dashboard users/roles/sessions migration, auth module, login/logout/dashboard pages and tests
 
 ## Ready
-- [P6.1] Login and roles.
 - [P6.2] Collections, field mapping, imports, job status.
 - [P6.3] Model providers with encrypted keys and fallback order.
 
