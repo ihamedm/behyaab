@@ -2,7 +2,7 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P4.6] Reranker: quality vs CPU latency. · QwenWork · 2026-12-26 11:46 · main · PAUSED 2026-12-26 14:33: code+tests committed (optional reranker in execute_search via rerank flag, FastEmbedReranker BAAI/bge-reranker-v2-m3-int8, benchmarks/compare_reranker.py, 131 tests pass, ruff clean). Next step: rerun the reranker benchmark with a smaller scope so it finishes on the loaded low-end host (e.g., add --limit/--style filter to evaluate 40 stratified base questions or dev split with --candidates 10 --threads 2; full 120 questions x depths 10+20 = 3600 pairs did not finish in ~100 min and was stopped, no results JSON). Then add results table to benchmarks/README.md and recommendation for P4.8; note baseline hybrid 1:2 formal listings is already MRR 0.9861 / nDCG@10 0.989 / R@10 1.0 from P4.5.
+- [P4.6] Reranker: quality vs CPU latency. · QwenWork · 2026-12-26 11:46 · main · RESUMED 2026-12-26 14:52: code+tests committed (optional reranker in execute_search via rerank flag, FastEmbedReranker BAAI/bge-reranker-v2-m3-int8, benchmarks/compare_reranker.py, 131 tests pass, ruff clean). Next step: add --limit/--style subsetting to compare_reranker.py (deterministic stratified sample) and run a feasible comparison on the low-end host (e.g., 60 stratified base listing questions with --candidates 10 --threads 2, plus a hard-style variant sample), then add results table to benchmarks/README.md and recommendation for P4.8.
 
 ## Ready
 - [P4.7] Query rewriting, synonym and alias dictionary.
