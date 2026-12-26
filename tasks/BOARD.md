@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.7] Token, cost and latency logging; spend limits. Release v0.2. · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · Next step: add usage/cost/latency logging, workspace spend limits, tests, docs, and release v0.2
 
 ## Ready
-- [P5.7] Token, cost and latency logging; spend limits. Release v0.2.
 - [P6.1] Login and roles.
 - [P6.2] Collections, field mapping, imports, job status.
 
