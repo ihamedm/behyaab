@@ -1,4 +1,9 @@
-# Dashboard login and roles (P6.1)
+# Dashboard
+
+Dashboard pages are server-rendered Persian RTL HTML. Login and roles are
+described first; collections, field mapping, imports and job status follow.
+
+## Login and roles (P6.1)
 
 The server-rendered dashboard lives at `/dashboard`. It uses its own email and
 password accounts, separate from API keys; one account belongs to one workspace
@@ -65,3 +70,39 @@ docker compose exec api python -m behyaab.auth create-user ...
 
 Migrations add `dashboard_users` and `dashboard_sessions`
 (`migrations/0005_dashboard_auth.sql`).
+
+## Collections, field mapping, imports and jobs (P6.2)
+
+All pages require a session and the `view_collections` permission; mutations
+require `manage_collections` (owner and admin by default) and return `403`
+otherwise. Collections are always scoped to the signed-in user's workspace, so
+a collection in another workspace returns `404`.
+
+- `GET /dashboard/collections` — lists collections with field, item and queued/
+  running/failed job counts. Owners and admins also get a create form.
+- `POST /dashboard/collections` — creates a collection (trimmed name, 1-200
+  characters, unique per workspace).
+- `GET /dashboard/collections/{id}` — collection detail: field mapping table,
+  CSV/XLSX upload, per-collection job summary and recent job list.
+- `POST /dashboard/collections/{id}/fields` — updates field type and the
+  `searchable`, `filterable`, `returned` and `restricted` flags for every field.
+  Submissions carry a field count so a stale form is rejected with `400`; the
+  worker still excludes `restricted` fields from indexing and public output.
+- `POST /dashboard/collections/{id}/uploads` — accepts `.csv` or `.xlsx` up to
+  20 MB (`multipart/form-data`, field name `file`), stores a temporary copy with
+  a random ID, and renders a preview with row/column counts and a mapping form.
+  Invalid extensions, corrupt files and oversized files return `400`/`413`.
+- `POST /dashboard/collections/{id}/import` — validates the mapping (external ID
+  column and unique field names), runs the shared importer with change-only
+  upsert, deletes the temporary upload, enqueues one `index_item` job per new or
+  changed item and redirects to the detail page with inserted/updated/unchanged
+  counts.
+- `GET /dashboard/jobs` — workspace job status summary (`queued`, `running`,
+  `done`, `failed`) and the 50 most recent jobs with collection, attempt counts,
+  error text and timestamps.
+
+User-supplied text (collection names, field names, file names, error messages)
+is HTML-escaped, and all authenticated dashboard responses send
+`Cache-Control: no-store`. Temporary uploads are deleted after import; files
+from abandoned previews stay in the container temp directory until cleanup
+(there is no background sweep yet).

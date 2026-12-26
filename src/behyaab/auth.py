@@ -355,17 +355,17 @@ def _safe_next(value: str | None) -> str:
     return value
 
 
-def _esc(value: object) -> str:
+def esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
-def _page(title: str, body: str) -> str:
+def page_shell(title: str, body: str) -> str:
     return f"""<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{_esc(title)}</title>
+<title>{esc(title)}</title>
 <style>
 :root {{ color-scheme: light; --bg:#f3f5f8; --card:#fff; --line:#dde2e8;
   --text:#1b2430; --muted:#687586; --green:#16a34a; --blue:#2563eb; --red:#b91c1c; }}
@@ -374,7 +374,7 @@ body {{ font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
   background: var(--bg); color: var(--text); line-height: 1.8; padding: 28px 16px 48px; }}
 a {{ color: var(--blue); text-decoration: none; }}
 a:hover {{ text-decoration: underline; }}
-.wrap {{ max-width: 860px; margin: 0 auto; }}
+.wrap {{ max-width: 1060px; margin: 0 auto; }}
 .card {{ background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 20px 22px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }}
 .login {{ max-width: 420px; margin: 48px auto 0; }}
@@ -404,6 +404,39 @@ dt {{ color: var(--muted); }}
 dd {{ overflow-wrap: anywhere; }}
 td {{ text-align: right; padding: 8px; border-bottom: 1px solid var(--line); }}
 tbody tr:last-child td {{ border-bottom: 0; }}
+.success {{ background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;
+  border-radius: 9px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }}
+select {{ border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
+  font: inherit; background: #fff; width: 100%; }}
+table.dash {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+table.dash th {{ color: #475569; font-size: 12px; background: #f8fafc;
+  padding: 8px; border-bottom: 1px solid var(--line); text-align: right;
+  white-space: nowrap; }}
+table.dash td {{ padding: 8px; border-bottom: 1px solid var(--line);
+  text-align: right; vertical-align: top; }}
+table.dash tbody tr:last-child td {{ border-bottom: 0; }}
+.section + .section {{ margin-top: 16px; }}
+.row {{ display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }}
+.row > input {{ flex: 1; min-width: 180px; }}
+.row button {{ margin-top: 0; }}
+.check {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+  color: #475569; margin: 0; white-space: nowrap; }}
+.check input {{ width: auto; }}
+.inline {{ display: inline; }}
+.small {{ font-size: 12px; color: var(--muted); }}
+.mono {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  direction: ltr; unicode-bidi: isolate; font-size: 12px; }}
+.ok {{ color: var(--green); }}
+.bad {{ color: var(--red); }}
+.import-row {{ display: grid; grid-template-columns: 1.2fr 1.4fr 0.9fr;
+  gap: 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }}
+.import-row .flags {{ grid-column: 1 / -1; display: flex; gap: 12px; flex-wrap: wrap; }}
+.import-head {{ display: grid; grid-template-columns: 1.2fr 1.4fr 0.9fr; gap: 8px;
+  color: #475569; font-size: 12px; padding-bottom: 4px; }}
+@media (max-width: 700px) {{
+  .import-head {{ display: none; }}
+  .import-row {{ grid-template-columns: 1fr; }}
+}}
 </style>
 </head>
 <body>
@@ -420,28 +453,28 @@ def render_login_page(
     email: str = "",
     error: str | None = None,
 ) -> str:
-    error_html = f'<div class="error" role="alert">{_esc(error)}</div>' if error else ""
+    error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
     body = f"""<div class="card login">
 <h1>ورود به داشبورد بهیاب</h1>
 <p class="sub">برای مدیریت داده‌ها، مدل‌ها و مصرف وارد شوید.</p>
 {error_html}
 <form method="post" action="/login">
-<input type="hidden" name="next" value="{_esc(_safe_next(next_path))}">
+<input type="hidden" name="next" value="{esc(_safe_next(next_path))}">
 <label for="email">ایمیل</label>
 <input id="email" name="email" type="email" autocomplete="username"
-  required value="{_esc(email)}">
+  required value="{esc(email)}">
 <label for="password">گذرواژه</label>
 <input id="password" name="password" type="password"
   autocomplete="current-password" required>
 <button type="submit">ورود</button>
 </form>
 </div>"""
-    return _page("ورود به داشبورد بهیاب", body)
+    return page_shell("ورود به داشبورد بهیاب", body)
 
 
 def render_dashboard(user: DashboardUser) -> str:
     permissions = "".join(
-        f'<span class="badge">{_esc(PERMISSION_LABELS_FA.get(name, name))}</span>'
+        f'<span class="badge">{esc(PERMISSION_LABELS_FA.get(name, name))}</span>'
         for name in sorted(user.permissions)
     )
     role_label = ROLE_LABELS_FA.get(user.role, user.role)
@@ -451,10 +484,16 @@ def render_dashboard(user: DashboardUser) -> str:
     <h2><a href="/dashboard/users">کاربران</a></h2>
     <p>کاربران و نقش‌های این فضای کاری.</p>
   </div>"""
+    collections_card = ""
+    if user.can("view_collections"):
+        collections_card = """<div class="card">
+    <h2><a href="/dashboard/collections">کالکشن‌ها و داده‌ها</a></h2>
+    <p>نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.</p>
+  </div>"""
     body = f"""<header>
   <div>
     <h1>داشبورد بهیاب</h1>
-    <div class="meta">فضای کاری: {_esc(user.workspace_name)}</div>
+    <div class="meta">فضای کاری: {esc(user.workspace_name)}</div>
   </div>
   <form method="post" action="/logout">
     <button class="logout" type="submit">خروج</button>
@@ -463,18 +502,14 @@ def render_dashboard(user: DashboardUser) -> str:
 <div class="card">
   <h2>حساب کاربری</h2>
   <dl>
-    <dt>کاربر</dt><dd>{_esc(user.display_name)}</dd>
-    <dt>ایمیل</dt><dd dir="ltr">{_esc(user.email)}</dd>
-    <dt>نقش</dt><dd>{_esc(role_label)}</dd>
+    <dt>کاربر</dt><dd>{esc(user.display_name)}</dd>
+    <dt>ایمیل</dt><dd dir="ltr">{esc(user.email)}</dd>
+    <dt>نقش</dt><dd>{esc(role_label)}</dd>
     <dt>دسترسی‌ها</dt><dd>{permissions}</dd>
   </dl>
 </div>
 <div class="grid">
-  <div class="card">
-    <h2>کالکشن‌ها و داده‌ها</h2>
-    <p>نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.</p>
-    <span class="soon">در گام بعدی</span>
-  </div>
+  {collections_card}
   <div class="card">
     <h2>مدل‌های زبانی</h2>
     <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
@@ -487,22 +522,22 @@ def render_dashboard(user: DashboardUser) -> str:
   </div>
   {users_card}
 </div>"""
-    return _page("داشبورد بهیاب", body)
+    return page_shell("داشبورد بهیاب", body)
 
 
 def render_users_page(user: DashboardUser, users: list[DashboardUser]) -> str:
     rows = "".join(
         "<tr>"
-        f"<td>{_esc(item.display_name)}</td>"
-        f'<td><span dir="ltr">{_esc(item.email)}</span></td>'
-        f"<td>{_esc(ROLE_LABELS_FA.get(item.role, item.role))}</td>"
+        f"<td>{esc(item.display_name)}</td>"
+        f'<td><span dir="ltr">{esc(item.email)}</span></td>'
+        f"<td>{esc(ROLE_LABELS_FA.get(item.role, item.role))}</td>"
         "</tr>"
         for item in users
     )
     body = f"""<header>
   <div>
     <h1>کاربران فضای کاری</h1>
-    <div class="meta">{_esc(user.workspace_name)} · <a href="/dashboard">بازگشت به داشبورد</a></div>
+    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard">بازگشت به داشبورد</a></div>
   </div>
   <form method="post" action="/logout">
     <button class="logout" type="submit">خروج</button>
@@ -518,12 +553,12 @@ def render_users_page(user: DashboardUser, users: list[DashboardUser]) -> str:
     <tbody>{rows}</tbody>
   </table>
 </div>"""
-    return _page("کاربران فضای کاری", body)
+    return page_shell("کاربران فضای کاری", body)
 
 
-def _forbidden_page() -> HTMLResponse:
+def forbidden_page() -> HTMLResponse:
     return HTMLResponse(
-        _page("دسترسی غیرمجاز", "<h1>دسترسی غیرمجاز</h1>"),
+        page_shell("دسترسی غیرمجاز", "<h1>دسترسی غیرمجاز</h1>"),
         status_code=403,
         headers={"Cache-Control": "no-store"},
     )
@@ -627,7 +662,7 @@ def dashboard(
     if user is None:
         return RedirectResponse("/login?next=/dashboard", status_code=303)
     if not user.can("view_dashboard"):
-        return _forbidden_page()
+        return forbidden_page()
     return HTMLResponse(
         render_dashboard(user),
         headers={"Cache-Control": "no-store"},
@@ -648,7 +683,7 @@ def dashboard_users(
     if user is None:
         return RedirectResponse("/login?next=/dashboard/users", status_code=303)
     if not user.can("manage_users"):
-        return _forbidden_page()
+        return forbidden_page()
     return HTMLResponse(
         render_users_page(user, list_users(conn, user.workspace_id)),
         headers={"Cache-Control": "no-store"},

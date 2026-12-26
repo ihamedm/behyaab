@@ -10,6 +10,7 @@ from behyaab.answers import router as answers_router
 from behyaab.api_keys import router as api_keys_router
 from behyaab.auth import router as auth_router
 from behyaab.config import settings
+from behyaab.dashboard import router as dashboard_router
 from behyaab.embeddings import Embedder
 from behyaab.items import router as items_router
 from behyaab.jobs import router as jobs_router
@@ -33,6 +34,7 @@ def create_app(embedder: Embedder | None = None) -> FastAPI:
     app.include_router(answers_router)
     app.include_router(api_keys_router)
     app.include_router(auth_router)
+    app.include_router(dashboard_router)
     app.include_router(items_router)
     app.include_router(jobs_router)
     app.include_router(search_router)
