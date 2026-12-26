@@ -278,3 +278,11 @@ Not finished: no public answer endpoint/streaming/citations yet (P5.2-P5.4); no 
 Next step: P5.2 local model adapter (check resource needs; local LLM benchmark may exceed this low-end host) or P5.3 fallback chain with fake/cloud/local providers and timeout/outage tests.
 Problems: none.
 Commits: chore(board): start P5.1 (46acc7b); this commit (feat(generation): add OpenAI-compatible cloud provider and generator interface [P5.1]).
+
+
+## 2026-12-26 17:19 · QwenWork · P5.2 (adapter done, benchmark blocked)
+Did: added LocalGenerator(OpenAICompatibleGenerator) with provider="local" for OpenAI-compatible local servers (Ollama http://localhost:11434/v1, llama.cpp http://localhost:8080/v1); config fields local_llm_enabled/base_url/api_key/model/timeout_seconds read from BEHYAAB_LOCAL_LLM_* + local_generation_configured()/create_local_generator(); docs/GENERATION.md local section; benchmarks/benchmark_local_generation.py measuring warm latency mean/p50/p95, chars/s and provider token usage over 5 Persian prompts with --smoke offline deterministic generator and JSON output (no API keys in report); added tests in tests/test_generation.py (local provider request, settings/env) and tests/test_benchmark_local_generation.py (smoke CLI). Targeted tests 17 passed, ruff clean. No ollama/llama-cli/llama-server installed and no local model on this 2-core host, so the real reference-machine benchmark cannot be run here; moved P5.2 to Blocked with adapter/script committed and pulled P5.5 into Ready.
+Not finished: real local model benchmark on reference machine and P5.2 tick.
+Next step: P5.3 fallback chain cloud -> local -> results-only with timeout/outage tests.
+Problems: no local LLM server/model on this device (owner said skip resource-heavy tasks and return on stronger machine).
+Commits: chore(board): start P5.2 (09b85a6); this commit (feat(generation): add local model adapter and local benchmark script [P5.2]).

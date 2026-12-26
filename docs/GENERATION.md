@@ -56,6 +56,35 @@ missing `base_url`/`model`; `cloud_generation_configured()` reports the same
 state. Raw queries are sent to the configured cloud provider only when the
 provider is enabled and configured.
 
+## Local model adapter
+
+`LocalGenerator` reuses the same OpenAI-compatible protocol for local servers:
+Ollama exposes `http://localhost:11434/v1`, and `llama-server` exposes
+`http://localhost:8080/v1`. It identifies itself with `provider = "local"` and
+is configured by:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BEHYAAB_LOCAL_LLM_ENABLED` | `true` | Set `false` to disable the local provider. |
+| `BEHYAAB_LOCAL_LLM_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible local base URL. |
+| `BEHYAAB_LOCAL_LLM_API_KEY` | empty | Optional token for local servers that require one. |
+| `BEHYAAB_LOCAL_LLM_MODEL` | empty | Local model name, e.g. `qwen2.5:1.5b`; required. |
+| `BEHYAAB_LOCAL_LLM_TIMEOUT_SECONDS` | `120` | Per-request timeout in seconds. |
+
+`create_local_generator()` returns `None` when disabled or when no model is
+configured; `local_generation_configured()` reports the same state.
+
+Benchmark a running local server (latency, chars/s and token usage):
+
+```bash
+PYTHONPATH=src python benchmarks/benchmark_local_generation.py \
+  --base-url http://localhost:11434/v1 --model qwen2.5:1.5b \
+  --output benchmarks/results/local_generation_2026-12-26.json
+```
+
+`--smoke` runs the same report offline with a deterministic smoke generator
+and needs no model or server.
+
 ## Example
 
 ```python

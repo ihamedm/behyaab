@@ -37,6 +37,11 @@ class Settings:
     cloud_llm_api_key: str = ""
     cloud_llm_model: str = ""
     cloud_llm_timeout_seconds: float = 30.0
+    local_llm_enabled: bool = True
+    local_llm_base_url: str = "http://localhost:11434/v1"
+    local_llm_api_key: str = ""
+    local_llm_model: str = ""
+    local_llm_timeout_seconds: float = 120.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -69,6 +74,15 @@ class Settings:
             cloud_llm_api_key=os.environ.get("BEHYAAB_CLOUD_LLM_API_KEY", ""),
             cloud_llm_model=os.environ.get("BEHYAAB_CLOUD_LLM_MODEL", ""),
             cloud_llm_timeout_seconds=_float("BEHYAAB_CLOUD_LLM_TIMEOUT_SECONDS", 30.0),
+            local_llm_enabled=_bool("BEHYAAB_LOCAL_LLM_ENABLED", True),
+            local_llm_base_url=os.environ.get(
+                "BEHYAAB_LOCAL_LLM_BASE_URL", "http://localhost:11434/v1"
+            ),
+            local_llm_api_key=os.environ.get("BEHYAAB_LOCAL_LLM_API_KEY", ""),
+            local_llm_model=os.environ.get("BEHYAAB_LOCAL_LLM_MODEL", ""),
+            local_llm_timeout_seconds=_float(
+                "BEHYAAB_LOCAL_LLM_TIMEOUT_SECONDS", 120.0
+            ),
         )
 
 

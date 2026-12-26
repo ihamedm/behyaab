@@ -252,3 +252,36 @@ def create_cloud_generator() -> OpenAICompatibleGenerator | None:
         api_key=settings.cloud_llm_api_key,
         timeout_seconds=settings.cloud_llm_timeout_seconds,
     )
+
+
+class LocalGenerator(OpenAICompatibleGenerator):
+    """Local model adapter for OpenAI-compatible servers (Ollama, llama.cpp).
+
+    Both Ollama (``http://localhost:11434/v1``) and llama.cpp's server
+    (``http://localhost:8080/v1``) expose the OpenAI chat-completions protocol,
+    so the local adapter reuses the same request/response handling while
+    identifying itself as the ``local`` provider.
+    """
+
+    provider = "local"
+
+
+def local_generation_configured() -> bool:
+    """Return True when local generation is enabled and configured."""
+    return bool(
+        settings.local_llm_enabled
+        and settings.local_llm_base_url.strip()
+        and settings.local_llm_model.strip()
+    )
+
+
+def create_local_generator() -> LocalGenerator | None:
+    """Create the configured local generator, or None when unavailable/disabled."""
+    if not local_generation_configured():
+        return None
+    return LocalGenerator(
+        base_url=settings.local_llm_base_url,
+        model=settings.local_llm_model,
+        api_key=settings.local_llm_api_key,
+        timeout_seconds=settings.local_llm_timeout_seconds,
+    )

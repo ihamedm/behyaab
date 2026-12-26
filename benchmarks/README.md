@@ -259,6 +259,22 @@ precision becomes a priority. These numbers were measured with the pre-P4.8
 hybrid default 1:1; P4.8 changes the default to vector 1× + lexical 2×. The test
 split/full 600 variants and the parts corpus were not run on this low-end host.
 
+### Local generation benchmark (P5.2)
+
+`benchmark_local_generation.py` measures warm latency, chars/s and provider
+token usage for short Persian prompts against a local OpenAI-compatible server
+(Ollama or llama.cpp):
+
+```bash
+PYTHONPATH=src python benchmarks/benchmark_local_generation.py \
+  --base-url http://localhost:11434/v1 --model qwen2.5:1.5b \
+  --output benchmarks/results/local_generation_2026-12-26.json
+```
+
+`--smoke` runs offline with a deterministic generator (tested in CI). The real
+local-model benchmark on the reference machine is pending a machine with a
+local model installed; it was not run on the 2-core host used for Phase 4.
+
 ### Final defaults (P4.8)
 
 Shipped defaults after Phase 4: embedding `Xenova/multilingual-e5-small`

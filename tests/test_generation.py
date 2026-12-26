@@ -17,6 +17,7 @@ from behyaab.generation import (
     GenerationError,
     GenerationResult,
     Generator,
+    LocalGenerator,
     OpenAICompatibleGenerator,
 )
 
@@ -293,3 +294,59 @@ def test_settings_reads_cloud_llm_environment(monkeypatch):
     assert loaded.cloud_llm_api_key == "sk-env"
     assert loaded.cloud_llm_model == "env-model"
     assert loaded.cloud_llm_timeout_seconds == 7.5
+
+
+def test_local_generator_uses_openai_protocol_with_local_provider(fake_api):
+    state, base_url = fake_api
+    state.body = success_body(model="local-model")
+    generator = LocalGenerator(base_url, model="local-model", timeout_seconds=5)
+    assert isinstance(generator, Generator)
+    assert generator.provider == "local"
+    assert generator.model_id == "local-model"
+    result = generator.generate([ChatMessage("user", "سلام")])
+    assert result.text == "پاسخ آزمایشی"
+    request = state.requests[-1]
+    assert request["path"] == "/v1/chat/completions"
+    assert request["body"]["model"] == "local-model"
+
+
+def test_create_local_generator_uses_settings(monkeypatch):
+    enabled = SimpleNamespace(
+        local_llm_enabled=True,
+        local_llm_base_url="http://ollama.local:11434/v1",
+        local_llm_api_key="",
+        local_llm_model="qwen2.5:1.5b",
+        local_llm_timeout_seconds=90.0,
+    )
+    monkeypatch.setattr(generation, "settings", enabled)
+    assert generation.local_generation_configured() is True
+    generator = generation.create_local_generator()
+    assert isinstance(generator, LocalGenerator)
+    assert generator.provider == "local"
+    assert generator.model_id == "qwen2.5:1.5b"
+    assert generator.endpoint == "http://ollama.local:11434/v1/chat/completions"
+    assert generator.timeout_seconds == 90.0
+
+    no_model = SimpleNamespace(**{**enabled.__dict__, "local_llm_model": ""})
+    monkeypatch.setattr(generation, "settings", no_model)
+    assert generation.local_generation_configured() is False
+    assert generation.create_local_generator() is None
+
+    disabled = SimpleNamespace(**{**enabled.__dict__, "local_llm_enabled": False})
+    monkeypatch.setattr(generation, "settings", disabled)
+    assert generation.local_generation_configured() is False
+    assert generation.create_local_generator() is None
+
+
+def test_settings_reads_local_llm_environment(monkeypatch):
+    monkeypatch.setenv("BEHYAAB_LOCAL_LLM_ENABLED", "false")
+    monkeypatch.setenv("BEHYAAB_LOCAL_LLM_BASE_URL", "http://127.0.0.1:8080/v1")
+    monkeypatch.setenv("BEHYAAB_LOCAL_LLM_API_KEY", "dummy")
+    monkeypatch.setenv("BEHYAAB_LOCAL_LLM_MODEL", "local-model")
+    monkeypatch.setenv("BEHYAAB_LOCAL_LLM_TIMEOUT_SECONDS", "45.5")
+    loaded = Settings.from_env()
+    assert loaded.local_llm_enabled is False
+    assert loaded.local_llm_base_url == "http://127.0.0.1:8080/v1"
+    assert loaded.local_llm_api_key == "dummy"
+    assert loaded.local_llm_model == "local-model"
+    assert loaded.local_llm_timeout_seconds == 45.5

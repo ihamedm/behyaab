@@ -2,15 +2,16 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P5.2] Local model adapter and benchmark on the reference machine. · QwenWork · 2026-12-26 17:14 · main · Next step: add LocalGenerator adapter/config for local OpenAI-compatible servers (Ollama/llama.cpp) with tests + benchmark script; real local-model benchmark depends on available model/CPU resources.
 
 ## Ready
 - [P5.3] Fallback chain: cloud, local, results-only. Done when: tests simulate timeout and outage.
 - [P5.4] Cited, streaming answers and "I don't know".
+- [P5.5] Conversation memory and follow-up rewriting.
 
 ## Review (waiting for owner)
 
 ## Blocked
+- [P5.2] Local model adapter and benchmark on the reference machine. · QwenWork · 2026-12-26 · main · ADAPTER DONE, BENCHMARK BLOCKED ON HARDWARE: src/behyaab/generation.py LocalGenerator (provider=local, OpenAI-compatible for Ollama/llama.cpp) + env BEHYAAB_LOCAL_LLM_* + create_local_generator/local_generation_configured, docs/GENERATION.md local section, benchmarks/benchmark_local_generation.py (timing/chars-per-second/token report + offline --smoke), tests/test_generation.py and test_benchmark_local_generation.py 17 passed, ruff clean. No ollama/llama.cpp/local model installed on this 2-core machine; benchmark on the reference machine still needed with a local model on a stronger machine, then tick P5.2.
 - [P4.6] Reranker: quality vs CPU latency. · QwenWork · 2026-12-26 · main · WAITING FOR MORE RESOURCES (owner: this 2-core device is too slow for the real cross-encoder benchmark; return on a machine with more CPU). Code+tests committed: optional reranker stage (src/behyaab/rerankers.py, BAAI/bge-reranker-v2-m3-int8 Apache-2.0 quantized ONNX, execute_search rerank flag + restricted-field-safe chunk input), benchmarks/compare_reranker.py with --limit/--style/--threads/--smoke and stratified subsetting, docs in benchmarks/README.md + docs/API.md; tests 131 passed against pgvector, ruff clean; staged model in Docker volume behyaab_model_cache. Next step on a stronger machine: run `compare_reranker.py --domain business_listings --limit 60 --candidates 10 --threads 2 --output benchmarks/results/reranker_listings_base60_2026-12-26.json` (real run did not finish locally: >40 min for 60 questions x top10 with no results file; probe ~0.7-1 s/doc), then add results table and recommendation for P4.8 and close P4.6.
 
 ## Done
