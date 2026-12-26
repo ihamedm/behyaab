@@ -190,3 +190,10 @@ Not finished: owner real shop Excel (outside git) still not provided, and real s
 Next step: owner provides real Excel locally and uses seller page; import locally, review events for Phase 4 question set. P3.6 release/demo still needs owner.
 Problems: hybrid search always returns nearest vector rows, so failed queries are identified by empty lexical matches, not empty results.
 Commits: feat(seller): log zero-lexical-match seller queries [P3.5].
+
+## 2026-12-26 08:32 · opencode/deepseek-v4.1-flash-free · P3.6
+Did: P3.5 approved and marked done (f38922f). Prepared v0.1 release materials: docs/RELEASE_v0.1.md (highlights, quick start with sample import, verification, limitations), README status updated en/fa, Persian first-post draft docs/FIRST_POST_v0.1.md, and real seller-page demo video local-data/behyaab-v0.1-demo.mp4 (18.2 s, 1280x720 H.264, 3.1 MB, gitignored) showing «رگولاتور پنج ولت» seller results then customer role hiding purchase price; recorded in Chrome and transcoded from .mkv with local ffmpeg fallback. Suite 109 passed/ruff clean from P3.5.
+Not finished: v0.1.0 tag/GitHub release, uploading demo video and publishing first post still need owner review/accounts.
+Next step: owner reviews release notes/post/video and approves tag; then tag v0.1.0, publish, tick P3.6 and pull Phase 4 tasks.
+Problems: no gh CLI/token available for creating a GitHub Release page; video stored locally outside git.
+Commits: chore(board): start P3.6; docs(release): prepare v0.1 notes, demo video and first post [P3.6].

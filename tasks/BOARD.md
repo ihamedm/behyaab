@@ -2,11 +2,11 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P3.6] Release v0.1, demo video, first post · opencode/deepseek-v4.1-flash-free · 2026-12-26 08:27 · main · Next step: prepare v0.1 release notes and tag, record seller demo video, draft first post
 
 ## Ready
 
 ## Review (waiting for owner)
+- [P3.6] Release v0.1, demo video, first post · opencode/deepseek-v4.1-flash-free · 2026-12-26 · main · Ready for owner: review docs/RELEASE_v0.1.md, docs/FIRST_POST_v0.1.md and local-data/behyaab-v0.1-demo.mp4 (18s mp4, not committed); then approve v0.1.0 tag/release, upload video and publish first post
 
 ## Blocked
 

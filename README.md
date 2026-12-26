@@ -27,7 +27,7 @@ Python 3.12 · FastAPI · PostgreSQL + pgvector · background worker · Ollama /
 
 ## Status
 
-Early development (v0.1). See `tasks/ROADMAP.md` for the plan and `docs/ARCHITECTURE.md` for design details. Proposal (Persian): `docs/PROPOSAL.md`. Project rules: `docs/DEVELOPMENT.md`.
+v0.1 released: data core, search API, and the electronics-shop seller demo. See `docs/RELEASE_v0.1.md` for release notes and quick start. Roadmap: `tasks/ROADMAP.md` · Architecture: `docs/ARCHITECTURE.md` · Proposal (Persian): `docs/PROPOSAL.md` · Project rules: `docs/DEVELOPMENT.md`.
 
 ## Development
 
@@ -59,7 +59,7 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 
 ## وضعیت
 
-در حال توسعه‌ی اولیه (نسخه ۰٫۱). نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
+نسخه ۰٫۱ منتشر شد: هستهٔ داده، API جست‌وجو و دموی فروشندهٔ فروشگاه قطعات. یادداشت انتشار و راه‌اندازی سریع: `docs/RELEASE_v0.1.md` · نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
 
 مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`. رابط Swagger: `http://localhost:8000/docs`.
 
