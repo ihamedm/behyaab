@@ -10,6 +10,7 @@ from uuid import UUID
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from psycopg.types.json import Jsonb
 
 from behyaab.db import get_db
 from behyaab.pricing import DEFAULT_ROLE, price_rule, sale_price
@@ -223,11 +224,30 @@ def seller_search(
         raise HTTPException(status_code=422, detail="query too long")
     results = None
     if query:
+
+        def record_failed_query() -> None:
+            conn.execute(
+                "INSERT INTO events (workspace_id, collection_id, event_type, payload)"
+                " SELECT workspace_id, id, 'search_failed', %s"
+                " FROM collections WHERE id = %s",
+                (
+                    Jsonb(
+                        {
+                            "query": query,
+                            "role": role,
+                            "reason": "no_lexical_matches",
+                        }
+                    ),
+                    collection_id,
+                ),
+            )
+
         results = execute_search(
             conn,
             collection_id,
             SearchRequest(query=query, limit=20, mode="hybrid"),
             lambda: get_embedder(request),
             allow_restricted=True,
+            on_lexical_miss=record_failed_query,
         )
     return HTMLResponse(render_seller_page(collection_id, query, results, role))

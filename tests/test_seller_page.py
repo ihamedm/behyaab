@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -283,6 +283,32 @@ class TestSellerPageDatabase:
         missing = client.get(f"/seller/{collection_id[:-1]}0", params={"q": "x"})
         assert missing.status_code == 404
 
+        logged = conn.execute(
+            "SELECT count(*) FROM events WHERE collection_id = %s",
+            (UUID(collection_id),),
+        ).fetchone()[0]
+        assert logged == 0
+
+        failed_query = client.get(
+            f"/seller/{collection_id}", params={"q": "zzzznotfound"}
+        )
+        assert failed_query.status_code == 200
+        assert "۲ نتیجه" in failed_query.text
+        events = conn.execute(
+            "SELECT event_type, payload FROM events WHERE collection_id = %s",
+            (UUID(collection_id),),
+        ).fetchall()
+        assert events == [
+            (
+                "search_failed",
+                {
+                    "query": "zzzznotfound",
+                    "role": "seller",
+                    "reason": "no_lexical_matches",
+                },
+            )
+        ]
+
     def test_seller_page_escapes_query_and_reports_no_results(self, client, conn):
         collection_id = self._seed_collection(conn, self._fields())
         response = client.get(
@@ -292,3 +318,25 @@ class TestSellerPageDatabase:
         assert "<script>alert(1)</script>" not in response.text
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in response.text
         assert "نتیجه‌ای پیدا نشد" in response.text
+
+        events = conn.execute(
+            "SELECT event_type, payload FROM events WHERE collection_id = %s",
+            (UUID(collection_id),),
+        ).fetchall()
+        assert events == [
+            (
+                "search_failed",
+                {
+                    "query": "<script>alert(1)</script>",
+                    "role": "seller",
+                    "reason": "no_lexical_matches",
+                },
+            )
+        ]
+
+        client.get(f"/seller/{collection_id}")
+        count = conn.execute(
+            "SELECT count(*) FROM events WHERE collection_id = %s",
+            (UUID(collection_id),),
+        ).fetchone()[0]
+        assert count == 1

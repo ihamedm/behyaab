@@ -183,3 +183,10 @@ Not finished: nothing.
 Next step: P3.5 import real data locally (needs owner-provided real Excel and failed-query feedback; schema provisional) and P3.6 release/demo.
 Problems: Ready queue is empty; Phase 3 remaining cards need owner real data/feedback.
 Commits: chore(board): start P3.4; feat(search): expand Persian numbers and match Latin codes in queries [P3.4].
+
+## 2026-12-26 08:17 · opencode/deepseek-v4.1-flash-free · P3.5
+Did: seller page now records failed queries (zero lexical matches, even when hybrid vector neighbours return rows) in events as `search_failed` with payload query/role/reason, via execute_search on_lexical_miss callback; tests/test_seller_page.py asserts successful queries log nothing and a vector-only match logs one event; suite 109 passed against pgvector, ruff clean. Imported local-data/sample-parts.xlsx (5,000 rows) into local Docker demo collection e972a3b5-c820-4472-a8a4-b05b87ef4715 (schema matches catalogue mapping). Live check: bogus query logged one event and returned 20 vector-neighbour rows; «رگولاتور پنج ولت» returned 20 rows and logged none (verification event deleted). Also stopped tracking .DS_Store (41efb8e).
+Not finished: owner real shop Excel (outside git) still not provided, and real seller failed-query collection needs live seller usage.
+Next step: owner provides real Excel locally and uses seller page; import locally, review events for Phase 4 question set. P3.6 release/demo still needs owner.
+Problems: hybrid search always returns nearest vector rows, so failed queries are identified by empty lexical matches, not empty results.
+Commits: feat(seller): log zero-lexical-match seller queries [P3.5].

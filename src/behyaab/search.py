@@ -254,6 +254,7 @@ def execute_search(
     *,
     allow_restricted: bool,
     workspace_id: UUID | None = None,
+    on_lexical_miss: Callable[[], None] | None = None,
 ) -> list[SearchResult]:
     """Run a search for internal callers (API endpoint and server-rendered pages)."""
     schema = _load_schema(conn, collection_id, workspace_id)
@@ -265,20 +266,20 @@ def execute_search(
     if body.mode == "vector":
         return _vector_search(conn, collection_id, body, embedder, returned, body.limit)
     candidate_limit = max(body.limit * HYBRID_CANDIDATE_FACTOR, HYBRID_MIN_CANDIDATES)
-    return _rrf_fuse(
-        [
-            _vector_search(
-                conn,
-                collection_id,
-                body,
-                embedder,
-                returned,
-                candidate_limit,
-            ),
-            _lexical_search(conn, collection_id, body, returned, candidate_limit),
-        ],
-        body.limit,
+    vector_results = _vector_search(
+        conn,
+        collection_id,
+        body,
+        embedder,
+        returned,
+        candidate_limit,
     )
+    lexical_results = _lexical_search(
+        conn, collection_id, body, returned, candidate_limit
+    )
+    if not lexical_results and on_lexical_miss is not None:
+        on_lexical_miss()
+    return _rrf_fuse([vector_results, lexical_results], body.limit)
 
 
 @router.post("", response_model=list[SearchResult])
