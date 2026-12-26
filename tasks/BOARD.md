@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.3] Model providers with encrypted keys and fallback order. · opencode/deepseek-v4.1-flash-free · 2026-12-26 21:53 · main · Next step: add encrypted workspace provider settings, fallback order and dashboard management page, wire answer endpoint to workspace config
 
 ## Ready
-- [P6.3] Model providers with encrypted keys and fallback order.
 - [P6.4] Search and chat playground.
 - [P6.5] RTL widget (search and chat), one-line install, iframe.
 
