@@ -40,6 +40,15 @@ from behyaab.conversations import (
     get_conversation,
     load_history,
 )
+from behyaab.crawler import (
+    CrawlError,
+    CrawlSource,
+    create_crawl_source,
+    delete_crawl_source,
+    enqueue_crawl_source_now,
+    list_crawl_sources,
+    toggle_crawl_source,
+)
 from behyaab.db import get_db
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
@@ -377,6 +386,10 @@ def _header(user: DashboardUser, title: str, meta_html: str = "") -> str:
         if user.can("view_collections")
         else ""
     }{
+        ' · <a href="/dashboard/crawler">خزنده وب</a>'
+        if user.can("view_collections")
+        else ""
+    }{
         ' · <a href="/dashboard/providers">مدل‌های زبانی</a>'
         if user.can("manage_providers")
         else ""
@@ -432,7 +445,10 @@ def _jobs_table(jobs: list[JobInfo], *, show_collection: bool = False) -> str:
             "ok" if job.status == "done" else ("bad" if job.status == "failed" else "")
         )
         status_label = JOB_STATUS_LABELS_FA.get(job.status, job.status)
-        kind = "نمایه‌سازی آیتم" if job.kind == "index_item" else job.kind
+        kind = {
+            "index_item": "نمایه‌سازی آیتم",
+            "crawl_source": "خزش سایت",
+        }.get(job.kind, job.kind)
         collection_cell = f"<td>{esc(job.collection_name or '—')}</td>"
         error = esc((job.error or "—")[:240])
         rows.append(
@@ -1689,3 +1705,293 @@ async def playground_submit(
         rewritten_query=rewritten_query,
         conversation_id=str(conversation_id),
     )
+
+
+CRAWLER_STATUS_FA = {"ok": "موفق", "failed": "ناموفق"}
+CRAWLER_NOTICES_FA = {
+    "created": "منبع خزنده ساخته شد و کراول اولیه در صف قرار می‌گیرد.",
+    "ran": "کراول فوری در صف قرار گرفت.",
+    "active": "یک کراول برای این منبع در حال اجرا یا در صف است.",
+    "toggled": "وضعیت فعال بودن منبع تغییر کرد.",
+    "deleted": "منبع خزنده حذف شد.",
+}
+
+
+def _crawler_sources_table(sources: list[CrawlSource], *, can_manage: bool) -> str:
+    if not sources:
+        return '<p class="small">هنوز منبع خزنده‌ای تعریف نشده است.</p>'
+    rows = []
+    for source in sources:
+        status = CRAWLER_STATUS_FA.get(
+            source.last_status or "", source.last_status or "—"
+        )
+        status_class = (
+            "ok"
+            if source.last_status == "ok"
+            else ("bad" if source.last_status == "failed" else "")
+        )
+        actions = ""
+        if can_manage:
+            actions = f"""<form method="post" action="/dashboard/crawler/{source.id}/run" class="inline">
+  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px">اجرای فوری</button>
+</form>
+<form method="post" action="/dashboard/crawler/{source.id}/toggle" class="inline">
+  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#64748b">
+    {"غیرفعال‌سازی" if source.enabled else "فعال‌سازی"}
+  </button>
+</form>
+<form method="post" action="/dashboard/crawler/{source.id}/delete" class="inline">
+  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#b91c1c">حذف</button>
+</form>"""
+        rows.append(
+            "<tr>"
+            f"<td>{esc(source.collection_name)}</td>"
+            f'<td><span class="mono" dir="ltr">{esc(source.start_url)}</span></td>'
+            f"<td>{_fa_digits(source.schedule_minutes)} دقیقه</td>"
+            f"<td>{'فعال' if source.enabled else 'غیرفعال'}</td>"
+            f"<td>{_dt(source.next_run_at)}</td>"
+            f"<td>{_dt(source.last_run_at)}</td>"
+            f'<td class="{status_class}">{esc(status)}'
+            + (
+                f" · {_fa_digits(source.last_pages)} صفحه"
+                if source.last_pages is not None
+                else ""
+            )
+            + "</td>"
+            f'<td class="small">{esc((source.last_error or "—")[:240])}</td>'
+            f'<td class="row" style="gap:4px">{actions or "—"}</td>'
+            "</tr>"
+        )
+    return (
+        '<table class="dash"><thead><tr>'
+        "<th>کالکشن</th><th>نشانی شروع</th><th>بازه</th><th>فعال</th>"
+        "<th>اجرای بعدی</th><th>آخرین اجرا</th><th>وضعیت</th><th>خطا</th>"
+        f"<th>عملیات</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
+def render_crawler_page(
+    user: DashboardUser,
+    collections: list[CollectionRow],
+    sources: list[CrawlSource],
+    *,
+    notice: str | None = None,
+    error: str | None = None,
+) -> str:
+    can_manage = user.can("manage_collections")
+    form = ""
+    if can_manage:
+        if collections:
+            options = "".join(
+                f'<option value="{row.info.id}">{esc(row.info.name)}</option>'
+                for row in collections
+            )
+            form = f"""<form method="post" action="/dashboard/crawler/sources" class="row">
+  <div style="flex:1;min-width:170px">
+    <label for="collection_id">کالکشن</label>
+    <select id="collection_id" name="collection_id">{options}</select>
+  </div>
+  <div style="flex:2;min-width:230px">
+    <label for="start_url">نشانی شروع سایت</label>
+    <input id="start_url" name="start_url" type="url" required
+      placeholder="https://example.com" dir="ltr">
+  </div>
+  <div style="flex:0 0 150px">
+    <label for="schedule_minutes">بازهٔ همگام‌سازی (دقیقه)</label>
+    <input id="schedule_minutes" name="schedule_minutes" type="number"
+      min="1" max="10080" value="60" required>
+  </div>
+  <button type="submit" style="margin-top:28px">افزودن منبع</button>
+</form>
+<p class="small">فیلدهای <span class="mono">url</span>، <span class="mono">title</span> و
+<span class="mono">content</span> به‌طور خودکار در کالکشن ساخته می‌شوند. نشانی‌های
+غیرعمومی (localhost، شبکه‌های داخلی و لینک‌های محلی) مسدود هستند.</p>"""
+        else:
+            form = (
+                '<p class="small">ابتدا یک <a href="/dashboard/collections">کالکشن</a> '
+                "بسازید.</p>"
+            )
+    body = (
+        _header(
+            user,
+            "خزنده وب",
+            f"فضای کاری: {esc(user.workspace_name)}",
+        )
+        + _banners(notice=notice, error=error)
+        + f'<div class="card section"><h2>افزودن منبع خزنده</h2>{form}</div>'
+        + '<div class="card section"><h2>منابع خزنده</h2>'
+        + _crawler_sources_table(sources, can_manage=can_manage)
+        + '<p class="small">کراول‌ها از sitemap (یا robots.txt) استفاده می‌کنند و در نبود '
+        "آن پیوندهای داخلی همان میزبان را دنبال می‌کنند. تغییر نکردن صفحه باعث "
+        "نمایه‌سازی دوباره نمی‌شود.</p></div>"
+    )
+    return page_shell("خزنده وب", body)
+
+
+@router.get(
+    "/dashboard/crawler",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def crawler_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("view_collections"):
+        return forbidden_page()
+    notice_keys = [
+        key for key in CRAWLER_NOTICES_FA if request.query_params.get(key) == "1"
+    ]
+    return HTMLResponse(
+        render_crawler_page(
+            user,
+            list_collections(conn, user.workspace_id),
+            list_crawl_sources(conn, user.workspace_id),
+            notice=CRAWLER_NOTICES_FA[notice_keys[0]] if notice_keys else None,
+        ),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post(
+    "/dashboard/crawler/sources",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def create_crawler_source_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("manage_collections"):
+        return forbidden_page()
+    form = await _form(request)
+    collection_raw = _value(form, "collection_id").strip()
+    start_url = _value(form, "start_url").strip()
+    schedule_raw = _value(form, "schedule_minutes").strip()
+
+    def page(error: str) -> HTMLResponse:
+        return HTMLResponse(
+            render_crawler_page(
+                user,
+                list_collections(conn, user.workspace_id),
+                list_crawl_sources(conn, user.workspace_id),
+                error=error,
+            ),
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    try:
+        collection_id = UUID(collection_raw)
+    except ValueError:
+        return page("کالکشن انتخاب‌شده پیدا نشد.")
+    try:
+        schedule_minutes = int(schedule_raw)
+    except ValueError:
+        return page("بازهٔ همگام‌سازی باید یک عدد صحیح بین ۱ تا ۱۰۰۸۰ دقیقه باشد.")
+    try:
+        create_crawl_source(
+            conn, user.workspace_id, collection_id, start_url, schedule_minutes
+        )
+    except LookupError:
+        return _render_not_found("کالکشن انتخاب‌شده پیدا نشد.")
+    except CrawlError:
+        return page(
+            "نشانی سایت باید یک نشانی عمومی http یا https باشد؛ "
+            "نشانی‌های محلی و شبکهٔ داخلی مجاز نیستند."
+        )
+    except ValueError as exc:
+        return page(str(exc))
+    logger.info(
+        "crawler source created workspace_id=%s collection_id=%s user_id=%s",
+        user.workspace_id,
+        collection_id,
+        user.id,
+    )
+    return RedirectResponse("/dashboard/crawler?created=1", status_code=303)
+
+
+@router.post(
+    "/dashboard/crawler/{source_id}/run",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def run_crawler_source_page(
+    source_id: UUID,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("manage_collections"):
+        return forbidden_page()
+    try:
+        queued = enqueue_crawl_source_now(conn, user.workspace_id, source_id)
+    except LookupError:
+        return _render_not_found("منبع خزنده پیدا نشد.")
+    return RedirectResponse(
+        "/dashboard/crawler?ran=1" if queued else "/dashboard/crawler?active=1",
+        status_code=303,
+    )
+
+
+@router.post(
+    "/dashboard/crawler/{source_id}/toggle",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def toggle_crawler_source_page(
+    source_id: UUID,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("manage_collections"):
+        return forbidden_page()
+    if toggle_crawl_source(conn, user.workspace_id, source_id) is None:
+        return _render_not_found("منبع خزنده پیدا نشد.")
+    return RedirectResponse("/dashboard/crawler?toggled=1", status_code=303)
+
+
+@router.post(
+    "/dashboard/crawler/{source_id}/delete",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def delete_crawler_source_page(
+    source_id: UUID,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("manage_collections"):
+        return forbidden_page()
+    if not delete_crawl_source(conn, user.workspace_id, source_id):
+        return _render_not_found("منبع خزنده پیدا نشد.")
+    return RedirectResponse("/dashboard/crawler?deleted=1", status_code=303)

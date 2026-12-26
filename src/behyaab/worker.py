@@ -16,6 +16,7 @@ import psycopg
 
 from behyaab.chunking import chunk_text
 from behyaab.config import settings
+from behyaab.crawler import Fetcher, crawl_source, enqueue_due_crawl_jobs
 from behyaab.embeddings import Embedder, create_embedder
 from behyaab.logging_config import setup_logging
 from behyaab.normalize import normalize_persian
@@ -169,9 +170,11 @@ class Worker:
         self,
         embedder: Embedder | None = None,
         retry_backoff_seconds: float = DEFAULT_RETRY_BACKOFF_SECONDS,
+        crawl_fetcher: Fetcher | None = None,
     ) -> None:
         self._embedder = embedder
         self.retry_backoff_seconds = retry_backoff_seconds
+        self.crawl_fetcher = crawl_fetcher
 
     @property
     def embedder(self) -> Embedder:
@@ -200,6 +203,10 @@ class Worker:
         if job.kind == "index_item":
             _index_item(conn, job, lambda: self.embedder)
             return
+        if job.kind == "crawl_source":
+            source_id = UUID(str(job.payload["source_id"]))
+            crawl_source(conn, source_id, fetcher=self.crawl_fetcher)
+            return
         raise ValueError(f"unknown job kind: {job.kind}")
 
     def _handle_failure(
@@ -214,6 +221,19 @@ class Worker:
             error,
         )
         with conn.transaction():
+            if job.kind == "crawl_source" and "source_id" in job.payload:
+                try:
+                    source_id = UUID(str(job.payload["source_id"]))
+                except ValueError:
+                    source_id = None
+                if source_id is not None:
+                    conn.execute(
+                        "UPDATE sources SET last_run_at = now(),"
+                        " last_status = 'failed', last_error = %s,"
+                        " updated_at = now()"
+                        " WHERE id = %s AND kind = 'crawler'",
+                        (error, source_id),
+                    )
             if job.attempts >= job.max_attempts:
                 conn.execute(
                     "UPDATE jobs SET status = 'failed', finished_at = now(),"
@@ -240,6 +260,7 @@ def main(poll_seconds: float = POLL_SECONDS) -> None:
         try:
             with psycopg.connect(settings.database_url, autocommit=True) as conn:
                 while True:
+                    enqueue_due_crawl_jobs(conn)
                     if not worker.process_next(conn):
                         time.sleep(poll_seconds)
         except psycopg.Error:

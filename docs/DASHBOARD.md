@@ -138,6 +138,61 @@ restricted fields disabled: restricted fields are never rendered and are never
 sent to a model in chat prompts or sources. User-supplied text (queries,
 answers, fields, collection names) is HTML-escaped.
 
+## Website crawler (P6.6)
+
+The crawler requires a session and the `view_collections` permission to view
+`/dashboard/crawler`; adding, running, toggling and deleting sources require
+`manage_collections` (owner and admin by default). Other signed-in users get
+`403`, and sources or collections in another workspace return `404`.
+
+- `GET /dashboard/crawler` — Persian RTL form to add a crawler source
+  (collection, public `http`/`https` start URL, sync interval 1-10080 minutes)
+  and a table of the workspace crawler sources with interval, enabled state,
+  next/last run, last status/pages/error and run-now, enable/disable and delete
+  actions.
+- `POST /dashboard/crawler/sources` — validates the URL and schedule, creates
+  the `url`, `title`, `content` fields (searchable, non-restricted) on the
+  collection if missing, stores a `sources` row with `kind = 'crawler'` and
+  `config = {"start_url": ...}` and schedules it immediately.
+- `POST /dashboard/crawler/{id}/run` — enqueues a `crawl_source` job now unless
+  one is already queued or running for the source.
+- `POST /dashboard/crawler/{id}/toggle` — flips `enabled`.
+- `POST /dashboard/crawler/{id}/delete` — removes the source; crawled items
+  stay in the collection.
+
+The worker (`python -m behyaab.worker`) enqueues due enabled sources as
+`crawl_source` jobs and advances `next_run_at` by the source interval. A crawl:
+
+1. Reads `robots.txt` for `Sitemap:` entries (falling back to `/sitemap.xml`);
+   parses sitemap indexes too, staying on the start host and capping at
+   `BEHYAAB_CRAWL_MAX_PAGES` pages.
+2. Fetches HTML pages (other content types are skipped) and follows internal
+   links on the same host if the sitemap yields few pages. Extracts the title,
+   visible text (scripts/styles excluded) and links; caps text at 20,000
+   characters and titles at 300.
+3. Upserts items with `external_id = final_url` and fields `url`, `title`,
+   `content`. Only new or changed pages enqueue `index_item` jobs, so
+   re-syncs of unchanged pages do not re-embed them.
+4. Records `last_status`, `last_pages`, `last_error` and `last_run_at`. Failed
+   crawls retry with the standard job backoff and surface the error on the
+   dashboard.
+
+SSRF protection: only `http`/`https` URLs without credentials are allowed;
+local hostnames (`localhost`, `.localhost`, `.local`, `.internal`) and every
+non-public resolved address (loopback, private, link-local, CGNAT, multicast,
+reserved, unspecified, IPv4-mapped IPv6) are rejected before every fetch,
+including redirects and sitemap/page URLs. Redirects are followed manually
+up to 5 hops, each revalidated, and responses are capped at
+`BEHYAAB_CRAWL_MAX_BYTES`; fetches time out after
+`BEHYAAB_CRAWL_TIMEOUT_SECONDS`. Environment variables `BEHYAAB_CRAWL_MAX_PAGES`,
+`BEHYAAB_CRAWL_MAX_BYTES` and `BEHYAAB_CRAWL_TIMEOUT_SECONDS` tune limits;
+the worker defaults are in `compose.yaml`. `migrations/0007_crawl_sources.sql`
+adds the scheduling columns to `sources`.
+
+Known limits: DNS is validated before connecting and re-resolved by the HTTP
+client (pin the validated IP if untrusted DNS rebinding is in scope), and
+robots.txt `Disallow` rules are not enforced yet.
+
 ## Model providers with encrypted keys and fallback order (P6.3)
 
 The provider settings page requires the `manage_providers` permission (owner

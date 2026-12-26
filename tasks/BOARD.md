@@ -2,7 +2,7 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P6.6] Website crawler with sitemap and scheduled re-sync, SSRF protection. · opencode/deepseek-v4.1-flash-free · 2026-12-26 22:21 · main · Next step: add an SSRF-safe website crawler with sitemap parsing, scheduled re-sync in the worker, source table/migration, dashboard management and tests
+- [P6.6] Website crawler with sitemap and scheduled re-sync, SSRF protection. · opencode/deepseek-v4.1-flash-free · 2026-12-26 22:21 · main · Next step: verify live Docker crawl/migration in Chrome and mark done
 
 ## Ready
 - [P6.7] Persian/English UI.

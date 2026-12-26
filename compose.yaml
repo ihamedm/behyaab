@@ -27,6 +27,9 @@ services:
     environment:
       BEHYAAB_ENV: production
       BEHYAAB_DATABASE_URL: postgresql://behyaab:behyaab@postgres:5432/behyaab
+      BEHYAAB_CRAWL_TIMEOUT_SECONDS: ${BEHYAAB_CRAWL_TIMEOUT_SECONDS:-10}
+      BEHYAAB_CRAWL_MAX_PAGES: ${BEHYAAB_CRAWL_MAX_PAGES:-50}
+      BEHYAAB_CRAWL_MAX_BYTES: ${BEHYAAB_CRAWL_MAX_BYTES:-2000000}
     depends_on:
       postgres:
         condition: service_healthy

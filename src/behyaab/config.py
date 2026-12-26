@@ -48,6 +48,9 @@ class Settings:
     local_llm_model: str = ""
     local_llm_timeout_seconds: float = 120.0
     provider_encryption_key: str = ""
+    crawl_timeout_seconds: float = 10.0
+    crawl_max_pages: int = 50
+    crawl_max_bytes: int = 2_000_000
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -101,6 +104,9 @@ class Settings:
             provider_encryption_key=os.environ.get(
                 "BEHYAAB_PROVIDER_ENCRYPTION_KEY", ""
             ),
+            crawl_timeout_seconds=_float("BEHYAAB_CRAWL_TIMEOUT_SECONDS", 10.0),
+            crawl_max_pages=int(os.environ.get("BEHYAAB_CRAWL_MAX_PAGES", "50")),
+            crawl_max_bytes=int(os.environ.get("BEHYAAB_CRAWL_MAX_BYTES", "2000000")),
         )
 
 
