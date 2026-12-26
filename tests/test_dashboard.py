@@ -363,6 +363,43 @@ class TestDashboardCollections:
             ("قیمت", "number", True, True, True, False),
             ("خرید", "number", False, False, False, True),
         ]
+        # Changing searchable/restricted re-enqueues the collection's items.
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM jobs WHERE collection_id = %s", (collection_id,)
+            ).fetchone()[0]
+            == 5
+        )
+        saved_again = client.post(
+            f"/dashboard/collections/{collection_id}/fields",
+            data=data,
+            follow_redirects=False,
+        )
+        assert saved_again.status_code == 303
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM jobs WHERE collection_id = %s", (collection_id,)
+            ).fetchone()[0]
+            == 5
+        )
+        unrestricted = {k: v for k, v in data.items() if k != "restricted_2"}
+        toggled = client.post(
+            f"/dashboard/collections/{collection_id}/fields",
+            data=unrestricted,
+            follow_redirects=False,
+        )
+        assert toggled.status_code == 303
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM jobs WHERE collection_id = %s", (collection_id,)
+            ).fetchone()[0]
+            == 7
+        )
+        assert conn.execute(
+            "SELECT restricted FROM collection_fields"
+            " WHERE collection_id = %s AND name = 'خرید'",
+            (collection_id,),
+        ).fetchone() == (False,)
         assert (
             client.post(
                 f"/dashboard/collections/{collection_id}/fields",

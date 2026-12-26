@@ -28,6 +28,7 @@ from behyaab.auth import (
 )
 from behyaab.db import get_db
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
+from behyaab.jobs import enqueue_item_job
 
 logger = logging.getLogger("behyaab.dashboard")
 
@@ -214,10 +215,24 @@ def update_fields(
     updates: Iterable[FieldUpdate],
 ) -> int:
     updates = list(updates)
+    reindex = False
     with conn.transaction():
+        current = {
+            row[0]: (row[1], row[2])
+            for row in conn.execute(
+                "SELECT name, searchable, restricted FROM collection_fields"
+                " WHERE collection_id = %s",
+                (collection_id,),
+            ).fetchall()
+        }
         for update in updates:
             if update.field_type not in FIELD_TYPES:
                 raise ValueError(f"unknown field type: {update.field_type}")
+            if current.get(update.name) != (
+                update.searchable,
+                update.restricted,
+            ):
+                reindex = True
             conn.execute(
                 "UPDATE collection_fields SET field_type = %s, searchable = %s,"
                 " filterable = %s, returned = %s, restricted = %s"
@@ -232,6 +247,16 @@ def update_fields(
                     update.name,
                 ),
             )
+        if reindex:
+            item_ids = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT id FROM items WHERE collection_id = %s",
+                    (collection_id,),
+                ).fetchall()
+            ]
+            for item_id in item_ids:
+                enqueue_item_job(conn, collection_id, item_id)
     return len(updates)
 
 

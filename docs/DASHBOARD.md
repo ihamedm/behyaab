@@ -86,8 +86,10 @@ a collection in another workspace returns `404`.
   CSV/XLSX upload, per-collection job summary and recent job list.
 - `POST /dashboard/collections/{id}/fields` — updates field type and the
   `searchable`, `filterable`, `returned` and `restricted` flags for every field.
-  Submissions carry a field count so a stale form is rejected with `400`; the
-  worker still excludes `restricted` fields from indexing and public output.
+  Submissions carry a field count so a stale form is rejected with `400`.
+  Changing `searchable` or `restricted` re-enqueues all items in the collection
+  so indexed chunks match the new mapping; the worker excludes `restricted`
+  fields from indexing and public output.
 - `POST /dashboard/collections/{id}/uploads` — accepts `.csv` or `.xlsx` up to
   20 MB (`multipart/form-data`, field name `file`), stores a temporary copy with
   a random ID, and renders a preview with row/column counts and a mapping form.
