@@ -13,8 +13,10 @@ stratified by domain into dev and test.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
+import re
 from pathlib import Path
 from typing import Any
 
@@ -24,9 +26,449 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "benchmarks" / "data"
 QUESTIONS_PATH = DATA_DIR / "retrieval_questions.json"
 LISTINGS_PATH = DATA_DIR / "business_listings.json"
+VARIANTS_PATH = DATA_DIR / "retrieval_variants.json"
 
 SEED = 1404
 QUESTIONS_PER_DOMAIN = 120
+VARIANT_STYLES = ("formal", "colloquial", "finglish", "typo", "zwnj")
+
+FINGLISH = {
+    "آرایشگاه": "arayeshgah",
+    "آموزشگاه": "amuzeshgah",
+    "آمپر": "amper",
+    "آنالوگ": "analog",
+    "آیلتس": "ielts",
+    "آی‌سی": "ic",
+    "اجاره": "ejare",
+    "ارائه": "araye",
+    "ارتودنسی": "orthodontsi",
+    "اسیلاتور": "oscillator",
+    "اطفال": "atfal",
+    "افزاینده": "afzayande",
+    "اقتصادی": "eghtesadi",
+    "القاگر": "alghagar",
+    "الکترولیتی": "electroliti",
+    "امام": "emam",
+    "املاک": "amlak",
+    "انجام": "anjam",
+    "انگلیسی": "engilisi",
+    "اهم": "ohm",
+    "اورجینال": "orginal",
+    "ایمپلنت": "implant",
+    "اینورتر": "inverter",
+    "اینچ": "inch",
+    "با": "ba",
+    "باتری": "batri",
+    "بازار": "bazar",
+    "باشگاه": "bashgah",
+    "بدنسازی": "badansazi",
+    "بدون": "bedoone",
+    "برای": "baraye",
+    "برد": "bord",
+    "بردبورد": "bordbord",
+    "برق‌رسانی": "barqresani",
+    "برند": "brand",
+    "بسته": "baste",
+    "بسته‌بندی": "bastebandi",
+    "بلوار": "bolvar",
+    "بلوتوث": "bluetooth",
+    "به": "be",
+    "بهترین": "behtarin",
+    "بیت": "bit",
+    "بی‌سیم": "bisim",
+    "تازه": "taze",
+    "تخصصی": "takhassosi",
+    "ترانزیستور": "transistor",
+    "ترمیم": "tarmim",
+    "تعمیر": "tamir",
+    "تعمیرگاه": "tamirgah",
+    "تغذیه": "taghziye",
+    "تقویت‌کننده": "taghvitkonande",
+    "تنظیم": "tanzim",
+    "تولد": "tavallod",
+    "تک‌منبع": "takmanba",
+    "جامپر": "jumper",
+    "جایی": "jayi",
+    "جرم‌گیری": "jarmgiri",
+    "حافظه": "hafeze",
+    "حالته": "halate",
+    "حرکت": "harakat",
+    "حسگر": "sensor",
+    "حفاظت": "hefazat",
+    "حلقه": "halghe",
+    "خازن": "khazen",
+    "خانگی": "khanegi",
+    "خدمات": "khadamat",
+    "خرید": "kharid",
+    "خشک": "khoshk",
+    "خصوصی": "khostsi",
+    "خطی": "khati",
+    "خمیر": "khamir",
+    "خوب": "khub",
+    "خودرو": "khodro",
+    "خون": "khun",
+    "خیابان": "khiyaban",
+    "دارد": "dare",
+    "دارلینگتون": "darlingtone",
+    "دارم": "daram",
+    "داروخانه": "darukhane",
+    "داروی": "daruye",
+    "دانشگاه": "daneshgah",
+    "در": "dar",
+    "درایور": "driver",
+    "درجه": "daraje",
+    "دریایی": "daryayi",
+    "دما": "dama",
+    "دنبال": "donbale",
+    "دندان": "dandan",
+    "دندانپزشکی": "dandanpezeshki",
+    "دو": "do",
+    "دیود": "diod",
+    "دیکودر": "decoder",
+    "رابط": "rabet",
+    "رادیال": "radial",
+    "رستوران": "restoran",
+    "رطوبت": "rotubat",
+    "رله": "rele",
+    "رنگ": "rang",
+    "رهن": "rahn",
+    "روغن‌کشی": "rowghankeshi",
+    "رول": "rol",
+    "رگولاتور": "regulator",
+    "زبان": "zaban",
+    "زرد": "zard",
+    "سالانه": "salane",
+    "سانتی‌متر": "santimeter",
+    "سبز": "sabz",
+    "سبوس‌دار": "saboosdar",
+    "سرد": "sard",
+    "سرمایه‌گذاری": "sarmayegozari",
+    "سرویس": "servis",
+    "سریال": "serial",
+    "سطح": "sath",
+    "سنتی": "sonnati",
+    "سوراخ‌دار": "surkhdar",
+    "سیم": "sim",
+    "سیگنال": "signal",
+    "شارژر": "charger",
+    "شتاب‌سنج": "shetabsanj",
+    "شمارنده": "shomarande",
+    "شمالی": "shomali",
+    "شنا": "shena",
+    "شهر": "shahr",
+    "شهرک": "shahrak",
+    "شیرینی": "shirini",
+    "شیشه‌ای": "shishei",
+    "صبحانه": "sobhane",
+    "صنعتی": "sanati",
+    "ضدآب": "zedab",
+    "ظرفشویی": "zarfshuyi",
+    "عصب‌کشی": "asabkeshi",
+    "عملیاتی": "amaliyati",
+    "عمومی": "omumi",
+    "عیب‌یابی": "eybyabi",
+    "عید": "eid",
+    "غذا": "ghaza",
+    "غذای": "ghazaye",
+    "غرب": "gharb",
+    "فروش": "forush",
+    "فشار": "feshar",
+    "فضای": "fazaye",
+    "فلاکس": "flux",
+    "فلش": "flash",
+    "فیوز": "fuse",
+    "قابل": "ghabel",
+    "قطعه": "ghatee",
+    "قلب": "ghalb",
+    "قلع": "ghal",
+    "قهوه": "ghahve",
+    "قوطی": "ghuti",
+    "لباسشویی": "lebasshuyi",
+    "لحیم": "lahim",
+    "لوازم": "lavazem",
+    "لیتیوم": "lithium",
+    "ماسفت": "mosfet",
+    "ماشین": "mashin",
+    "مانیکور": "manicure",
+    "ماژول": "module",
+    "مبدل": "mobaddel",
+    "محله": "mahalle",
+    "محوری": "mehvari",
+    "محیط": "mohit",
+    "مربی": "morabi",
+    "مرکز": "markaz",
+    "مشاور": "moshayer",
+    "مشاوره": "moshayere",
+    "مشخصه": "moshakhkhas",
+    "مطب": "matab",
+    "مقاومت": "moghavemat",
+    "ملک": "melk",
+    "منطقی": "manteghi",
+    "مو": "mu",
+    "موتور": "motor",
+    "موسیقی": "musighi",
+    "مکمل": "mokammel",
+    "مگابیت": "megabit",
+    "مگاهرتز": "megahertz",
+    "میلی‌آمپر": "miliamper",
+    "میلی‌متر": "milimeter",
+    "میلی‌هانری": "milihenry",
+    "مینی": "mini",
+    "میکاپ": "makeup",
+    "میکروفاراد": "microfarad",
+    "میکروهانری": "microhenry",
+    "میکروکنترلر": "microcontroller",
+    "می‌توانم": "mitoonam",
+    "می‌دهد": "mide",
+    "می‌شود": "mishe",
+    "ناحیه": "nahiye",
+    "نان": "nan",
+    "نزدیک": "nazdik",
+    "نسخه": "noskhe",
+    "نقطه‌ای": "noghtei",
+    "نمایشگر": "namayeshgar",
+    "نوار": "navar",
+    "نورانی": "nurani",
+    "نوشیدنی": "nushidani",
+    "نیاز": "niyaz",
+    "هدر": "header",
+    "هستم": "hastam",
+    "هوا": "hava",
+    "هوازی": "havazi",
+    "هویه": "hoye",
+    "و": "va",
+    "وات": "vat",
+    "ورزشی": "varzeshi",
+    "ولت": "volt",
+    "ولتاژ": "voltage",
+    "ویزیت": "vizit",
+    "پانسمان": "panseman",
+    "پاور": "power",
+    "پزشک": "pezeshk",
+    "پوست": "pust",
+    "پیدا": "peyda",
+    "پین": "pin",
+    "پین‌دار": "pindar",
+    "چهار": "chahar",
+    "چکاپ": "checkup",
+    "کار": "kar",
+    "کافه": "kafe",
+    "کالای": "kalaye",
+    "کاناله": "kanale",
+    "کانکتور": "connector",
+    "کاهنده": "kahende",
+    "کباب": "kabab",
+    "کجا": "koja",
+    "کد": "kod",
+    "کدام": "kodam",
+    "کراتین": "keratin",
+    "کریستال": "crystal",
+    "کلاس": "kelas",
+    "کلاسیک": "classic",
+    "کلید": "kelid",
+    "کم‌افت": "kamof",
+    "کنترل": "control",
+    "کنم": "konam",
+    "کنکور": "konkoor",
+    "که": "ke",
+    "کولر": "cooler",
+    "کوچک": "kuchak",
+    "کوی": "kuy",
+    "کیفیت": "keyfiat",
+    "کیلو": "kilo",
+    "کیلوهرتز": "kilohertz",
+    "کیک": "cake",
+    "گازی": "gazi",
+    "گرمی": "garmi",
+    "گلستان": "golestan",
+    "گیاهی": "giyahi",
+    "گیگاهرتز": "gigahertz",
+    "یخچال": "yakhchal",
+    "یوگا": "yoga",
+    "یک": "yek",
+    "یکسوساز": "yeksusaz",
+}
+
+
+def _translit_char(char: str) -> str:
+    mapping = {
+        "ا": "a",
+        "آ": "a",
+        "ب": "b",
+        "پ": "p",
+        "ت": "t",
+        "ث": "s",
+        "ج": "j",
+        "چ": "ch",
+        "ح": "h",
+        "خ": "kh",
+        "د": "d",
+        "ذ": "z",
+        "ر": "r",
+        "ز": "z",
+        "ژ": "zh",
+        "س": "s",
+        "ش": "sh",
+        "ص": "s",
+        "ض": "z",
+        "ط": "t",
+        "ظ": "z",
+        "ع": "a",
+        "غ": "gh",
+        "ف": "f",
+        "ق": "gh",
+        "ک": "k",
+        "گ": "g",
+        "ل": "l",
+        "م": "m",
+        "ن": "n",
+        "و": "v",
+        "ه": "h",
+        "ی": "i",
+        "ء": "",
+        "ئ": "i",
+        "أ": "a",
+        "إ": "e",
+        "ؤ": "o",
+        "ۀ": "e",
+        "ة": "e",
+        "\u200c": "",
+    }
+    return mapping.get(char, "")
+
+
+_PERSIAN_LETTERS = "\u0621-\u063a\u0641-\u064a\u0671-\u06d3"
+_PERSIAN_TOKEN_RE = re.compile(rf"[{_PERSIAN_LETTERS}\u200c]+")
+
+
+def to_finglish(query: str) -> str:
+    """Transliterate Persian words to Latin Finglish, keeping codes and digits."""
+    persian_digits = "۰۱۲۳۴۵۶۷۸۹"
+    ascii_digits = "0123456789"
+    digit_table = str.maketrans(
+        {**{p: a for p, a in zip(persian_digits, ascii_digits)}, "؟": "?", "،": ","}
+    )
+    query = query.translate(digit_table)
+    token_re = re.compile(rf"[{_PERSIAN_LETTERS}\u200c]+|[A-Za-z0-9][A-Za-z0-9._+-]*|.")
+    pieces: list[str] = []
+    for token in token_re.findall(query):
+        if _PERSIAN_TOKEN_RE.fullmatch(token):
+            if token in FINGLISH:
+                pieces.append(FINGLISH[token])
+            else:
+                pieces.append("".join(_translit_char(ch) for ch in token))
+        else:
+            pieces.append(token)
+    return "".join(pieces)
+
+
+def to_colloquial(query: str) -> str:
+    """Rewrite formal query phrasing into conversational Persian."""
+    result = query
+    result = re.sub(
+        r"^دنبال جایی در (.+) برای (.+) هستم$",
+        r"توی \1 یه جایی برای \2 می‌خوام",
+        result,
+    )
+    result = re.sub(
+        r"^دنبال (.+) در (.+) هستم$",
+        r"توی \2 یه \1 می‌خوام",
+        result,
+    )
+    result = re.sub(
+        r"^دنبال (.+) هستم$",
+        r"یه \1 می‌خوام",
+        result,
+    )
+    result = re.sub(r"^خرید (.+)$", r"می‌خوام \1 بخرم", result)
+    result = re.sub(
+        r"^نیاز به (.+) در (.+) دارم$",
+        r"توی \2 \1 لازم دارم",
+        result,
+    )
+    result = re.sub(
+        r"^کجا می‌توانم (.+) پیدا کنم؟$",
+        r"از کجا می‌تونم \1 پیدا کنم؟",
+        result,
+    )
+    result = re.sub(r"^کدام (.+) دارد؟$", r"کدوم \1 داره؟", result)
+    result = result.replace(" در ", " توی ")
+    result = result.replace("بسته‌بندی", "بسته")
+    result = result.replace("می‌دهد", "می‌ده")
+    result = result.replace("می‌شود", "می‌شه")
+    result = result.replace("دارد", "داره")
+    if result == query:
+        result = "یه " + query
+    return result
+
+
+def to_typo(query: str) -> str:
+    """Introduce one deterministic Persian-script typo into a query."""
+    words = list(re.finditer(rf"[{_PERSIAN_LETTERS}]{{4,}}", query))
+    if not words:
+        words = list(re.finditer(rf"[{_PERSIAN_LETTERS}]+", query))
+    if not words:
+        return query + "?"
+    digest = hashlib.sha256(query.encode("utf-8")).digest()
+    pick = digest[0] % len(words)
+    match = words[pick]
+    word = match.group(0)
+    letters = list(word)
+    position = 1 + (digest[1] % (len(letters) - 2)) if len(letters) > 2 else 0
+    mode = digest[2] % 3
+    if mode == 0 and len(letters) > 3:
+        del letters[position]
+    elif mode == 1 and len(letters) > 3:
+        other = min(position + 1, len(letters) - 1)
+        letters[position], letters[other] = letters[other], letters[position]
+    else:
+        substitute = {"ی": "ي", "ک": "ك"}
+        replaced = False
+        for index, letter in enumerate(letters):
+            if letter in substitute:
+                letters[index] = substitute[letter]
+                replaced = True
+                break
+        if not replaced:
+            letters.insert(position, letters[position])
+    typo_word = "".join(letters)
+    if typo_word == word:
+        typo_word = word + word[-1]
+    return query[: match.start()] + typo_word + query[match.end() :]
+
+
+def to_zwnj(query: str) -> str:
+    """Vary half-space usage: space/delete existing ZWNJ or join two words."""
+    if "\u200c" in query:
+        parts = query.split("\u200c")
+        result = parts[0]
+        for index, part in enumerate(parts[1:]):
+            result += (" " if index % 2 == 0 else "") + part
+        return result
+    paired = re.search(rf"([{_PERSIAN_LETTERS}]+) ([{_PERSIAN_LETTERS}]+)", query)
+    if paired:
+        start, end = paired.span()
+        return (
+            query[:start] + paired.group(1) + "\u200c" + paired.group(2) + query[end:]
+        )
+    longest = max(
+        re.finditer(rf"[{_PERSIAN_LETTERS}]{{2,}}", query),
+        key=lambda m: len(m.group(0)),
+        default=None,
+    )
+    if longest:
+        word = longest.group(0)
+        middle = len(word) // 2
+        return (
+            query[: longest.start()]
+            + word[:middle]
+            + "\u200c"
+            + word[middle:]
+            + query[longest.end() :]
+        )
+    return query
+
+
 NEIGHBORHOODS = (
     "مرکز شهر",
     "خیابان امام",
@@ -582,7 +1024,44 @@ def assign_splits(
     return questions
 
 
-def build_all() -> tuple[dict[str, Any], dict[str, Any]]:
+def build_variants(questions: list[dict[str, Any]]) -> dict[str, Any]:
+    transforms = {
+        "formal": lambda query: query,
+        "colloquial": to_colloquial,
+        "finglish": to_finglish,
+        "typo": to_typo,
+        "zwnj": to_zwnj,
+    }
+    variants: list[dict[str, Any]] = []
+    for question in questions:
+        for style in VARIANT_STYLES:
+            query = transforms[style](question["query"])
+            variants.append(
+                {
+                    "id": f"{question['id']}-{style}",
+                    "base_id": question["id"],
+                    "domain": question["domain"],
+                    "split": question["split"],
+                    "style": style,
+                    "query": query,
+                    "gold": question["gold"],
+                }
+            )
+    return {
+        "version": 1,
+        "description": (
+            "Surface-form variants of the synthetic retrieval question set: "
+            "formal (base query), colloquial, Finglish, one Persian typo and "
+            "ZWNJ/spacing variation. Gold results and split match the base."
+        ),
+        "base_file": "benchmarks/data/retrieval_questions.json",
+        "styles": list(VARIANT_STYLES),
+        "count": len(variants),
+        "variants": variants,
+    }
+
+
+def build_all() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     rows = generate_rows()
     meta = _catalogue_meta(rows)
     listings = build_business_listings()
@@ -616,11 +1095,11 @@ def build_all() -> tuple[dict[str, Any], dict[str, Any]]:
         "count": len(listings),
         "listings": listings,
     }
-    return question_set, listings_file
+    return question_set, listings_file, build_variants(questions)
 
 
 def main() -> None:
-    question_set, listings_file = build_all()
+    question_set, listings_file, variant_set = build_all()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     QUESTIONS_PATH.write_text(
         json.dumps(question_set, ensure_ascii=False, indent=2) + "\n",
@@ -630,12 +1109,21 @@ def main() -> None:
         json.dumps(listings_file, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    VARIANTS_PATH.write_text(
+        json.dumps(variant_set, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
     print(
         json.dumps(
             {
                 "questions": len(question_set["questions"]),
                 "listings": len(listings_file["listings"]),
-                "outputs": [str(QUESTIONS_PATH), str(LISTINGS_PATH)],
+                "variants": len(variant_set["variants"]),
+                "outputs": [
+                    str(QUESTIONS_PATH),
+                    str(LISTINGS_PATH),
+                    str(VARIANTS_PATH),
+                ],
             },
             ensure_ascii=False,
         )

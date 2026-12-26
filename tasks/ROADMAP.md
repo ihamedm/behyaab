@@ -36,7 +36,7 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 
 ## Phase 4 · Persian retrieval quality (~36 h)
 - [x] P4.1 Question set (200+) with gold results for parts and business listings; dev/test split. (benchmarks/generate_question_set.py deterministic; benchmarks/data/retrieval_questions.json 240 questions: 120 parts + 120 business_listings, 60 dev/60 test per domain, unique queries, binary gold item external_ids/listings ids; benchmarks/data/business_listings.json 180 synthetic listings across 12 categories; tests/test_question_set.py 3 tests; suite 112 passed against pgvector; ruff check/format clean)
-- [ ] P4.2 Variants: formal, colloquial, Finglish, typo, ZWNJ.
+- [x] P4.2 Variants: formal, colloquial, Finglish, typo, ZWNJ. (benchmarks/generate_question_set.py emits benchmarks/data/retrieval_variants.json: 1,200 variants = 240 base questions x 5 styles formal/colloquial/finglish/typo/zwnj preserving domain/split/gold; deterministic transforms for conversational phrasing, Latin transliteration, single Persian typo, ZWNJ/spacing; tests/test_question_variants.py 2 tests; suite 114 passed against pgvector; ruff check/format clean)
 - [ ] P4.3 One-command report: Recall@k, MRR, nDCG, latency; smoke set in CI.
 - [ ] P4.4 Compare embedding models.
 - [ ] P4.5 Compare lexical methods and fusion weights.

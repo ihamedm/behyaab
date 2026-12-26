@@ -211,3 +211,10 @@ Not finished: none for P4.1. P4.2-P4.4 remain Ready.
 Next step: P4.2 add formal/colloquial/Finglish/typo/ZWNJ variants to question set.
 Problems: none.
 Commits: feat(bench): add 240-question Persian retrieval set with dev/test split [P4.1].
+
+## 2026-12-26 10:00 · opencode/deepseek-v4.1-flash-free · P4.2
+Did: added surface-form variants to generator and generated benchmarks/data/retrieval_variants.json: 1,200 variants (5 styles x 240 base questions) with same domain/split/gold. Styles: formal (base query), colloquial (conversational rewrite), finglish (Persian-to-Latin transliteration dictionary + fallback preserving codes/digits), typo (deterministic single Persian spelling/character typo), zwnj (half-space to space/delete or two words joined with ZWNJ). Documented in benchmarks/README.md; tests/test_question_variants.py 2 tests; suite 114 passed against pgvector; ruff check/format clean.
+Not finished: none for P4.2. P4.3-P4.5 Ready.
+Next step: P4.3 one-command retrieval report with Recall@k/MRR/nDCG/latency and CI smoke set.
+Problems: none.
+Commits: feat(bench): add surface-form query variants [P4.2].
