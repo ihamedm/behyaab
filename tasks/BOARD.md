@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.2] Local model adapter and benchmark on the reference machine. · QwenWork · 2026-12-26 17:14 · main · Next step: add LocalGenerator adapter/config for local OpenAI-compatible servers (Ollama/llama.cpp) with tests + benchmark script; real local-model benchmark depends on available model/CPU resources.
 
 ## Ready
-- [P5.2] Local model adapter and benchmark on the reference machine.
 - [P5.3] Fallback chain: cloud, local, results-only. Done when: tests simulate timeout and outage.
 - [P5.4] Cited, streaming answers and "I don't know".
 
