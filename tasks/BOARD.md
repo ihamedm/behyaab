@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P4.6] Reranker: quality vs CPU latency. · QwenWork · 2026-12-26 11:46 · main · Next step: inspect fastembed cross-encoder reranker options, add a reranker stage to hybrid search and measure quality vs CPU latency on the Phase 4 benchmark.
 
 ## Ready
-- [P4.6] Reranker: quality vs CPU latency.
 - [P4.7] Query rewriting, synonym and alias dictionary.
 - [P4.8] Set defaults and publish the benchmark and technical report.
 
