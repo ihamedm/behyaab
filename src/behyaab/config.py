@@ -12,6 +12,13 @@ def _bool(name: str, default: bool = False) -> bool:
     return value.lower() in ("1", "true", "yes")
 
 
+def _float(name: str, default: float) -> float:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return float(value)
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "behyaab"
@@ -25,6 +32,11 @@ class Settings:
     reranker_model: str = "BAAI/bge-reranker-v2-m3-int8"
     reranker_cache_dir: str = ""
     query_dictionary_path: str = ""
+    cloud_llm_enabled: bool = True
+    cloud_llm_base_url: str = ""
+    cloud_llm_api_key: str = ""
+    cloud_llm_model: str = ""
+    cloud_llm_timeout_seconds: float = 30.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -52,6 +64,11 @@ class Settings:
                 str(Path.home() / ".cache" / "behyaab" / "rerankers"),
             ),
             query_dictionary_path=os.environ.get("BEHYAAB_QUERY_DICTIONARY", ""),
+            cloud_llm_enabled=_bool("BEHYAAB_CLOUD_LLM_ENABLED", True),
+            cloud_llm_base_url=os.environ.get("BEHYAAB_CLOUD_LLM_BASE_URL", ""),
+            cloud_llm_api_key=os.environ.get("BEHYAAB_CLOUD_LLM_API_KEY", ""),
+            cloud_llm_model=os.environ.get("BEHYAAB_CLOUD_LLM_MODEL", ""),
+            cloud_llm_timeout_seconds=_float("BEHYAAB_CLOUD_LLM_TIMEOUT_SECONDS", 30.0),
         )
 
 

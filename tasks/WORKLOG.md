@@ -270,3 +270,11 @@ Not finished: external announcement/publication of the report on a separate plat
 Next step: P5.1 generation interface and OpenAI-compatible cloud provider.
 Problems: host load average 90-115 made the full suite take ~5 min; no persistent test container, used behyaab_api container /tmp/p4 copy.
 Commits: chore(board): start P4.8 (6725edd); this commit (feat(search): set Phase 4 defaults and add technical report [P4.8]).
+
+
+## 2026-12-26 17:12 · QwenWork · P5.1
+Did: started Phase 5. Added src/behyaab/generation.py with Generator protocol (provider, model_id, generate(messages, max_tokens, temperature) -> GenerationResult), ChatMessage (system/user/assistant), GenerationResult (text, model, optional token usage, finish_reason), GenerationError, and OpenAICompatibleGenerator using stdlib urllib to POST {base_url}/chat/completions (no duplicate suffix), optional Authorization Bearer header, temperature/max_tokens, response parsing, timeout handling (urllib/socket errors wrapped), HTTP error sanitization that redacts API key, invalid JSON/malformed response errors, input validation. Added config fields cloud_llm_enabled/base_url/api_key/model/timeout_seconds read from BEHYAAB_CLOUD_LLM_* env with _float helper, cloud_generation_configured() and create_cloud_generator() (returns None when disabled/unconfigured). Docs: docs/GENERATION.md (interface, config table, example, safety) and README en/fa link. Tests: tests/test_generation.py 13 tests using a local ThreadingHTTPServer fake API (request path/headers/body, response fields, endpoint detection, sanitized HTTP/network/timeout errors, malformed responses, validation, settings/env). Full suite 154 passed against pgvector; ruff check/format clean. Pulled P5.4 into Ready.
+Not finished: no public answer endpoint/streaming/citations yet (P5.2-P5.4); no real cloud provider call (no key/account on this machine; fake HTTP server tests cover protocol); no local adapter yet.
+Next step: P5.2 local model adapter (check resource needs; local LLM benchmark may exceed this low-end host) or P5.3 fallback chain with fake/cloud/local providers and timeout/outage tests.
+Problems: none.
+Commits: chore(board): start P5.1 (46acc7b); this commit (feat(generation): add OpenAI-compatible cloud provider and generator interface [P5.1]).

@@ -33,7 +33,7 @@ v0.1 released: data core, search API, and the electronics-shop seller demo. See 
 
 This repository is developed with AI agents under a kanban protocol defined in `AGENTS.md`. Task board: `tasks/BOARD.md`, history: `tasks/WORKLOG.md`.
 
-API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`. Interactive Swagger UI: `http://localhost:8000/docs`.
+API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`. Generation providers: `docs/GENERATION.md`. Interactive Swagger UI: `http://localhost:8000/docs`.
 
 ## License
 
@@ -61,7 +61,7 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 
 نسخه ۰٫۱ منتشر شد: هستهٔ داده، API جست‌وجو و دموی فروشندهٔ فروشگاه قطعات. یادداشت انتشار و راه‌اندازی سریع: `docs/RELEASE_v0.1.md` · کیفیت بازیابی فاز ۴: گزارش فنی `docs/TECHNICAL_REPORT.md` و بنچمارک‌ها `benchmarks/README.md` · نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
 
-مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`. رابط Swagger: `http://localhost:8000/docs`.
+مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`. ارائه‌دهندگان تولید متن: `docs/GENERATION.md`. رابط Swagger: `http://localhost:8000/docs`.
 
 ## مجوز
 

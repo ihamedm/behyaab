@@ -1,0 +1,84 @@
+# Generation providers
+
+Behyaab's search works without a generation provider. Generation is a
+separate, optional module (`src/behyaab/generation.py`) that turns a
+conversation into one assistant reply. Phase 5 builds the answer layer on top
+of it: the OpenAI-compatible cloud adapter (P5.1), a local adapter (P5.2),
+the fallback chain (P5.3), and cited streaming answers (P5.4).
+
+## Interface
+
+```python
+from behyaab.generation import ChatMessage, GenerationResult, Generator
+
+class Generator(Protocol):
+    provider: str
+    model_id: str
+    def generate(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> GenerationResult: ...
+```
+
+- `ChatMessage(role, content)` supports the `system`, `user` and `assistant`
+  roles.
+- `GenerationResult` carries `text`, `model`, optional `prompt_tokens`,
+  `completion_tokens`, `total_tokens` and `finish_reason` (used later for token
+  and cost logging).
+- Failures raise `GenerationError`; callers such as the P5.3 fallback chain can
+  catch it and move to the next provider.
+
+## OpenAI-compatible cloud provider
+
+`OpenAICompatibleGenerator` calls `POST {base_url}/chat/completions` (the
+`/chat/completions` suffix is not duplicated if already present) using only
+the Python standard library. It sends `model`, `messages`, `temperature` and
+optional `max_tokens`, and parses `choices[0].message.content`, `model`,
+`finish_reason` and `usage` from the response. The `Authorization` header is
+included only when an API key is set, so local OpenAI-compatible servers that
+do not need a key also work.
+
+Configuration is read from environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BEHYAAB_CLOUD_LLM_ENABLED` | `true` | Set `false` to disable sending queries to a cloud provider. |
+| `BEHYAAB_CLOUD_LLM_BASE_URL` | empty | OpenAI-compatible API base, e.g. `https://api.openai.com/v1`. |
+| `BEHYAAB_CLOUD_LLM_API_KEY` | empty | Bearer token for the cloud provider. |
+| `BEHYAAB_CLOUD_LLM_MODEL` | empty | Provider model name, e.g. `gpt-4o-mini`. |
+| `BEHYAAB_CLOUD_LLM_TIMEOUT_SECONDS` | `30` | Per-request timeout in seconds. |
+
+`create_cloud_generator()` returns `None` when the provider is disabled or
+missing `base_url`/`model`; `cloud_generation_configured()` reports the same
+state. Raw queries are sent to the configured cloud provider only when the
+provider is enabled and configured.
+
+## Example
+
+```python
+from behyaab.generation import ChatMessage, create_cloud_generator
+
+generator = create_cloud_generator()
+if generator is not None:
+    result = generator.generate(
+        [
+            ChatMessage("system", "فقط از متن داده‌شده پاسخ بده."),
+            ChatMessage("user", "رگولاتور پنج ولت چه مدل‌هایی دارد؟"),
+        ],
+        max_tokens=256,
+    )
+    print(result.text)
+```
+
+## Safety
+
+- API keys are never logged and are redacted from provider error messages.
+- HTTP status errors, timeouts, network errors, invalid JSON and malformed
+  responses all raise `GenerationError` with a short, sanitized message.
+- Restricted fields never enter generation prompts: retrieval filters them on
+  the server before results are passed to any model.
+- Answer prompts must instruct the model that prices, stock and shelf codes
+  come from retrieved database fields, never from the model's own generation.
