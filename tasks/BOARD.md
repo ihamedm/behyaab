@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P6.2] Collections, field mapping, imports, job status. · opencode/deepseek-v4.1-flash-free · 2026-12-26 21:42 · main · Next step: add dashboard collections pages, field mapping editing, CSV/XLSX upload+import and job status views
 
 ## Ready
-- [P6.2] Collections, field mapping, imports, job status.
 - [P6.3] Model providers with encrypted keys and fallback order.
 - [P6.4] Search and chat playground.
 
