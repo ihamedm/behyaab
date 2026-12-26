@@ -178,7 +178,9 @@ _WIDGET_PAGE = """<!doctype html>
   var busy = false;
 
   function toFa(value) {
-    return String(value).translate("0123456789", "۰۱۲۳۴۵۶۷۸۹");
+    return String(value).replace(/[0-9]/g, function (digit) {
+      return "۰۱۲۳۴۵۶۷۸۹"[Number(digit)];
+    });
   }
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -325,6 +327,7 @@ _WIDGET_PAGE = """<!doctype html>
         input.value = "";
       }
     } catch (err) {
+      console.error(err);
       statusEl.textContent = "";
       showError("خطا در ارتباط با سرور.");
     } finally {
