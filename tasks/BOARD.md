@@ -2,6 +2,7 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P3.6] Release v0.1, demo video, first post · opencode/deepseek-v4.1-flash-free · 2026-12-26 08:27 · main · Next step: prepare v0.1 release notes and tag, record seller demo video, draft first post
 
 ## Ready
 
