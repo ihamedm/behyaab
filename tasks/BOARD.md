@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P4.8] Set defaults and publish the benchmark and technical report. · QwenWork · 2026-12-26 16:41 · main · Next step: apply measured defaults (hybrid RRF vector 1x lexical 2x, rewrite on, reranker off, e5-small), write docs/TECHNICAL_REPORT.md with P4.1-P4.7 tables and link from README/benchmarks, update tests/docs, commit and publish.
 
 ## Ready
-- [P4.8] Set defaults and publish the benchmark and technical report.
 
 ## Review (waiting for owner)
 
