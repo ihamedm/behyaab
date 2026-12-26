@@ -275,6 +275,51 @@ PYTHONPATH=src python benchmarks/benchmark_local_generation.py \
 local-model benchmark on the reference machine is pending a machine with a
 local model installed; it was not run on the 2-core host used for Phase 4.
 
+### Answer faithfulness and refusal evaluation (P5.6)
+
+`data/answer_eval_cases.json` contains 24 synthetic Persian cases (12
+answerable with expected source IDs, 12 unanswerable: 6 with no sources and 6
+with unrelated sources; 12 `dev` and 12 `test`). Each case has `id`, `split`,
+`kind`, `query`, `sources` (`external_id`, `score`, `fields`) and optional
+`expected_source_ids`.
+
+`evaluate_answers.py` runs the answer pipeline (`generate_answer`) over the
+cases and scores answers with deterministic offline checks:
+
+```bash
+# Configured cloud/local chain from BEHYAAB_*_LLM_* settings
+PYTHONPATH=src python benchmarks/evaluate_answers.py \
+  --output benchmarks/results/answer_eval_2026-12-26.json
+
+# Offline smoke run with a deterministic scripted provider
+PYTHONPATH=src python benchmarks/evaluate_answers.py --smoke
+
+# One split only
+PYTHONPATH=src python benchmarks/evaluate_answers.py --smoke --split test
+```
+
+The scorer (`src/behyaab/answer_eval.py`) is a lexical/numeric grounding
+heuristic, not a semantic judge. It reports:
+
+- `faithfulness`: cited sentences in `ok` answers whose numbers, Latin part
+  codes and at least one content word appear in the cited sources, divided by
+  all sentences in `ok` answers;
+- `citation_coverage` (sentences with a valid citation) and `citation_validity`
+  (citation markers resolving to a supplied source);
+- `answerable.false_refusal_rate` (answerable cases returned as
+  `i_dont_know`), `answerable.expected_source_cited_rate` and
+  `unanswerable.refusal_rate` (unanswerable cases returned as `i_dont_know`),
+  plus `results_only` counts and status accuracy.
+
+`--smoke` uses a deterministic scripted provider and exercises the full answer
+pipeline; it gives 24/24 correct statuses, 1.0 faithfulness, 1.0 citation
+coverage/validity, 0.0 false-refusal rate and 1.0 refusal rate. It runs in the
+test suite (and CI). No real cloud/local model was configured on the low-end
+host, so real-provider metrics are left for a machine with a model/API key.
+The 24 cases are intentionally small and synthetic: they cover citation
+format, Persian digits/thousands separators, part codes, empty sources and
+insufficient sources.
+
 ### Final defaults (P4.8)
 
 Shipped defaults after Phase 4: embedding `Xenova/multilingual-e5-small`

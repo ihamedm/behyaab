@@ -11,9 +11,11 @@ the fallback chain (P5.3), and cited streaming answers (P5.4).
 ```python
 from behyaab.generation import ChatMessage, GenerationResult, Generator
 
+
 class Generator(Protocol):
     provider: str
     model_id: str
+
     def generate(
         self,
         messages: Sequence[ChatMessage],
@@ -145,6 +147,18 @@ all providers fail. Conversations are persisted (`conversations` tables) and
 elliptical follow-ups such as «قیمتش چنده؟» are rewritten with the recent user
 question(s) using `rewrite.rewrite_follow_up`; restricted-key message history
 is hidden from public keys.
+
+## Faithfulness and refusal evaluation (P5.6)
+
+`benchmarks/evaluate_answers.py` runs the answer pipeline over 24 synthetic
+Persian cases (`benchmarks/data/answer_eval_cases.json`: answerable with
+sources, unanswerable with empty sources, and unanswerable with unrelated
+sources) and reports citation/fact-grounding and refusal metrics using the
+deterministic checks in `src/behyaab/answer_eval.py`. The default run uses the
+configured cloud/local chain; `--smoke` uses an offline scripted provider and
+needs no model. See `benchmarks/README.md` for the metrics, commands and
+current smoke numbers. The check is a lexical/numeric heuristic, not a
+semantic judge.
 
 ## Safety
 

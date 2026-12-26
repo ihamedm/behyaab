@@ -46,6 +46,7 @@ jobs:
       - run: uv run python benchmarks/retrieval_report.py --smoke
         env:
           BEHYAAB_TEST_DATABASE_URL: postgresql://behyaab:behyaab@localhost:5432/behyaab_test
+      - run: uv run python benchmarks/evaluate_answers.py --smoke
 
   build:
     runs-on: ubuntu-latest

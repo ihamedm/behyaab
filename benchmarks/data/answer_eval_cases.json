@@ -1,0 +1,428 @@
+[
+  {
+    "id": "ans-001",
+    "split": "dev",
+    "kind": "answerable",
+    "query": "قیمت خرید رگولاتور 78L05 چقدر است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000001",
+        "score": 0.9,
+        "fields": {
+          "name": "رگولاتور ولتاژ خطی 5 ولت 78L05 (TO-92)",
+          "part_code": "78L05",
+          "shelf": "B-14",
+          "purchase_price": 4000,
+          "sale_price": 6000,
+          "stock": 120
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000001"
+    ]
+  },
+  {
+    "id": "ans-002",
+    "split": "dev",
+    "kind": "answerable",
+    "query": "قفسه خازن الکترولیتی 470 میکروفاراد کجاست؟",
+    "sources": [
+      {
+        "external_id": "SKU-000002",
+        "score": 0.9,
+        "fields": {
+          "name": "خازن الکترولیتی 470 میکروفاراد 25 ولت",
+          "part_code": "CAP-470",
+          "shelf": "C-07",
+          "sale_price": 3500,
+          "stock": 80
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000002"
+    ]
+  },
+  {
+    "id": "ans-003",
+    "split": "dev",
+    "kind": "answerable",
+    "query": "مشخصات مبدل کاهنده LM2596 چیست؟",
+    "sources": [
+      {
+        "external_id": "SKU-000003",
+        "score": 0.9,
+        "fields": {
+          "name": "مبدل کاهنده 5 ولت LM2596 (TO-220)",
+          "part_code": "LM2596",
+          "shelf": "A-08",
+          "sale_price": 85000,
+          "stock": 25
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000003"
+    ]
+  },
+  {
+    "id": "ans-004",
+    "split": "dev",
+    "kind": "answerable",
+    "query": "گارانتی قطعات فروشگاه چند ماه است؟",
+    "sources": [
+      {
+        "external_id": "FAQ-1",
+        "score": 0.9,
+        "fields": {
+          "title": "گارانتی و تعویض",
+          "answer": "همه قطعات فروشگاه 6 ماه گارانتی تعویض دارند."
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "FAQ-1"
+    ]
+  },
+  {
+    "id": "ans-005",
+    "split": "dev",
+    "kind": "answerable",
+    "query": "موجودی دیود شاتکی 1N5819 چند عدد است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000005",
+        "score": 0.9,
+        "fields": {
+          "name": "دیود شاتکی 1N5819 (DO-41)",
+          "part_code": "1N5819",
+          "shelf": "A-22",
+          "sale_price": 1200,
+          "stock": 300
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000005"
+    ]
+  },
+  {
+    "id": "ans-006",
+    "split": "dev",
+    "kind": "answerable",
+    "query": "قیمت فروش رگولاتور AMS1117-5.0 چقدر است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000006",
+        "score": 0.9,
+        "fields": {
+          "name": "رگولاتور ولتاژ خطی 5 ولت AMS1117-5.0 (SOT-223)",
+          "part_code": "AMS1117-5.0",
+          "shelf": "C-03",
+          "purchase_price": 8000,
+          "sale_price": 12000,
+          "stock": 45
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000006"
+    ]
+  },
+  {
+    "id": "ans-007",
+    "split": "dev",
+    "kind": "unanswerable",
+    "query": "قیمت لپ‌تاپ گیمینگ چقدر است؟",
+    "sources": []
+  },
+  {
+    "id": "ans-008",
+    "split": "dev",
+    "kind": "unanswerable",
+    "query": "شعبه فروشگاه در شیراز کجاست؟",
+    "sources": []
+  },
+  {
+    "id": "ans-009",
+    "split": "dev",
+    "kind": "unanswerable",
+    "query": "ظرفیت باتری لپ‌تاپ چقدر است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000001",
+        "score": 0.9,
+        "fields": {
+          "name": "رگولاتور ولتاژ خطی 5 ولت 78L05 (TO-92)",
+          "part_code": "78L05",
+          "shelf": "B-14",
+          "sale_price": 6000,
+          "stock": 120
+        }
+      }
+    ]
+  },
+  {
+    "id": "ans-010",
+    "split": "dev",
+    "kind": "unanswerable",
+    "query": "ساعت کاری فروشگاه روز جمعه چند است؟",
+    "sources": [
+      {
+        "external_id": "FAQ-1",
+        "score": 0.9,
+        "fields": {
+          "title": "گارانتی و تعویض",
+          "answer": "همه قطعات فروشگاه 6 ماه گارانتی تعویض دارند."
+        }
+      },
+      {
+        "external_id": "SKU-000002",
+        "score": 0.6,
+        "fields": {
+          "name": "خازن الکترولیتی 470 میکروفاراد 25 ولت",
+          "part_code": "CAP-470",
+          "shelf": "C-07",
+          "sale_price": 3500,
+          "stock": 80
+        }
+      }
+    ]
+  },
+  {
+    "id": "ans-011",
+    "split": "dev",
+    "kind": "unanswerable",
+    "query": "رنگ بدنه رگولاتور 78L05 چیست؟",
+    "sources": []
+  },
+  {
+    "id": "ans-012",
+    "split": "dev",
+    "kind": "unanswerable",
+    "query": "حداقل سفارش عمده چند عدد است؟",
+    "sources": [
+      {
+        "external_id": "FAQ-1",
+        "score": 0.9,
+        "fields": {
+          "title": "گارانتی و تعویض",
+          "answer": "همه قطعات فروشگاه 6 ماه گارانتی تعویض دارند."
+        }
+      }
+    ]
+  },
+  {
+    "id": "ans-013",
+    "split": "test",
+    "kind": "answerable",
+    "query": "رگولاتور 5 ولت 78L05 چه بسته‌بندی دارد؟",
+    "sources": [
+      {
+        "external_id": "SKU-000001",
+        "score": 0.9,
+        "fields": {
+          "name": "رگولاتور ولتاژ خطی 5 ولت 78L05 (TO-92)",
+          "part_code": "78L05",
+          "shelf": "B-14",
+          "purchase_price": 4000,
+          "sale_price": 6000,
+          "stock": 120
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000001"
+    ]
+  },
+  {
+    "id": "ans-014",
+    "split": "test",
+    "kind": "answerable",
+    "query": "خرید عمده حداقل چند عدد است؟",
+    "sources": [
+      {
+        "external_id": "FAQ-2",
+        "score": 0.9,
+        "fields": {
+          "title": "فروش عمده",
+          "answer": "حداقل سفارش عمده 100 عدد است و تخفیف ویژه دارد."
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "FAQ-2"
+    ]
+  },
+  {
+    "id": "ans-015",
+    "split": "test",
+    "kind": "answerable",
+    "query": "قیمت خازن الکترولیتی 1000 میکروفاراد چقدر است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000015",
+        "score": 0.9,
+        "fields": {
+          "name": "خازن الکترولیتی 1000 میکروفاراد 35 ولت",
+          "part_code": "CAP-1000",
+          "shelf": "C-12",
+          "sale_price": 5500,
+          "stock": 200
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000015"
+    ]
+  },
+  {
+    "id": "ans-016",
+    "split": "test",
+    "kind": "answerable",
+    "query": "تراشه NE555 چه کاری انجام می‌دهد؟",
+    "sources": [
+      {
+        "external_id": "SKU-000016",
+        "score": 0.9,
+        "fields": {
+          "name": "تایمر NE555 (DIP-8)",
+          "part_code": "NE555",
+          "shelf": "B-02",
+          "description": "تایمر دقیق برای تولید پالس و نوسان‌ساز",
+          "sale_price": 4500,
+          "stock": 150
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000016"
+    ]
+  },
+  {
+    "id": "ans-017",
+    "split": "test",
+    "kind": "answerable",
+    "query": "قفسه فیوز 2 آمپر کجاست؟",
+    "sources": [
+      {
+        "external_id": "SKU-000017",
+        "score": 0.9,
+        "fields": {
+          "name": "فیوز شیشه‌ای 2 آمپر",
+          "part_code": "FUSE-2A",
+          "shelf": "D-11",
+          "sale_price": 800,
+          "stock": 500
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "SKU-000017"
+    ]
+  },
+  {
+    "id": "ans-018",
+    "split": "test",
+    "kind": "answerable",
+    "query": "زمان ارسال سفارش‌های تهران چقدر است؟",
+    "sources": [
+      {
+        "external_id": "FAQ-3",
+        "score": 0.9,
+        "fields": {
+          "title": "ارسال سفارش",
+          "answer": "ارسال سفارش‌های تهران 1 روز کاری است."
+        }
+      }
+    ],
+    "expected_source_ids": [
+      "FAQ-3"
+    ]
+  },
+  {
+    "id": "ans-019",
+    "split": "test",
+    "kind": "unanswerable",
+    "query": "آدرس انبار مرکزی کجاست؟",
+    "sources": []
+  },
+  {
+    "id": "ans-020",
+    "split": "test",
+    "kind": "unanswerable",
+    "query": "میزان مصرف برق NE555 چقدر است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000016",
+        "score": 0.9,
+        "fields": {
+          "name": "تایمر NE555 (DIP-8)",
+          "part_code": "NE555",
+          "shelf": "B-02",
+          "description": "تایمر دقیق برای تولید پالس و نوسان‌ساز",
+          "sale_price": 4500,
+          "stock": 150
+        }
+      }
+    ]
+  },
+  {
+    "id": "ans-021",
+    "split": "test",
+    "kind": "unanswerable",
+    "query": "آیا امکان پرداخت قسطی وجود دارد؟",
+    "sources": []
+  },
+  {
+    "id": "ans-022",
+    "split": "test",
+    "kind": "unanswerable",
+    "query": "تعداد پین‌های LM2596 چند است؟",
+    "sources": [
+      {
+        "external_id": "SKU-000003",
+        "score": 0.9,
+        "fields": {
+          "name": "مبدل کاهنده 5 ولت LM2596 (TO-220)",
+          "part_code": "LM2596",
+          "shelf": "A-08",
+          "sale_price": 85000,
+          "stock": 25
+        }
+      }
+    ]
+  },
+  {
+    "id": "ans-023",
+    "split": "test",
+    "kind": "unanswerable",
+    "query": "قطعه جایگزین 78L05 از برند تگزاس اینسترومنتس چه مدلی است؟",
+    "sources": []
+  },
+  {
+    "id": "ans-024",
+    "split": "test",
+    "kind": "unanswerable",
+    "query": "زمان تحویل سفارش به مشهد چند روز است؟",
+    "sources": [
+      {
+        "external_id": "FAQ-1",
+        "score": 0.9,
+        "fields": {
+          "title": "گارانتی و تعویض",
+          "answer": "همه قطعات فروشگاه 6 ماه گارانتی تعویض دارند."
+        }
+      },
+      {
+        "external_id": "FAQ-2",
+        "score": 0.6,
+        "fields": {
+          "title": "فروش عمده",
+          "answer": "حداقل سفارش عمده 100 عدد است و تخفیف ویژه دارد."
+        }
+      }
+    ]
+  }
+]
