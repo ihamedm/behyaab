@@ -176,6 +176,47 @@ def evaluate_reranked_cases(
     return per_case
 
 
+def select_cases(
+    cases: list[dict[str, Any]],
+    *,
+    style: str | None = None,
+    limit: int | None = None,
+) -> list[dict[str, Any]]:
+    """Filter by style and take a deterministic stratified subset.
+
+    Round-robin over (domain, split, style) groups keeps dev/test and surface
+    styles balanced, then the original question order is restored.
+    """
+    if style is not None:
+        cases = [case for case in cases if case["style"] == style]
+    if limit is None or limit >= len(cases):
+        if limit is not None and limit < 1:
+            raise ValueError("limit must be positive")
+        return cases
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for case in cases:
+        key = (case["domain"], case["split"], case["style"])
+        groups.setdefault(key, []).append(case)
+    selected: list[dict[str, Any]] = []
+    positions = dict.fromkeys(groups, 0)
+    keys = sorted(groups)
+    while len(selected) < limit:
+        added = False
+        for key in keys:
+            if len(selected) >= limit:
+                break
+            if positions[key] < len(groups[key]):
+                selected.append(groups[key][positions[key]])
+                positions[key] += 1
+                added = True
+        if not added:
+            break
+    order = {id(case): index for index, case in enumerate(cases)}
+    return sorted(selected, key=lambda case: order[id(case)])
+
+
 def run_comparison(
     *,
     database_url: str,
@@ -189,6 +230,8 @@ def run_comparison(
     reranker_model: str | None = None,
     reranker_cache_dir: str | Path | None = None,
     threads: int | None = None,
+    style: str | None = None,
+    limit: int | None = None,
     ks: tuple[int, ...] = DEFAULT_KS,
     baseline_weights: tuple[tuple[float, float], ...] = DEFAULT_BASELINE_WEIGHTS,
     rerank_weights: tuple[float, float] = DEFAULT_RERANK_WEIGHTS,
@@ -200,6 +243,7 @@ def run_comparison(
     cases = report.load_cases(
         variants=variants, split=split, smoke=smoke, domain=domain
     )
+    cases = select_cases(cases, style=style, limit=limit)
     if not cases:
         raise RuntimeError("no questions selected")
     needs_parts = not smoke and any(case["domain"] == "parts" for case in cases)
@@ -242,6 +286,10 @@ def run_comparison(
                 collections["parts"] = collection_id
                 workspace_ids.append(workspace_id)
             index_seconds = time.perf_counter() - index_start
+            print(
+                f"seeded {len(cases)} questions in {index_seconds:.1f}s",
+                flush=True,
+            )
 
             baseline_results = []
             for vector_weight, lexical_weight in baseline_weights:
@@ -255,6 +303,10 @@ def run_comparison(
                     vector_weight=vector_weight,
                     lexical_weight=lexical_weight,
                 )
+                print(
+                    f"baseline hybrid_{vector_weight:g}:{lexical_weight:g} done",
+                    flush=True,
+                )
                 baseline_results.append(
                     {
                         "name": f"hybrid_{vector_weight:g}:{lexical_weight:g}",
@@ -267,6 +319,7 @@ def run_comparison(
             rerank_results = []
             vector_weight, lexical_weight = rerank_weights
             for depth in candidates:
+                print(f"rerank top {depth} start", flush=True)
                 timed = TimedReranker(reranker)
                 per_case = evaluate_reranked_cases(
                     conn=conn,
@@ -279,6 +332,7 @@ def run_comparison(
                     lexical_weight=lexical_weight,
                     rerank_candidates=depth,
                 )
+                print(f"rerank top {depth} done", flush=True)
                 rerank_results.append(
                     {
                         "vector_weight": vector_weight,
@@ -306,6 +360,8 @@ def run_comparison(
         "domain": domain,
         "variants": variants,
         "smoke": smoke,
+        "style": style,
+        "limit": limit,
         "embedding_model": embedder.model_id,
         "embedding_dimensions": embedder.dimensions,
         "reranker_model": reranker.model_id,
@@ -340,7 +396,8 @@ def print_summary(comparison: dict[str, Any]) -> None:
     )
     print(
         f"domain={comparison['domain']} split={comparison['split']} "
-        f"variants={comparison['variants']} smoke={comparison['smoke']} "
+        f"variants={comparison['variants']} style={comparison['style']} "
+        f"limit={comparison['limit']} smoke={comparison['smoke']} "
         f"queries={comparison['dataset']['queries']} "
         f"embedding={comparison['embedding_model']} "
         f"reranker={comparison['reranker_model']}"
@@ -408,6 +465,18 @@ def main(argv: list[str] | None = None) -> None:
         default=DEFAULT_CANDIDATES,
         help="comma-separated rerank candidate depths (default 10,20)",
     )
+    parser.add_argument(
+        "--style",
+        choices=("base", "formal", "colloquial", "finglish", "typo", "zwnj"),
+        default=None,
+        help="only evaluate variants of this surface style",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="deterministic stratified subset size across domain/split/style",
+    )
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
     if not args.database_url:
@@ -425,6 +494,8 @@ def main(argv: list[str] | None = None) -> None:
         reranker_model=args.reranker_model,
         reranker_cache_dir=args.reranker_cache_dir,
         threads=args.threads,
+        style=args.style,
+        limit=args.limit,
     )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

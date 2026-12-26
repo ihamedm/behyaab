@@ -55,6 +55,8 @@ def test_smoke_comparison_cli_reports_baselines_and_rerank_and_cleans_up(tmp_pat
     assert result["embedding_model"] == "benchmark/smoke-hash-ngrams"
     assert result["reranker_model"] == "benchmark/smoke-overlap-reranker"
     assert result["onnx_threads"] is None
+    assert result["style"] is None
+    assert result["limit"] is None
     assert result["dataset"] == {
         "parts_items": 0,
         "business_listings": 180,
