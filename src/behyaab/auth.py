@@ -402,6 +402,8 @@ header {{ display: flex; justify-content: space-between; align-items: center; ga
 dl {{ display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 14px; }}
 dt {{ color: var(--muted); }}
 dd {{ overflow-wrap: anywhere; }}
+td {{ text-align: right; padding: 8px; border-bottom: 1px solid var(--line); }}
+tbody tr:last-child td {{ border-bottom: 0; }}
 </style>
 </head>
 <body>
@@ -492,7 +494,7 @@ def render_users_page(user: DashboardUser, users: list[DashboardUser]) -> str:
     rows = "".join(
         "<tr>"
         f"<td>{_esc(item.display_name)}</td>"
-        f'<td dir="ltr">{_esc(item.email)}</td>'
+        f'<td><span dir="ltr">{_esc(item.email)}</span></td>'
         f"<td>{_esc(ROLE_LABELS_FA.get(item.role, item.role))}</td>"
         "</tr>"
         for item in users
