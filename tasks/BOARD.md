@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P5.5] Conversation memory and follow-up rewriting. · QwenWork · 2026-12-26 18:01 · main · Next step: add conversations/messages migration + helpers, follow-up query rewriting with recent user history, wire conversation_id/history into /answer (streaming persistence, restricted-history filtering), docs and tests.
 
 ## Ready
-- [P5.5] Conversation memory and follow-up rewriting.
 - [P5.6] Faithfulness and refusal evaluation.
 - [P5.7] Token, cost and latency logging; spend limits. Release v0.2.
+- [P6.1] Login and roles.
 
 ## Review (waiting for owner)
 
