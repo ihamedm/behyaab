@@ -51,7 +51,9 @@ def fake_api():
                 time.sleep(state.delay)
             try:
                 self.send_response(state.status)
-                self.send_header("Content-Type", "application/json")
+                self.send_header(
+                    "Content-Type", getattr(state, "content_type", "application/json")
+                )
                 self.send_header("Content-Length", str(len(state.body)))
                 self.send_header("Connection", "close")
                 self.end_headers()
@@ -350,3 +352,61 @@ def test_settings_reads_local_llm_environment(monkeypatch):
     assert loaded.local_llm_api_key == "dummy"
     assert loaded.local_llm_model == "local-model"
     assert loaded.local_llm_timeout_seconds == 45.5
+
+
+def test_stream_yields_sse_deltas(fake_api):
+    state, base_url = fake_api
+    state.content_type = "text/event-stream"
+    sse = (
+        'data: {"choices":[{"delta":{"content":"سلام"}}]}\n\n'
+        'data: {"choices":[{"delta":{"content":" دنیا"}}]}\n\n'
+        'data: {"choices":[{"delta":{}}]}\n\n'
+        "data: [DONE]\n\n"
+    )
+    state.body = sse.encode()
+    generator = OpenAICompatibleGenerator(
+        base_url, model="gpt-test", api_key="sk-secret", timeout_seconds=5
+    )
+    chunks = list(
+        generator.stream([ChatMessage("user", "سلام")], max_tokens=16, temperature=0.1)
+    )
+    assert chunks == ["سلام", " دنیا"]
+    body = state.requests[-1]["body"]
+    assert body["stream"] is True
+    assert body["model"] == "gpt-test"
+    assert body["max_tokens"] == 16
+
+
+def test_stream_error_and_empty_stream_raise_sanitized_errors(fake_api):
+    state, base_url = fake_api
+    generator = OpenAICompatibleGenerator(
+        base_url,
+        model="gpt-test",
+        api_key="sk-secret",
+        timeout_seconds=5,
+    )
+
+    state.status = 500
+    state.body = b'{"error":{"message":"stream failed sk-secret"}}'
+    with pytest.raises(GenerationError, match="HTTP 500") as excinfo:
+        list(generator.stream([ChatMessage("user", "سلام")]))
+    assert "sk-secret" not in str(excinfo.value)
+
+    state.status = 200
+    state.body = b"data: [DONE]\n\n"
+    with pytest.raises(GenerationError, match="returned no text"):
+        list(generator.stream([ChatMessage("user", "سلام")]))
+
+    state.body = b'data: {"error":{"message":"bad sk-secret"}}\n\n'
+    with pytest.raises(GenerationError, match="stream error") as excinfo:
+        list(generator.stream([ChatMessage("user", "سلام")]))
+    assert "sk-secret" not in str(excinfo.value)
+
+
+def test_local_generator_inherits_stream(fake_api):
+    state, base_url = fake_api
+    state.body = (
+        'data: {"choices":[{"delta":{"content":"متن"}}]}\n\ndata: [DONE]\n\n'
+    ).encode()
+    generator = LocalGenerator(base_url, model="local-model")
+    assert list(generator.stream([ChatMessage("user", "سلام")])) == ["متن"]

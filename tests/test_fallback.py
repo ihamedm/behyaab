@@ -172,3 +172,124 @@ def test_factory_imports_are_patchable(monkeypatch):
     chain = create_fallback_generator()
     assert chain.cloud is cloud
     assert chain.local is local
+
+
+class FakeStreamProvider(FakeProvider):
+    def __init__(
+        self,
+        name: str,
+        *,
+        chunks=(),
+        error: Exception | None = None,
+        error_after: int | None = None,
+    ):
+        super().__init__(name, result=make_result(name))
+        self.chunks = list(chunks)
+        self.stream_error = error
+        self.error_after = error_after
+        self.stream_calls = 0
+
+    def stream(self, messages, *, max_tokens=None, temperature=0.0):
+        self.stream_calls += 1
+        self.calls.append((list(messages), max_tokens, temperature))
+        for index, chunk in enumerate(self.chunks):
+            if self.stream_error is not None and self.error_after == index:
+                raise self.stream_error
+            yield chunk
+        if self.stream_error is not None and self.error_after is None:
+            raise self.stream_error
+
+
+def test_stream_yields_cloud_deltas_and_final_outcome():
+    cloud = FakeStreamProvider("cloud", chunks=["سلام", " دنیا"])
+    local = FakeStreamProvider("local", chunks=["local"])
+    chain = FallbackGenerator(cloud=cloud, local=local)
+    updates = list(chain.stream([ChatMessage("user", "سلام")], max_tokens=16))
+    assert [update.delta for update in updates if update.outcome is None] == [
+        "سلام",
+        " دنیا",
+    ]
+    outcome = updates[-1].outcome
+    assert outcome is not None
+    assert outcome.provider == "cloud"
+    assert outcome.result is not None
+    assert outcome.result.text == "سلام دنیا"
+    assert outcome.attempts == ("cloud",)
+    assert cloud.stream_calls == 1
+    assert local.stream_calls == 0
+
+
+def test_stream_falls_back_when_cloud_fails_before_any_delta():
+    cloud = FakeStreamProvider(
+        "cloud", chunks=[], error=GenerationError("timed out")
+    )
+    local = FakeStreamProvider("local", chunks=["پاسخ ", "محلی"])
+    updates = list(
+        FallbackGenerator(cloud=cloud, local=local).stream(
+            [ChatMessage("user", "سلام")]
+        )
+    )
+    assert [update.delta for update in updates if update.outcome is None] == [
+        "پاسخ ",
+        "محلی",
+    ]
+    outcome = updates[-1].outcome
+    assert outcome is not None
+    assert outcome.provider == "local"
+    assert outcome.attempts == ("cloud", "local")
+    assert outcome.errors == ("cloud: timed out",)
+    assert outcome.result is not None
+    assert outcome.result.text == "پاسخ محلی"
+
+
+def test_stream_all_providers_failing_returns_results_only():
+    cloud = FakeStreamProvider("cloud", chunks=[], error=TimeoutError("timeout"))
+    local = FakeStreamProvider("local", chunks=[], error=OSError("outage"))
+    updates = list(
+        FallbackGenerator(cloud=cloud, local=local).stream(
+            [ChatMessage("user", "سلام")]
+        )
+    )
+    assert [update.delta for update in updates if update.outcome is None] == []
+    outcome = updates[-1].outcome
+    assert outcome is not None
+    assert outcome.provider == "results-only"
+    assert outcome.results_only is True
+    assert outcome.attempts == ("cloud", "local")
+
+
+def test_stream_uses_generate_for_non_streaming_providers():
+    cloud = FakeProvider("cloud", error=GenerationError("outage"))
+    local = FakeProvider("local", result=make_result("local"))
+    updates = list(
+        FallbackGenerator(cloud=cloud, local=local).stream(
+            [ChatMessage("user", "سلام")]
+        )
+    )
+    assert [update.delta for update in updates if update.outcome is None] == [
+        "پاسخ از local"
+    ]
+    outcome = updates[-1].outcome
+    assert outcome is not None
+    assert outcome.provider == "local"
+    assert outcome.attempts == ("cloud", "local")
+
+
+def test_stream_error_after_delta_stops_with_results_only():
+    cloud = FakeStreamProvider(
+        "cloud",
+        chunks=["نیمه"],
+        error=GenerationError("connection reset"),
+    )
+    local = FakeStreamProvider("local", chunks=["local"])
+    updates = list(
+        FallbackGenerator(cloud=cloud, local=local).stream(
+            [ChatMessage("user", "سلام")]
+        )
+    )
+    assert [update.delta for update in updates if update.outcome is None] == ["نیمه"]
+    outcome = updates[-1].outcome
+    assert outcome is not None
+    assert outcome.provider == "results-only"
+    assert outcome.results_only is True
+    assert local.stream_calls == 0

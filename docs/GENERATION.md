@@ -134,6 +134,15 @@ if generator is not None:
     print(result.text)
 ```
 
+## Answers (P5.4)
+
+`POST /collections/{collection_id}/answer` (see `docs/API.md`) uses the
+fallback chain to produce cited Persian answers over search results. Streaming
+uses OpenAI-compatible SSE deltas (`stream: true` in the provider request);
+answers include `[n]` citations, refuse with `i_dont_know` when no sources are
+found or the model says it does not know, and fall back to `results_only` when
+all providers fail.
+
 ## Safety
 
 - API keys are never logged and are redacted from provider error messages.

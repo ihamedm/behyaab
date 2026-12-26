@@ -12,7 +12,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 
@@ -64,6 +64,16 @@ class Generator(Protocol):
         temperature: float = 0.0,
     ) -> GenerationResult:
         """Generate one assistant reply for the given conversation."""
+        ...
+
+    def stream(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> Iterator[str]:
+        """Yield text deltas for one assistant reply."""
         ...
 
 
@@ -175,13 +185,12 @@ class OpenAICompatibleGenerator:
             method="POST",
         )
 
-    def generate(
+    def _prepare_payload(
         self,
         messages: Sequence[ChatMessage],
-        *,
-        max_tokens: int | None = None,
-        temperature: float = 0.0,
-    ) -> GenerationResult:
+        max_tokens: int | None,
+        temperature: float,
+    ) -> dict[str, object]:
         if max_tokens is not None and max_tokens < 1:
             raise ValueError("max_tokens must be positive")
         if temperature < 0:
@@ -193,6 +202,42 @@ class OpenAICompatibleGenerator:
         }
         if max_tokens is not None:
             payload["max_tokens"] = int(max_tokens)
+        return payload
+
+    def _http_error(self, exc: urllib.error.HTTPError) -> GenerationError:
+        detail = ""
+        try:
+            body = exc.read(4096).decode("utf-8", errors="replace")
+            try:
+                parsed = json.loads(body)
+                error = parsed.get("error") if isinstance(parsed, dict) else None
+                if isinstance(error, dict) and isinstance(error.get("message"), str):
+                    detail = error["message"]
+                elif isinstance(error, str):
+                    detail = error
+                else:
+                    detail = body
+            except json.JSONDecodeError:
+                detail = body
+        except OSError:
+            detail = ""
+        suffix = f": {_sanitize(detail, self._api_key)}" if detail else ""
+        return GenerationError(f"cloud generation HTTP {exc.code}{suffix}")
+
+    def _request_failed(self, exc: Exception) -> GenerationError:
+        reason = getattr(exc, "reason", None) or type(exc).__name__
+        return GenerationError(
+            f"cloud generation request failed: {_sanitize(str(reason), self._api_key)}"
+        )
+
+    def generate(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> GenerationResult:
+        payload = self._prepare_payload(messages, max_tokens, temperature)
         request = self._build_request(payload)
         try:
             with urllib.request.urlopen(
@@ -200,37 +245,71 @@ class OpenAICompatibleGenerator:
             ) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
-            detail = ""
-            try:
-                body = exc.read(4096).decode("utf-8", errors="replace")
-                try:
-                    parsed = json.loads(body)
-                    error = parsed.get("error") if isinstance(parsed, dict) else None
-                    if isinstance(error, dict) and isinstance(
-                        error.get("message"), str
-                    ):
-                        detail = error["message"]
-                    elif isinstance(error, str):
-                        detail = error
-                    else:
-                        detail = body
-                except json.JSONDecodeError:
-                    detail = body
-            except OSError:
-                detail = ""
-            suffix = f": {_sanitize(detail, self._api_key)}" if detail else ""
-            raise GenerationError(f"cloud generation HTTP {exc.code}{suffix}") from exc
+            raise self._http_error(exc) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            reason = getattr(exc, "reason", None) or type(exc).__name__
-            raise GenerationError(
-                "cloud generation request failed: "
-                f"{_sanitize(str(reason), self._api_key)}"
-            ) from exc
+            raise self._request_failed(exc) from exc
         try:
             data = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise GenerationError("cloud generation returned invalid JSON") from exc
         return _parse_response(data, self.model_id)
+
+    def stream(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> Iterator[str]:
+        payload = self._prepare_payload(messages, max_tokens, temperature)
+        payload["stream"] = True
+        request = self._build_request(payload)
+        yielded = False
+        try:
+            with urllib.request.urlopen(
+                request, timeout=self.timeout_seconds
+            ) as response:
+                for raw_line in response:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line or line.startswith(":") or not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        parsed = json.loads(data)
+                    except json.JSONDecodeError as exc:
+                        raise GenerationError(
+                            "cloud generation returned invalid JSON"
+                        ) from exc
+                    if not isinstance(parsed, dict):
+                        continue
+                    if "error" in parsed:
+                        error = parsed.get("error")
+                        detail = (
+                            error.get("message") if isinstance(error, dict) else error
+                        )
+                        raise GenerationError(
+                            "cloud generation stream error: "
+                            f"{_sanitize(str(detail), self._api_key)}"
+                        )
+                    choices = parsed.get("choices")
+                    if not isinstance(choices, list) or not choices:
+                        continue
+                    first = choices[0] if isinstance(choices[0], dict) else {}
+                    delta = first.get("delta")
+                    if not isinstance(delta, dict):
+                        continue
+                    content = delta.get("content")
+                    if isinstance(content, str) and content:
+                        yielded = True
+                        yield content
+        except urllib.error.HTTPError as exc:
+            raise self._http_error(exc) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise self._request_failed(exc) from exc
+        if not yielded:
+            raise GenerationError("cloud generation stream returned no text")
 
 
 def cloud_generation_configured() -> bool:

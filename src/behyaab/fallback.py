@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from behyaab.generation import (
@@ -16,6 +16,14 @@ from behyaab.generation import (
 )
 
 logger = logging.getLogger("behyaab.generation")
+
+
+@dataclass(frozen=True)
+class StreamUpdate:
+    """One streamed delta or the final outcome of the fallback chain."""
+
+    delta: str = ""
+    outcome: FallbackOutcome | None = None
 
 
 @dataclass(frozen=True)
@@ -94,6 +102,81 @@ class FallbackGenerator:
             provider="results-only",
             attempts=tuple(attempted),
             errors=tuple(errors),
+        )
+
+    def stream(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+    ) -> Iterator[StreamUpdate]:
+        """Yield deltas from the first working provider, or a results-only outcome."""
+        attempted: list[str] = []
+        errors: list[str] = []
+        for name, provider in self.providers:
+            attempted.append(name)
+            chunks: list[str] = []
+            emitted = False
+            try:
+                stream_fn = getattr(provider, "stream", None)
+                if callable(stream_fn):
+                    for delta in stream_fn(
+                        messages,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                    ):
+                        if delta:
+                            chunks.append(delta)
+                            emitted = True
+                            yield StreamUpdate(delta=delta)
+                    text = "".join(chunks).strip()
+                    if not text:
+                        raise GenerationError("generation stream returned no text")
+                    result = GenerationResult(text=text, model=provider.model_id)
+                else:
+                    result = provider.generate(
+                        messages,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                    )
+                    emitted = True
+                    yield StreamUpdate(delta=result.text)
+            except (GenerationError, OSError) as exc:
+                message = str(exc).strip() or type(exc).__name__
+                errors.append(f"{name}: {message}")
+                logger.warning("generation provider %s failed: %s", name, message)
+                if emitted:
+                    yield StreamUpdate(
+                        outcome=FallbackOutcome(
+                            result=None,
+                            provider="results-only",
+                            attempts=tuple(attempted),
+                            errors=tuple(errors),
+                        )
+                    )
+                    return
+                continue
+            yield StreamUpdate(
+                outcome=FallbackOutcome(
+                    result=result,
+                    provider=name,
+                    attempts=tuple(attempted),
+                    errors=tuple(errors),
+                )
+            )
+            return
+        if attempted:
+            logger.warning("all generation providers failed; using results-only")
+        else:
+            logger.info("no generation provider configured; using results-only")
+        yield StreamUpdate(
+            outcome=FallbackOutcome(
+                result=None,
+                provider="results-only",
+                attempts=tuple(attempted),
+                errors=tuple(errors),
+            )
         )
 
 

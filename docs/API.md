@@ -116,6 +116,44 @@ Lexical matching covers normalized words (PostgreSQL simple FTS), character
 trigrams (fuzzy tolerance) and exact/fuzzy part-code matching on fields whose
 type is `code` (marked `searchable` and not `restricted`).
 
+## Answers (cited, streaming)
+
+`POST /collections/{collection_id}/answer` with `X-API-Key`. It runs hybrid
+search with the same filters and field permissions as search, numbers the top
+results as sources (`[1]`, `[2]`, ...) and asks the generation fallback chain
+(cloud, then local) for a grounded Persian answer.
+
+```bash
+curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/answer" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: [REDACTED]" \
+  -d '{"query": "رگولاتور پنج ولت چه مدل‌هایی دارد؟", "limit": 5, "stream": true}'
+```
+
+Request body:
+
+| Field | Required | Description |
+|---|---|---|
+| `query` | yes | Search question, non-blank (up to 2000 chars). |
+| `filters` | no | Same filterable-field rules as search (restricted filters need the `restricted` scope). |
+| `limit` | no | Number of search results used as sources, 1–20; default `5`. |
+| `stream` | no | `true` (default) returns Server-Sent Events; `false` returns one JSON `AnswerPayload`. |
+
+Response status in `AnswerPayload`:
+
+- `ok` — `answer` contains `[n]` citation markers; `citations` lists the cited
+  sources in first-use order and `sources` lists all retrieved sources.
+- `i_dont_know` — no search results (model is not called) or the model returned
+  a refusal/unknown answer (e.g. `نمی‌دانم`); `citations` is empty.
+- `results_only` — all generation providers failed or none is configured;
+  `answer` is a short notice and `sources` still contains the search results.
+
+Streaming events (`text/event-stream`): `sources` (all sources with index,
+id, external_id, score and returned fields), one or more `token` events with
+`{"text": "..."}` deltas, then `done` with the complete `AnswerPayload`.
+Restricted fields are filtered before results or prompts reach any model or
+public client, exactly like search.
+
 ## Items
 
 Push items idempotently by `(collection_id, external_id)`. Changed searchable
