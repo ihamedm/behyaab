@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -217,4 +218,141 @@ def rewrite_query(
         embedding_text=embedding_text,
         added_terms=added_terms,
         replaced_aliases=applied,
+    )
+
+
+@dataclass(frozen=True)
+class FollowUpResult:
+    """Result of conversational follow-up rewriting (P5.5)."""
+
+    original_query: str
+    rewritten_query: str
+    is_follow_up: bool = False
+    used_history: tuple[str, ...] = ()
+
+
+_ANAPHORA_TOKENS = frozenset(
+    {
+        "اون",
+        "اونها",
+        "این",
+        "اینها",
+        "همین",
+        "همون",
+        "همونا",
+        "اینا",
+        "قیمتش",
+        "قیمتشون",
+        "موجودیش",
+        "رنگش",
+        "سایزش",
+        "مدلش",
+        "کدش",
+        "قفسهش",
+        "چندش",
+        "چقدرش",
+        "ش",
+    }
+)
+_FOLLOW_UP_GENERIC_TOKENS = frozenset(
+    {
+        "قیمت",
+        "چقدر",
+        "چقدره",
+        "چنده",
+        "چند",
+        "موجود",
+        "موجودی",
+        "موجودیه",
+        "هست",
+        "هستش",
+        "هستی",
+        "داره",
+        "دارید",
+        "دارین",
+        "کدوم",
+        "کد",
+        "قفسه",
+        "رنگ",
+        "مدل",
+        "سایز",
+        "چطور",
+        "چطوره",
+        "چی",
+        "چیه",
+        "کجا",
+        "کجاست",
+        "ارزان",
+        "ارزون",
+        "ارزانتر",
+        "ارزونتر",
+        "گران",
+        "گرون",
+        "گرونتر",
+        "بهتر",
+        "بگو",
+        "لطفا",
+        "از",
+        "ها",
+        "یه",
+        "یک",
+        "بیشتر",
+        "کم",
+        "توضیح",
+        "بده",
+        "و",
+        "یا",
+    }
+)
+MAX_FOLLOW_UP_CHARS = 500
+
+
+def rewrite_follow_up(
+    query: str,
+    history: Sequence[tuple[str, str]],
+) -> FollowUpResult:
+    """Rewrite an elliptical follow-up using recent user questions.
+
+    ``history`` is a chronological sequence of ``(role, content)`` pairs.
+    A query is treated as a follow-up when it contains an anaphoric reference
+    to the previous turn or consists only of generic question words such as
+    price/stock/availability terms. The previous user question(s) are then
+    prefixed to make the search query standalone.
+    """
+    if not isinstance(query, str):
+        raise TypeError("rewrite_follow_up() expects a string")
+    cleaned = query.strip()
+    if not cleaned:
+        return FollowUpResult(original_query=query, rewritten_query="")
+    previous_user = [
+        content.strip()
+        for role, content in history
+        if role == "user" and isinstance(content, str) and content.strip()
+    ]
+    if not previous_user:
+        return FollowUpResult(original_query=query, rewritten_query=cleaned)
+
+    normalized = normalize_persian(cleaned).lower()
+    tokens = re.findall(r"\w+", normalized)
+    has_anaphora = any(token in _ANAPHORA_TOKENS for token in tokens)
+    starts_with_connector = bool(tokens) and tokens[0] in {"و", "یا"}
+    content_tokens = [
+        token for token in tokens if token not in _FOLLOW_UP_GENERIC_TOKENS
+    ]
+    is_follow_up = has_anaphora or starts_with_connector or not content_tokens
+    if not is_follow_up:
+        return FollowUpResult(original_query=query, rewritten_query=cleaned)
+
+    used: list[str] = []
+    for content in reversed(previous_user):
+        if content not in used:
+            used.insert(0, content)
+        if len(used) >= 2:
+            break
+    rewritten = " ".join([*used, cleaned])[:MAX_FOLLOW_UP_CHARS].strip()
+    return FollowUpResult(
+        original_query=query,
+        rewritten_query=rewritten,
+        is_follow_up=True,
+        used_history=tuple(used),
     )

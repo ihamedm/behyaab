@@ -302,3 +302,11 @@ Not finished: nothing for P5.4.
 Next step: P5.5 conversation memory and follow-up rewriting (Ready has P5.5, P5.6, P5.7).
 Problems: none.
 Commits: chore(board): start P5.4 (e45a36e); this commit (feat(answers): add cited streaming answers and I-dont-know endpoint [P5.4]).
+
+
+## 2026-12-26 18:29 · QwenWork · P5.5
+Did: added migrations/0003_conversations.sql (conversations workspace/collection; conversation_messages role/content/rewritten_query/restricted/citations) and src/behyaab/conversations.py (create_conversation, get_conversation with workspace/collection ownership, load_history last 8 messages chronological filtering restricted messages unless allow_restricted, append_message updating conversation timestamp). Added rewrite_follow_up in src/behyaab/rewrite.py: detects anaphoric tokens (اون/این/همین/قیمتش/موجودی‌ش/ش etc.), connector-start (و/یا) or generic-only questions (قیمت/موجودی/چنده...), prefixes up to 2 recent user questions into standalone search query with 500-char cap, keeps unrelated queries unchanged. Wired into answers: AnswerRequest.conversation_id optional (omit creates conversation; unknown/foreign workspace/collection 404), collection ownership check before creating rows, history loaded and passed to build_messages (truncated 600 chars each) + rewrite_follow_up drives search query, AnswerPayload adds conversation_id/rewritten_query, user message persisted before search, assistant message persisted after generation including streaming on_complete callback; restricted-flag history hidden from public keys. Updated docs/API.md Answers conversation notes and docs/GENERATION.md. Added tests/test_conversations.py 6 tests (follow-up rewriting cases, history prompt truncation, multi-turn memory + follow-up + stream persistence, conversation 404/foreign workspace, restricted history isolation, helper functions). Targeted tests 25 passed; full suite 191 passed against pgvector (took 16.5 min due host load); ruff check/format clean.
+Not finished: nothing for P5.5.
+Next step: P5.6 faithfulness and refusal evaluation (Ready has P5.6, P5.7, P6.1).
+Problems: host load average ~100 made full suite slow.
+Commits: chore(board): start P5.5 (cff091f); this commit (feat(answers): add conversation memory and follow-up rewriting [P5.5]).

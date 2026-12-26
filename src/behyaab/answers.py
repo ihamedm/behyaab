@@ -12,13 +12,14 @@ sources. Public API keys never receive restricted fields in sources or prompts.
 from __future__ import annotations
 
 import json
+import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -27,16 +28,25 @@ from behyaab.api_keys import (
     ApiKeyContext,
     require_search_key,
 )
+from behyaab.conversations import (
+    append_message,
+    create_conversation,
+    get_conversation,
+    load_history,
+)
 from behyaab.db import get_db
 from behyaab.fallback import FallbackGenerator, create_fallback_generator
 from behyaab.generation import ChatMessage
 from behyaab.normalize import normalize_persian
+from behyaab.rewrite import rewrite_follow_up
 from behyaab.search import FilterValue, SearchRequest, execute_search, get_embedder
 
 router = APIRouter(prefix="/collections/{collection_id}/answer", tags=["answers"])
+logger = logging.getLogger("behyaab.answers")
 
 DEFAULT_ANSWER_LIMIT = 5
 MAX_PROMPT_SOURCE_CHARS = 800
+MAX_HISTORY_MESSAGE_CHARS = 600
 ANSWER_MAX_TOKENS = 512
 
 I_DONT_KNOW_TEXT = "متأسفم، در داده‌های موجود پاسخی برای این پرسش پیدا نکردم."
@@ -68,6 +78,7 @@ class AnswerRequest(BaseModel):
     filters: dict[str, FilterValue] = Field(default_factory=dict)
     limit: int = Field(default=DEFAULT_ANSWER_LIMIT, ge=1, le=20)
     stream: bool = True
+    conversation_id: UUID | None = None
 
     @field_validator("query")
     @classmethod
@@ -93,6 +104,8 @@ class AnswerPayload(BaseModel):
     provider: str
     citations: list[AnswerSource]
     sources: list[AnswerSource]
+    conversation_id: UUID | None = None
+    rewritten_query: str | None = None
 
 
 def build_sources(results: list[Any]) -> list[AnswerSource]:
@@ -120,7 +133,11 @@ def _format_fields(fields: dict[str, Any]) -> str:
     return " | ".join(parts)
 
 
-def build_messages(query: str, sources: list[AnswerSource]) -> list[ChatMessage]:
+def build_messages(
+    query: str,
+    sources: list[AnswerSource],
+    history: list[ChatMessage] | None = None,
+) -> list[ChatMessage]:
     blocks: list[str] = []
     for source in sources:
         content = _format_fields(source.fields)
@@ -129,10 +146,16 @@ def build_messages(query: str, sources: list[AnswerSource]) -> list[ChatMessage]
         blocks.append(f"[{source.index}] (شناسه: {source.external_id})\n{content}")
     context = "\n\n".join(blocks)
     user_message = f"منابع:\n{context}\n\nپرسش کاربر: {query}"
-    return [
-        ChatMessage("system", SYSTEM_PROMPT),
-        ChatMessage("user", user_message),
-    ]
+    messages = [ChatMessage("system", SYSTEM_PROMPT)]
+    for item in history or []:
+        content = item.content.strip()
+        if not content:
+            continue
+        if len(content) > MAX_HISTORY_MESSAGE_CHARS:
+            content = content[:MAX_HISTORY_MESSAGE_CHARS].rstrip() + "…"
+        messages.append(ChatMessage(item.role, content))
+    messages.append(ChatMessage("user", user_message))
+    return messages
 
 
 def is_refusal(text: str) -> bool:
@@ -221,23 +244,49 @@ def _sources_json(sources: list[AnswerSource]) -> list[dict[str, Any]]:
     return [source.model_dump(mode="json") for source in sources]
 
 
+def _apply_context(
+    payload: AnswerPayload,
+    conversation_id: UUID | None,
+    rewritten_query: str | None,
+) -> AnswerPayload:
+    updates: dict[str, object] = {}
+    if conversation_id is not None:
+        updates["conversation_id"] = conversation_id
+    if rewritten_query is not None:
+        updates["rewritten_query"] = rewritten_query
+    return payload.model_copy(update=updates) if updates else payload
+
+
 def stream_answer_events(
     query: str,
     sources: list[AnswerSource],
     messages: list[ChatMessage],
     chain: FallbackGenerator,
+    *,
+    conversation_id: UUID | None = None,
+    rewritten_query: str | None = None,
+    on_complete: Callable[[AnswerPayload], None] | None = None,
 ) -> Iterator[str]:
     yield _sse_event("sources", {"sources": _sources_json(sources)})
     if not sources:
-        payload = AnswerPayload(
-            query=query,
-            status="i_dont_know",
-            answer=I_DONT_KNOW_TEXT,
-            provider="none",
-            citations=[],
-            sources=[],
+        payload = _apply_context(
+            AnswerPayload(
+                query=query,
+                status="i_dont_know",
+                answer=I_DONT_KNOW_TEXT,
+                provider="none",
+                citations=[],
+                sources=[],
+            ),
+            conversation_id,
+            rewritten_query,
         )
         yield _sse_event("token", {"text": I_DONT_KNOW_TEXT})
+        if on_complete is not None:
+            try:
+                on_complete(payload)
+            except Exception:
+                logger.exception("failed to persist conversation answer")
         yield _sse_event("done", payload.model_dump(mode="json"))
         return
     chunks: list[str] = []
@@ -252,9 +301,18 @@ def stream_answer_events(
             emitted = True
             yield _sse_event("token", {"text": update.delta})
     text = "".join(chunks).strip()
-    payload = _payload_from_outcome(query, sources, text, outcome)
+    payload = _apply_context(
+        _payload_from_outcome(query, sources, text, outcome),
+        conversation_id,
+        rewritten_query,
+    )
     if not emitted and payload.answer:
         yield _sse_event("token", {"text": payload.answer})
+    if on_complete is not None:
+        try:
+            on_complete(payload)
+        except Exception:
+            logger.exception("failed to persist conversation answer")
     yield _sse_event("done", payload.model_dump(mode="json"))
 
 
@@ -274,29 +332,83 @@ def answer_collection(
     key: Annotated[ApiKeyContext, Depends(require_search_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> AnswerPayload | StreamingResponse:
+    collection_exists = conn.execute(
+        "SELECT 1 FROM collections WHERE id = %s AND workspace_id = %s",
+        (collection_id, key.workspace_id),
+    ).fetchone()
+    if collection_exists is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+    allow_restricted = RESTRICTED_SCOPE in key.scopes
+    if body.conversation_id is None:
+        conversation_id = create_conversation(conn, key.workspace_id, collection_id)
+    else:
+        conversation = get_conversation(
+            conn, body.conversation_id, key.workspace_id, collection_id
+        )
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="conversation not found")
+        conversation_id = conversation.id
+    history = load_history(conn, conversation_id, allow_restricted=allow_restricted)
+    follow_up = rewrite_follow_up(
+        body.query, [(message.role, message.content) for message in history]
+    )
+    search_query = follow_up.rewritten_query if follow_up.is_follow_up else body.query
+    rewritten_query = follow_up.rewritten_query if follow_up.is_follow_up else None
+    append_message(
+        conn,
+        conversation_id,
+        "user",
+        body.query,
+        rewritten_query=rewritten_query,
+        restricted=allow_restricted,
+    )
     results = execute_search(
         conn,
         collection_id,
         SearchRequest(
-            query=body.query,
+            query=search_query,
             filters=body.filters,
             limit=body.limit,
             mode="hybrid",
         ),
         lambda: get_embedder(request),
-        allow_restricted=RESTRICTED_SCOPE in key.scopes,
+        allow_restricted=allow_restricted,
         workspace_id=key.workspace_id,
     )
     sources = build_sources(results)
-    messages = build_messages(body.query, sources)
+    messages = build_messages(body.query, sources, history=history)
     chain = get_fallback_generator(request)
+
+    def persist_answer(payload: AnswerPayload) -> None:
+        append_message(
+            conn,
+            conversation_id,
+            "assistant",
+            payload.answer,
+            restricted=allow_restricted,
+            citations=[
+                citation.model_dump(mode="json") for citation in payload.citations
+            ],
+        )
+
     if body.stream:
         return StreamingResponse(
-            stream_answer_events(body.query, sources, messages, chain),
+            stream_answer_events(
+                body.query,
+                sources,
+                messages,
+                chain,
+                conversation_id=conversation_id,
+                rewritten_query=rewritten_query,
+                on_complete=persist_answer,
+            ),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
                 "X-Accel-Buffering": "no",
             },
         )
-    return generate_answer(body.query, sources, messages, chain)
+    payload = generate_answer(body.query, sources, messages, chain)
+    payload = _apply_context(payload, conversation_id, rewritten_query)
+    persist_answer(payload)
+    return payload

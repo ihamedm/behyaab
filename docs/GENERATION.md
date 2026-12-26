@@ -141,7 +141,10 @@ fallback chain to produce cited Persian answers over search results. Streaming
 uses OpenAI-compatible SSE deltas (`stream: true` in the provider request);
 answers include `[n]` citations, refuse with `i_dont_know` when no sources are
 found or the model says it does not know, and fall back to `results_only` when
-all providers fail.
+all providers fail. Conversations are persisted (`conversations` tables) and
+elliptical follow-ups such as «قیمتش چنده؟» are rewritten with the recent user
+question(s) using `rewrite.rewrite_follow_up`; restricted-key message history
+is hidden from public keys.
 
 ## Safety
 

@@ -138,6 +138,7 @@ Request body:
 | `filters` | no | Same filterable-field rules as search (restricted filters need the `restricted` scope). |
 | `limit` | no | Number of search results used as sources, 1–20; default `5`. |
 | `stream` | no | `true` (default) returns Server-Sent Events; `false` returns one JSON `AnswerPayload`. |
+| `conversation_id` | no | Existing conversation UUID (from a previous answer's `conversation_id`); omit to start a new conversation. Unknown/foreign conversations return `404`. |
 
 Response status in `AnswerPayload`:
 
@@ -153,6 +154,16 @@ id, external_id, score and returned fields), one or more `token` events with
 `{"text": "..."}` deltas, then `done` with the complete `AnswerPayload`.
 Restricted fields are filtered before results or prompts reach any model or
 public client, exactly like search.
+
+Every answer response includes `conversation_id`; when the question is
+rewritten as a follow-up, `rewritten_query` contains the standalone search
+query. Conversation memory is stored in `conversations` and
+`conversation_messages`: the last messages of a conversation are added to the
+prompt, and short/elliptical follow-ups such as «قیمتش چنده؟» or «و موجودی؟»
+are combined with the recent user question(s) before searching. An answer
+created under a `restricted` key is flagged and its history is hidden from
+public keys using the same conversation. Streaming responses persist the
+assistant message when the stream completes.
 
 ## Items
 

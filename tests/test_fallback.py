@@ -220,9 +220,7 @@ def test_stream_yields_cloud_deltas_and_final_outcome():
 
 
 def test_stream_falls_back_when_cloud_fails_before_any_delta():
-    cloud = FakeStreamProvider(
-        "cloud", chunks=[], error=GenerationError("timed out")
-    )
+    cloud = FakeStreamProvider("cloud", chunks=[], error=GenerationError("timed out"))
     local = FakeStreamProvider("local", chunks=["پاسخ ", "محلی"])
     updates = list(
         FallbackGenerator(cloud=cloud, local=local).stream(
