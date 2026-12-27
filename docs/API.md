@@ -121,6 +121,33 @@ Each successful search records a `search` analytics event (`query`,
 query is masked before storage and the event is purged after the workspace's
 retention window (`docs/ANALYTICS.md`, P7.1).
 
+## Analytics events
+
+`POST /collections/{collection_id}/events` with a search-scoped `X-API-Key`
+records user feedback for the dashboard analytics page (`/dashboard/analytics`,
+P7.2):
+
+```bash
+curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/events" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $BEHYAAB_API_KEY" \
+  -d '{"event_type": "click", "query": "رگولاتور پنج ولت", "external_id": "SKU-1"}'
+```
+
+Request body:
+
+| Field | Required | Description |
+|---|---|---|
+| `event_type` | yes | `click` or `rating`. |
+| `external_id` | for `click` | Non-blank clicked item external ID (max 500 chars). |
+| `rating` | for `rating` | Integer 1–5. |
+| `query` | no | Search query text, up to 2000 chars; personal data is masked before storage. |
+
+Returns `202 {"status": "accepted"}`. A collection outside the key's workspace
+returns `404`; invalid bodies return `422`; missing/revoked keys return `401`.
+Restricted fields and collection data are never accepted or stored by this
+endpoint.
+
 ## Answers (cited, streaming)
 
 `POST /collections/{collection_id}/answer` with `X-API-Key`. It runs hybrid

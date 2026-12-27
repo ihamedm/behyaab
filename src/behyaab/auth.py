@@ -559,6 +559,12 @@ def render_dashboard(
     <p>{esc(providers_text)}</p>
     <span class="soon">{tr(lang, "نیازمند دسترسی مدیریت مدل‌ها", "Requires model management permission")}</span>
   </div>"""
+    analytics_card = ""
+    if user.can("view_usage"):
+        analytics_card = f"""<div class="card">
+    <h2><a href="/dashboard/analytics">{tr(lang, "آمار و تحلیل", "Analytics")}</a></h2>
+    <p>{tr(lang, "پرس‌وجوهای پرتکرار، جست‌وجوهای بدون نتیجه، کلیک‌ها و امتیازها.", "Top queries, zero-result searches, clicks and ratings.")}</p>
+  </div>"""
     playground_title = tr(lang, "جست‌وجو و پرسش", "Search & ask")
     playground_text = tr(
         lang,
@@ -617,6 +623,7 @@ def render_dashboard(
 {retention_card}
 <div class="grid">
   {collections_card}
+  {analytics_card}
   {providers_card}
   {playground_card}
   {users_card}

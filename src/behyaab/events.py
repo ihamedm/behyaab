@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Literal
 
 import psycopg
@@ -14,6 +16,7 @@ EVENT_TYPES: tuple[EventType, ...] = ("search", "search_failed", "click", "ratin
 DEFAULT_RETENTION_DAYS = 90
 MIN_RETENTION_DAYS = 1
 MAX_RETENTION_DAYS = 3650
+ANALYTICS_WINDOW_DAYS = 30
 
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
@@ -172,3 +175,146 @@ def purge_expired_events(
         params = (workspace_id,)
     cursor = conn.execute(sql, params)
     return int(cursor.rowcount or 0)
+
+
+@dataclass(frozen=True)
+class QueryCount:
+    query: str
+    count: int
+
+
+@dataclass(frozen=True)
+class ClickCount:
+    external_id: str
+    count: int
+
+
+@dataclass(frozen=True)
+class RatingSummary:
+    count: int
+    average: float | None
+
+
+@dataclass(frozen=True)
+class RatingRow:
+    rating: int
+    query: str
+    external_id: str
+    created_at: datetime
+
+
+def _window_params(workspace_id: Any, days: int, limit: int) -> tuple[Any, ...]:
+    if days < 1:
+        raise ValueError("analytics window must be at least one day")
+    if limit < 1:
+        raise ValueError("analytics limit must be positive")
+    return workspace_id, days, limit
+
+
+def top_queries(
+    conn: psycopg.Connection,
+    workspace_id: Any,
+    *,
+    days: int = ANALYTICS_WINDOW_DAYS,
+    limit: int = 10,
+) -> list[QueryCount]:
+    rows = conn.execute(
+        "SELECT btrim(payload->>'query') AS query, count(*)"
+        " FROM events"
+        " WHERE workspace_id = %s AND event_type = 'search'"
+        " AND created_at >= now() - (%s * interval '1 day')"
+        " AND btrim(COALESCE(payload->>'query', '')) <> ''"
+        " GROUP BY 1 ORDER BY count(*) DESC, query LIMIT %s",
+        _window_params(workspace_id, days, limit),
+    ).fetchall()
+    return [QueryCount(query=row[0], count=int(row[1])) for row in rows]
+
+
+def zero_result_queries(
+    conn: psycopg.Connection,
+    workspace_id: Any,
+    *,
+    days: int = ANALYTICS_WINDOW_DAYS,
+    limit: int = 10,
+) -> list[QueryCount]:
+    rows = conn.execute(
+        "SELECT btrim(payload->>'query') AS query, count(*)"
+        " FROM events"
+        " WHERE workspace_id = %s"
+        " AND created_at >= now() - (%s * interval '1 day')"
+        " AND ("
+        "   (event_type = 'search' AND payload->>'zero_results' = 'true')"
+        "   OR event_type = 'search_failed'"
+        " )"
+        " AND btrim(COALESCE(payload->>'query', '')) <> ''"
+        " GROUP BY 1 ORDER BY count(*) DESC, query LIMIT %s",
+        _window_params(workspace_id, days, limit),
+    ).fetchall()
+    return [QueryCount(query=row[0], count=int(row[1])) for row in rows]
+
+
+def top_clicks(
+    conn: psycopg.Connection,
+    workspace_id: Any,
+    *,
+    days: int = ANALYTICS_WINDOW_DAYS,
+    limit: int = 10,
+) -> list[ClickCount]:
+    rows = conn.execute(
+        "SELECT btrim(payload->>'external_id') AS external_id, count(*)"
+        " FROM events"
+        " WHERE workspace_id = %s AND event_type = 'click'"
+        " AND created_at >= now() - (%s * interval '1 day')"
+        " AND btrim(COALESCE(payload->>'external_id', '')) <> ''"
+        " GROUP BY 1 ORDER BY count(*) DESC, external_id LIMIT %s",
+        _window_params(workspace_id, days, limit),
+    ).fetchall()
+    return [ClickCount(external_id=row[0], count=int(row[1])) for row in rows]
+
+
+def rating_summary(
+    conn: psycopg.Connection,
+    workspace_id: Any,
+    *,
+    days: int = ANALYTICS_WINDOW_DAYS,
+) -> RatingSummary:
+    row = conn.execute(
+        "SELECT count(*), avg((payload->>'rating')::int)::float8"
+        " FROM events"
+        " WHERE workspace_id = %s AND event_type = 'rating'"
+        " AND created_at >= now() - (%s * interval '1 day')"
+        " AND payload->>'rating' ~ '^[1-5]$'",
+        (workspace_id, days),
+    ).fetchone()
+    count = int(row[0]) if row else 0
+    average = float(row[1]) if row and row[1] is not None else None
+    return RatingSummary(count=count, average=average)
+
+
+def recent_ratings(
+    conn: psycopg.Connection,
+    workspace_id: Any,
+    *,
+    days: int = ANALYTICS_WINDOW_DAYS,
+    limit: int = 10,
+) -> list[RatingRow]:
+    rows = conn.execute(
+        "SELECT (payload->>'rating')::int,"
+        " COALESCE(btrim(payload->>'query'), ''),"
+        " COALESCE(btrim(payload->>'external_id'), ''), created_at"
+        " FROM events"
+        " WHERE workspace_id = %s AND event_type = 'rating'"
+        " AND created_at >= now() - (%s * interval '1 day')"
+        " AND payload->>'rating' ~ '^[1-5]$'"
+        " ORDER BY created_at DESC, id DESC LIMIT %s",
+        _window_params(workspace_id, days, limit),
+    ).fetchall()
+    return [
+        RatingRow(
+            rating=int(row[0]),
+            query=row[1],
+            external_id=row[2],
+            created_at=row[3],
+        )
+        for row in rows
+    ]

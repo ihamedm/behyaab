@@ -6,6 +6,7 @@ import time
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
+from behyaab.analytics import router as analytics_router
 from behyaab.answers import router as answers_router
 from behyaab.api_keys import router as api_keys_router
 from behyaab.auth import router as auth_router
@@ -32,6 +33,7 @@ def create_app(embedder: Embedder | None = None) -> FastAPI:
         debug=settings.debug,
     )
     app.state.embedder = embedder
+    app.include_router(analytics_router)
     app.include_router(answers_router)
     app.include_router(api_keys_router)
     app.include_router(auth_router)

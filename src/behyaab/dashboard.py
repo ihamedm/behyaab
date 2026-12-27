@@ -50,6 +50,18 @@ from behyaab.crawler import (
     toggle_crawl_source,
 )
 from behyaab.db import get_db
+from behyaab.events import (
+    ANALYTICS_WINDOW_DAYS,
+    ClickCount,
+    QueryCount,
+    RatingRow,
+    RatingSummary,
+    rating_summary,
+    recent_ratings,
+    top_clicks,
+    top_queries,
+    zero_result_queries,
+)
 from behyaab.i18n import digits, resolve_lang, tr
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
@@ -425,6 +437,10 @@ def _header(
       <a href="/dashboard">{tr(lang, "داشبورد", "Dashboard")}</a> ·
       <a href="/dashboard/collections">{tr(lang, "کالکشن‌ها", "Collections")}</a> ·
       <a href="/dashboard/jobs">{tr(lang, "کارها", "Jobs")}</a>{
+        f' · <a href="/dashboard/analytics">{tr(lang, "آمار", "Analytics")}</a>'
+        if user.can("view_usage")
+        else ""
+    }{
         f' · <a href="/dashboard/playground">{tr(lang, "آزمایشگاه", "Playground")}</a>'
         if user.can("view_collections")
         else ""
@@ -1288,6 +1304,170 @@ def jobs_page(
     )
     return HTMLResponse(
         page_shell(title, body, lang=lang, next_path="/dashboard/jobs"),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _analytics_queries_table(
+    rows: list[QueryCount], *, empty_text: str, lang: str
+) -> str:
+    if not rows:
+        return f'<p class="small">{esc(empty_text)}</p>'
+    body = "".join(
+        f"<tr><td>{esc(row.query)}</td><td>{digits(lang, row.count)}</td></tr>"
+        for row in rows
+    )
+    return (
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'پرس‌وجو', 'Query')}</th>"
+        f"<th>{tr(lang, 'تعداد', 'Count')}</th>"
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
+def _analytics_clicks_table(
+    rows: list[ClickCount], *, empty_text: str, lang: str
+) -> str:
+    if not rows:
+        return f'<p class="small">{esc(empty_text)}</p>'
+    body = "".join(
+        "<tr>"
+        f'<td><span class="mono">{esc(row.external_id)}</span></td>'
+        f"<td>{digits(lang, row.count)}</td>"
+        "</tr>"
+        for row in rows
+    )
+    return (
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'شناسه بیرونی', 'External ID')}</th>"
+        f"<th>{tr(lang, 'کلیک', 'Clicks')}</th>"
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
+def _analytics_ratings_html(
+    summary: RatingSummary, rows: list[RatingRow], *, lang: str
+) -> str:
+    if summary.count == 0:
+        return f'<p class="small">{tr(lang, "هنوز امتیازی ثبت نشده است.", "No ratings recorded yet.")}</p>'
+    average = f"{summary.average:.2f}" if summary.average is not None else "—"
+    rating_word = tr(lang, "امتیاز", "rating" if summary.count == 1 else "ratings")
+    text = (
+        f"{digits(lang, summary.count)} {rating_word} · "
+        f"{tr(lang, 'میانگین', 'Average')}: {digits(lang, average)} / {digits(lang, 5)}"
+    )
+    if not rows:
+        return f'<p class="small">{esc(text)}</p>'
+    body = "".join(
+        "<tr>"
+        f"<td>{digits(lang, row.rating)}</td>"
+        f"<td>{esc(row.query)}</td>"
+        f'<td><span class="mono">{esc(row.external_id) or "—"}</span></td>'
+        f"<td>{_dt(row.created_at, lang)}</td>"
+        "</tr>"
+        for row in rows
+    )
+    return (
+        f'<p class="small">{esc(text)}</p>'
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'امتیاز', 'Rating')}</th>"
+        f"<th>{tr(lang, 'پرس‌وجو', 'Query')}</th>"
+        f"<th>{tr(lang, 'شناسه بیرونی', 'External ID')}</th>"
+        f"<th>{tr(lang, 'زمان', 'Time')}</th>"
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
+def render_analytics_page(
+    user: DashboardUser,
+    *,
+    top_queries: list[QueryCount],
+    zero_queries: list[QueryCount],
+    clicks: list[ClickCount],
+    ratings: RatingSummary,
+    recent: list[RatingRow],
+    window_days: int = ANALYTICS_WINDOW_DAYS,
+    lang: str = "fa",
+) -> str:
+    title = tr(lang, "آمار و تحلیل", "Analytics")
+    note = tr(
+        lang,
+        f"بازه: {digits(lang, window_days)} روز گذشته. رویدادهای قدیمی‌تر از بازهٔ نگهداری توسط worker حذف می‌شوند و اطلاعات شخصی در payloadها پوشانده می‌شود.",
+        f"Window: last {window_days} days. Events older than the retention window are deleted by the worker and personal data is masked in payloads.",
+    )
+    body = (
+        _header(
+            user,
+            title,
+            f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}",
+            lang,
+        )
+        + f'<div class="card section"><p class="small">{esc(note)}</p></div>'
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'پرس‌وجوهای پرتکرار', 'Top queries')}</h2>"
+        + _analytics_queries_table(
+            top_queries,
+            empty_text=tr(
+                lang, "هنوز جست‌وجویی ثبت نشده است.", "No searches recorded yet."
+            ),
+            lang=lang,
+        )
+        + "</div>"
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'پرس‌وجوهای بدون نتیجه', 'Zero-result queries')}</h2>"
+        + _analytics_queries_table(
+            zero_queries,
+            empty_text=tr(
+                lang, "همه جست‌وجوها نتیجه داشتند.", "No zero-result searches."
+            ),
+            lang=lang,
+        )
+        + "</div>"
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'کلیک‌ها', 'Clicks')}</h2>"
+        + _analytics_clicks_table(
+            clicks,
+            empty_text=tr(lang, "هنوز کلیکی ثبت نشده است.", "No clicks recorded yet."),
+            lang=lang,
+        )
+        + "</div>"
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'امتیازها', 'Ratings')}</h2>"
+        + _analytics_ratings_html(ratings, recent, lang=lang)
+        + "</div>"
+    )
+    return page_shell(title, body, lang=lang, next_path="/dashboard/analytics")
+
+
+@router.get(
+    "/dashboard/analytics",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def analytics_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next={quote(request.url.path)}", status_code=303
+        )
+    if not user.can("view_usage"):
+        return forbidden_page(lang, "/dashboard/analytics")
+    workspace_id = user.workspace_id
+    return HTMLResponse(
+        render_analytics_page(
+            user,
+            top_queries=top_queries(conn, workspace_id),
+            zero_queries=zero_result_queries(conn, workspace_id),
+            clicks=top_clicks(conn, workspace_id),
+            ratings=rating_summary(conn, workspace_id),
+            recent=recent_ratings(conn, workspace_id),
+            lang=lang,
+        ),
         headers={"Cache-Control": "no-store"},
     )
 
