@@ -230,6 +230,7 @@ def generate_answer(
     *,
     on_trace: TraceCallback | None = None,
     max_tokens: int = ANSWER_MAX_TOKENS,
+    temperature: float = 0.0,
 ) -> AnswerPayload:
     started = time.perf_counter()
     if not sources:
@@ -249,7 +250,9 @@ def generate_answer(
         return payload
     chunks: list[str] = []
     outcome: Any = None
-    for update in chain.stream(messages, max_tokens=max_tokens, temperature=0.0):
+    for update in chain.stream(
+        messages, max_tokens=max_tokens, temperature=temperature
+    ):
         if update.outcome is not None:
             outcome = update.outcome
         elif update.delta:

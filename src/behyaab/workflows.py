@@ -28,6 +28,26 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
+from behyaab.answers import (
+    SYSTEM_PROMPT,
+    build_messages,
+    build_sources,
+    generate_answer,
+)
+from behyaab.embeddings import Embedder, create_embedder
+from behyaab.fallback import FallbackGenerator
+from behyaab.generation import ChatMessage
+from behyaab.provider_config import create_workspace_fallback_generator
+from behyaab.rerankers import Reranker
+from behyaab.rewrite import rewrite_follow_up, rewrite_query
+from behyaab.search import SearchRequest, SearchResult, execute_search
+from behyaab.usage import (
+    SpendLimitExceeded,
+    check_spend_limits,
+    record_usage,
+    usage_from_outcome,
+)
+
 SCHEMA_VERSION = "1.0"
 NODE_TYPES = (
     "input",
@@ -156,6 +176,10 @@ class NodeContext:
     conversation: dict[str, Any] | None = None
     workspace_id: uuid.UUID | None = None
     collection_id: uuid.UUID | None = None
+    conn: psycopg.Connection | None = None
+    get_embedder: Callable[[], Embedder] | None = None
+    reranker: Reranker | None = None
+    get_fallback_generator: Callable[[], FallbackGenerator] | None = None
 
     def template_context(self) -> dict[str, Any]:
         return {
@@ -1249,9 +1273,419 @@ def _handle_reply(node: dict[str, Any], context: NodeContext) -> NodeExecution:
     return NodeExecution(output=upstream)
 
 
+def _history_pairs(conversation: Any) -> list[tuple[str, str]]:
+    if isinstance(conversation, dict):
+        raw = conversation.get("messages", [])
+    elif isinstance(conversation, (list, tuple)):
+        raw = conversation
+    else:
+        return []
+    if not isinstance(raw, (list, tuple)):
+        return []
+    pairs: list[tuple[str, str]] = []
+    for item in raw:
+        if isinstance(item, dict):
+            role = item.get("role")
+            content = item.get("content")
+        elif isinstance(item, (list, tuple)) and len(item) == 2:
+            role, content = item
+        else:
+            role = getattr(item, "role", None)
+            content = getattr(item, "content", None)
+        if (
+            role in ("user", "assistant", "system")
+            and isinstance(content, str)
+            and content.strip()
+        ):
+            pairs.append((str(role), content))
+    return pairs
+
+
+def _conversation_messages(context: NodeContext) -> list[ChatMessage]:
+    return [
+        ChatMessage(role=role, content=content)  # type: ignore[arg-type]
+        for role, content in _history_pairs(context.conversation)
+    ]
+
+
+def _step_query(context: NodeContext) -> str:
+    if (
+        isinstance(context.input, dict)
+        and isinstance(context.input.get("query"), str)
+        and context.input["query"].strip()
+    ):
+        return context.input["query"]
+    if isinstance(context.input, str) and context.input.strip():
+        return context.input
+    for step in reversed(list(context.steps.values())):
+        output = step.get("output")
+        if (
+            isinstance(output, dict)
+            and isinstance(output.get("query"), str)
+            and output["query"].strip()
+        ):
+            return output["query"]
+    if isinstance(context.trigger, dict) and isinstance(
+        context.trigger.get("query"), str
+    ):
+        return context.trigger["query"]
+    raise WorkflowNodeError("invalid_input", "query is required")
+
+
+def _extract_results_input(context: NodeContext) -> list[Any]:
+    payload = context.input
+    if isinstance(payload, dict):
+        if isinstance(payload.get("results"), list):
+            return list(payload["results"])
+        if isinstance(payload.get("sources"), list):
+            return list(payload["sources"])
+    if isinstance(payload, list):
+        return list(payload)
+    raise WorkflowNodeError(
+        "invalid_input", "node requires results or answer sources input"
+    )
+
+
+def _workflow_max_results(context: NodeContext) -> int:
+    limits = context.workflow.get("limits", {})
+    if isinstance(limits, dict):
+        value = limits.get("max_results", DEFAULT_MAX_RESULTS)
+        if _is_int(value):
+            return min(max(int(value), 1), MAX_RESULTS)
+    return DEFAULT_MAX_RESULTS
+
+
+def _handle_rewrite(node: dict[str, Any], context: NodeContext) -> NodeExecution:
+    raw_query = _step_query(context)
+    config = node.get("config", {})
+    mode = config.get("mode", "auto")
+    pairs = _history_pairs(context.conversation)
+    follow_up_result = None
+    if mode in ("auto", "follow_up") and pairs:
+        follow_up_result = rewrite_follow_up(raw_query, pairs)
+    is_follow_up = bool(follow_up_result and follow_up_result.is_follow_up)
+    base_query = (
+        follow_up_result.rewritten_query
+        if follow_up_result is not None and is_follow_up
+        else raw_query
+    )
+    dictionary_result = rewrite_query(base_query)
+    return NodeExecution(
+        output={
+            "original_query": raw_query,
+            "query": dictionary_result.embedding_text or dictionary_result.rewritten,
+            "rewritten": dictionary_result.rewritten,
+            "added_terms": list(dictionary_result.added_terms),
+            "is_follow_up": is_follow_up,
+        }
+    )
+
+
+def _handle_search(node: dict[str, Any], context: NodeContext) -> NodeExecution:
+    if context.conn is None or context.collection_id is None:
+        raise WorkflowNodeError(
+            "configuration_error",
+            "search node requires a database connection and collection",
+        )
+    if context.workspace_id is None:
+        raise WorkflowNodeError(
+            "configuration_error", "search node requires a workspace"
+        )
+    config = resolve_templates(node.get("config", {}), context.template_context())
+    if not isinstance(config, dict):
+        raise WorkflowNodeError("invalid_config", "search config must be an object")
+    query = _step_query(context)
+    filters: dict[str, Any] = {}
+    if isinstance(context.input, dict) and isinstance(
+        context.input.get("filters"), dict
+    ):
+        filters.update(context.input["filters"])
+    if isinstance(context.trigger, dict) and isinstance(
+        context.trigger.get("filters"), dict
+    ):
+        filters.update(context.trigger["filters"])
+    if isinstance(config.get("filters"), dict):
+        filters.update(config["filters"])
+    limit = config.get("limit", 5)
+    if not _is_int(limit) or not 1 <= limit <= MAX_RESULTS:
+        raise WorkflowNodeError("invalid_config", "search limit is invalid")
+    limit = min(int(limit), _workflow_max_results(context))
+    mode = config.get("mode", "hybrid")
+    if mode not in ("hybrid", "vector", "lexical"):
+        raise WorkflowNodeError("invalid_config", "search mode is invalid")
+    rewrite_ran = any(
+        isinstance(node_entry, dict)
+        and node_entry.get("type") == "rewrite"
+        and node_entry.get("id") in context.steps
+        for node_entry in context.workflow.get("nodes", [])
+    )
+    rewrite = config.get("rewrite", not rewrite_ran)
+    if not isinstance(rewrite, bool):
+        raise WorkflowNodeError("invalid_config", "search rewrite flag is invalid")
+    rerank = config.get("rerank", False)
+    if not isinstance(rerank, bool):
+        raise WorkflowNodeError("invalid_config", "search rerank flag is invalid")
+    if rerank and context.reranker is None:
+        raise WorkflowNodeError(
+            "reranker_unavailable", "rerank requires a configured reranker"
+        )
+    get_embedder = context.get_embedder or create_embedder
+    started = time.perf_counter()
+    results = execute_search(
+        context.conn,
+        context.collection_id,
+        SearchRequest(
+            query=query,
+            filters=filters,
+            limit=limit,
+            mode=mode,
+            rewrite=rewrite,
+            rerank=rerank,
+        ),
+        get_embedder,
+        allow_restricted=False,
+        workspace_id=context.workspace_id,
+        reranker=context.reranker if rerank else None,
+    )
+    latency_ms = (time.perf_counter() - started) * 1000.0
+    items = [
+        {
+            "id": str(result.id),
+            "external_id": result.external_id,
+            "fields": result.fields,
+            "score": float(result.score),
+        }
+        for result in results
+    ]
+    return NodeExecution(
+        output={
+            "results": items,
+            "count": len(items),
+            "query": query,
+            "latency_ms": round(latency_ms, 3),
+        }
+    )
+
+
+def _filter_lookup(item: Any, field: str) -> tuple[bool, Any]:
+    if not isinstance(item, dict):
+        return False, None
+    if field in ("external_id", "score"):
+        return field in item, item.get(field)
+    if field.startswith("fields."):
+        current: Any = item.get("fields", {})
+        for part in field[7:].split("."):
+            if isinstance(current, dict) and part in current:
+                current = current[part]
+            else:
+                return False, None
+        return True, current
+    fields = item.get("fields")
+    if isinstance(fields, dict) and field in fields:
+        return True, fields[field]
+    return False, None
+
+
+def _handle_filter(node: dict[str, Any], context: NodeContext) -> NodeExecution:
+    items = _extract_results_input(context)
+    config = resolve_templates(node.get("config", {}), context.template_context())
+    if not isinstance(config, dict):
+        raise WorkflowNodeError("invalid_config", "filter config must be an object")
+    conditions = config.get("conditions")
+    if not isinstance(conditions, list) or not conditions:
+        raise WorkflowNodeError("invalid_config", "filter condition list is required")
+    match = config.get("match", "all")
+    max_results = config.get("max_results", DEFAULT_MAX_RESULTS)
+    if not _is_int(max_results) or not 1 <= max_results <= MAX_RESULTS:
+        raise WorkflowNodeError("invalid_config", "filter max_results is invalid")
+    max_results = min(int(max_results), _workflow_max_results(context))
+    filtered: list[Any] = []
+    for item in items:
+        outcomes: list[bool] = []
+        for condition in conditions:
+            if not isinstance(condition, dict):
+                raise WorkflowNodeError(
+                    "invalid_config", "filter condition must be an object"
+                )
+            field = condition.get("field")
+            op = condition.get("op")
+            if not isinstance(field, str) or not isinstance(op, str):
+                raise WorkflowNodeError(
+                    "invalid_config", "filter condition field/op is required"
+                )
+            found, value = _filter_lookup(item, field)
+            if op == "exists":
+                outcomes.append(found and value is not None)
+            elif op not in FILTER_OPS:
+                raise WorkflowNodeError("invalid_config", "unknown filter operator")
+            else:
+                outcomes.append(
+                    bool(
+                        found and _evaluate_condition(value, op, condition.get("value"))
+                    )
+                )
+        if all(outcomes) if match == "all" else any(outcomes):
+            filtered.append(item)
+            if len(filtered) >= max_results:
+                break
+    return NodeExecution(output={"results": filtered, "count": len(filtered)})
+
+
+def _handle_rerank(node: dict[str, Any], context: NodeContext) -> NodeExecution:
+    if context.reranker is None:
+        raise WorkflowNodeError(
+            "reranker_unavailable", "rerank node requires a configured reranker"
+        )
+    items = _extract_results_input(context)
+    config = resolve_templates(node.get("config", {}), context.template_context())
+    if not isinstance(config, dict):
+        raise WorkflowNodeError("invalid_config", "rerank config must be an object")
+    top_k = config.get("top_k", 5)
+    if not _is_int(top_k) or not 1 <= top_k <= MAX_RESULTS:
+        raise WorkflowNodeError("invalid_config", "rerank top_k is invalid")
+    top_k = min(int(top_k), _workflow_max_results(context))
+    if not items:
+        return NodeExecution(output={"results": [], "count": 0})
+    query = _step_query(context)
+    documents: list[str] = []
+    for item in items:
+        fields = item.get("fields", {}) if isinstance(item, dict) else {}
+        if isinstance(fields, dict):
+            text = " | ".join(
+                f"{key}: "
+                + (
+                    value
+                    if isinstance(value, str)
+                    else json.dumps(value, ensure_ascii=False, sort_keys=True)
+                )
+                for key, value in sorted(fields.items())
+            )
+        else:
+            text = str(fields)
+        documents.append(text[:1500])
+    scores = context.reranker.rerank(query, documents)
+    if len(scores) != len(items):
+        raise WorkflowNodeError(
+            "rerank_error", "reranker returned an unexpected number of scores"
+        )
+    ranked: list[dict[str, Any]] = []
+    for item, score in zip(items, scores, strict=True):
+        copied = dict(item) if isinstance(item, dict) else {"value": item}
+        copied["score"] = float(score)
+        ranked.append(copied)
+    ranked.sort(
+        key=lambda item: (
+            -float(item.get("score", 0.0)),
+            str(item.get("external_id", "") or item.get("id", "")),
+        )
+    )
+    selected = ranked[:top_k]
+    return NodeExecution(output={"results": selected, "count": len(selected)})
+
+
+def _handle_generate(node: dict[str, Any], context: NodeContext) -> NodeExecution:
+    if (
+        context.conn is None
+        or context.workspace_id is None
+        or context.collection_id is None
+    ):
+        raise WorkflowNodeError(
+            "configuration_error",
+            "generate node requires database and collection context",
+        )
+    items = _extract_results_input(context)
+    config = resolve_templates(node.get("config", {}), context.template_context())
+    if not isinstance(config, dict):
+        raise WorkflowNodeError("invalid_config", "generate config must be an object")
+    max_tokens = config.get("max_tokens", 320)
+    if not _is_int(max_tokens) or not 1 <= max_tokens <= 1024:
+        raise WorkflowNodeError("invalid_config", "generate max_tokens is invalid")
+    temperature = config.get("temperature", 0)
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or not 0 <= temperature <= 1
+    ):
+        raise WorkflowNodeError("invalid_config", "generate temperature is invalid")
+    include_history = config.get("include_history", True)
+    if not isinstance(include_history, bool):
+        raise WorkflowNodeError("invalid_config", "generate include_history is invalid")
+    system_prompt = config.get("system_prompt") or SYSTEM_PROMPT
+    if not isinstance(system_prompt, str):
+        raise WorkflowNodeError(
+            "invalid_config", "generate system_prompt must be a string"
+        )
+    try:
+        check_spend_limits(context.conn, context.workspace_id)
+    except SpendLimitExceeded as exc:
+        raise WorkflowNodeError("spend_limit", str(exc)) from exc
+
+    source_results: list[SearchResult] = []
+    for item in items[:5]:
+        try:
+            source_results.append(SearchResult.model_validate(item))
+        except Exception as exc:
+            raise WorkflowNodeError(
+                "invalid_input", "generate node received invalid results"
+            ) from exc
+    sources = build_sources(source_results)
+    query = _step_query(context)
+    history = _conversation_messages(context) if include_history else None
+    messages = build_messages(
+        query, sources, history=history, system_prompt=system_prompt
+    )
+    if context.get_fallback_generator is not None:
+        chain = context.get_fallback_generator()
+    else:
+        chain = create_workspace_fallback_generator(context.conn, context.workspace_id)
+    usage_meta: dict[str, Any] = {}
+
+    def record(payload: Any, outcome: Any, latency_ms: int) -> None:
+        usage = usage_from_outcome(outcome, messages, payload.answer, latency_ms)
+        record_usage(
+            context.conn,  # type: ignore[arg-type]
+            context.workspace_id,  # type: ignore[arg-type]
+            context.collection_id,  # type: ignore[arg-type]
+            usage,
+            status=payload.status,
+        )
+        usage_meta.update(
+            {
+                "provider": usage.provider,
+                "model": usage.model,
+                "prompt_tokens": usage.prompt_tokens,
+                "completion_tokens": usage.completion_tokens,
+                "total_tokens": usage.total_tokens,
+                "cost_usd": usage.cost_usd,
+                "latency_ms": usage.latency_ms,
+                "estimated": usage.estimated,
+                "attempts": list(usage.attempts),
+            }
+        )
+
+    payload = generate_answer(
+        query,
+        sources,
+        messages,
+        chain,
+        on_trace=record,
+        max_tokens=int(max_tokens),
+        temperature=float(temperature),
+    )
+    return NodeExecution(
+        output=payload.model_dump(mode="json"),
+        usage=usage_meta or None,
+    )
+
+
 DEFAULT_HANDLERS: dict[str, NodeHandler] = {
     "input": _handle_input,
+    "rewrite": _handle_rewrite,
+    "search": _handle_search,
+    "filter": _handle_filter,
     "condition": _handle_condition,
+    "rerank": _handle_rerank,
+    "generate": _handle_generate,
     "reply": _handle_reply,
 }
 
@@ -1316,10 +1750,22 @@ def _utc_now() -> str:
 class WorkflowExecutor:
     """Deterministic DAG executor for schema version 1.0 workflows."""
 
-    def __init__(self, handlers: Mapping[str, NodeHandler] | None = None) -> None:
+    def __init__(
+        self,
+        handlers: Mapping[str, NodeHandler] | None = None,
+        *,
+        conn: psycopg.Connection | None = None,
+        get_embedder: Callable[[], Embedder] | None = None,
+        reranker: Reranker | None = None,
+        get_fallback_generator: Callable[[], FallbackGenerator] | None = None,
+    ) -> None:
         self.handlers: dict[str, NodeHandler] = dict(DEFAULT_HANDLERS)
         if handlers:
             self.handlers.update(handlers)
+        self.conn = conn
+        self.get_embedder = get_embedder
+        self.reranker = reranker
+        self.get_fallback_generator = get_fallback_generator
 
     def run(
         self,
@@ -1480,6 +1926,10 @@ class WorkflowExecutor:
                 conversation=conversation,
                 workspace_id=workspace_id,
                 collection_id=collection_id,
+                conn=self.conn,
+                get_embedder=self.get_embedder,
+                reranker=self.reranker,
+                get_fallback_generator=self.get_fallback_generator,
             )
             started_node = _utc_now()
             node_started = time.monotonic()
@@ -1654,9 +2104,19 @@ def execute_workflow(
     workflow_id: str | None = None,
     workflow_version: int | None = None,
     conversation: dict[str, Any] | None = None,
+    conn: psycopg.Connection | None = None,
+    get_embedder: Callable[[], Embedder] | None = None,
+    reranker: Reranker | None = None,
+    get_fallback_generator: Callable[[], FallbackGenerator] | None = None,
 ) -> dict[str, Any]:
     """Validate and execute a workflow with the default or supplied handlers."""
-    return WorkflowExecutor(handlers).run(
+    return WorkflowExecutor(
+        handlers,
+        conn=conn,
+        get_embedder=get_embedder,
+        reranker=reranker,
+        get_fallback_generator=get_fallback_generator,
+    ).run(
         definition,
         trigger,
         workspace_id=workspace_id,

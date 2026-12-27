@@ -571,13 +571,17 @@ def test_executor_on_error_policies_and_missing_handlers():
     }
 
     unimplemented = make_workflow(
-        [input_node(), search_node(), reply_node()],
-        [edge("e1", "n_input", "n_search"), edge("e2", "n_search", "n_reply")],
+        [
+            input_node(),
+            {"id": "n_http", "type": "http", "config": {"url": "https://example.com"}},
+            reply_node(),
+        ],
+        [edge("e1", "n_input", "n_http"), edge("e2", "n_http", "n_reply")],
     )
     result = WorkflowExecutor().run(unimplemented, {"query": "سلام"})
     assert result["status"] == "error"
     assert result["error"]["code"] == "not_implemented"
-    assert result["error"]["node_id"] == "n_search"
+    assert result["error"]["node_id"] == "n_http"
 
     invalid_trigger = make_workflow(
         [input_node(), reply_node()], [edge("e1", "n_input", "n_reply")]
