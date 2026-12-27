@@ -450,3 +450,11 @@ Not finished: nothing for P9.1.
 Next step: P9.2 Executor without cycles, with timeouts and limits per ADR 0005.
 Problems: none.
 Commits: chore(board): start P9.1 (17179e9); this commit (docs(adr): define workflow JSON schema and node contract [P9.1]).
+
+
+## 2026-12-27 15:20 · QwenWork · P8.6 follow-up (owner approved, tag pushed)
+Did: owner approved release. Created annotated tag `v1.0.0` at e9c63ab (main HEAD, version 1.0.0) and pushed to origin; verified via `git ls-remote --tags origin` (`2ff7304511901a51135bac09fa43541a4183b68b refs/tags/v1.0.0` -> `e9c63ab...`). Confirmed via GitHub API that releases currently list only v0.2.0 and v0.1.0 (v1.0.0 release page not yet created). This session has no `gh` CLI, no GITHUB_TOKEN/GitHub credential in env or credential helper, and no browser plugin / remote Chrome port; cannot create the GitHub Release page via authenticated API/UI. Updated BOARD (P8.6 stays in Review) and ROADMAP with the exact remaining manual step/URL.
+Not finished: GitHub Release page for tag v1.0.0 (owner action or provide GitHub token); P8.6 ROADMAP box remains unchecked until release page exists.
+Next step: owner publishes release from docs/RELEASE_v1.0.md using https://github.com/ihamedm/behyaab/releases/new?tag=v1.0.0 (title "Behyaab v1.0", body from docs/RELEASE_v1.0.md), then mark P8.6 done; or provide a GitHub token to finish it automatically. Meanwhile next Ready P9.2 can proceed.
+Problems: no authenticated GitHub release capability in this session despite owner approval.
+Commits: this entry (chore(board): record v1.0.0 tag and pending GitHub release [P8.6]).
