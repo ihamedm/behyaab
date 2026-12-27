@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+import uuid
 from typing import Any
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from behyaab.answers import AnswerPayload, AnswerSource
 from behyaab.db import apply_migrations, get_db
 from behyaab.directory import (
     DEMO_WORKSPACE,
@@ -17,6 +19,8 @@ from behyaab.directory import (
     render_directory_page,
     seed_directory,
 )
+from behyaab.fallback import FallbackGenerator
+from behyaab.generation import GenerationResult
 from behyaab.main import create_app
 
 TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
@@ -79,6 +83,27 @@ class FakeEmbedder:
         return [1.0, 0.0, 0.0]
 
 
+class FakeProvider:
+    provider = "cloud"
+    model_id = "fake/cloud"
+
+    def __init__(
+        self, text: str = "برای غذای دریایی، باغ بهار شعبه شمال [1] پیشنهاد می‌شود."
+    ):
+        self.text = text
+        self.calls: list[list[Any]] = []
+
+    def generate(self, messages, *, max_tokens=None, temperature=0.0):
+        self.calls.append(list(messages))
+        return GenerationResult(
+            text=self.text,
+            model=self.model_id,
+            prompt_tokens=10,
+            completion_tokens=5,
+            total_tokens=15,
+        )
+
+
 def test_load_listings_reads_bundled_synthetic_corpus():
     listings = load_listings()
     assert len(listings) == 180
@@ -125,6 +150,53 @@ def test_render_directory_page_escapes_html_and_localizes():
 
     unconfigured = render_directory_page("", None, [], [], configured=False)
     assert "python -m behyaab.directory seed" in unconfigured
+
+
+def test_render_directory_recommendation_is_escaped_cited_and_above_results():
+    source = AnswerSource(
+        index=1,
+        id=uuid.UUID("11111111-1111-1111-1111-111111111111"),
+        external_id="biz-a",
+        score=0.9,
+        fields=LISTINGS[0],
+    )
+    recommendation = AnswerPayload(
+        query="ناهار سنتی",
+        status="ok",
+        answer="<b>باغ بهار</b> [1] گزینه مناسب است؛ [2] نامعتبر.",
+        provider="cloud",
+        citations=[source],
+        sources=[source],
+    )
+    page = render_directory_page(
+        "ناهار سنتی",
+        [LISTINGS[0], LISTINGS[1]],
+        ["رستوران", "کافه"],
+        ["مرکز شهر"],
+        lang="fa",
+        recommendation=recommendation,
+    )
+    assert "<b>باغ بهار</b>" not in page
+    assert "&lt;b&gt;باغ بهار&lt;/b&gt;" in page
+    assert '<a class="cite" href="#result-1">[۱]</a>' in page
+    assert "[2]" in page
+    assert 'id="result-1"' in page
+    assert 'id="result-2"' in page
+    assert '<span class="rank">[۱]</span>' in page
+    assert page.index('class="recommendation"') < page.index('class="count"')
+    assert page.index('class="count"') < page.index('id="result-1"')
+
+    english = render_directory_page(
+        "lunch",
+        [LISTINGS[0]],
+        ["رستوران"],
+        ["مرکز شهر"],
+        lang="en",
+        recommendation=recommendation,
+    )
+    assert "Short recommendation" in english
+    assert "Based on the numbered sources below" in english
+    assert '<a class="cite" href="#result-1">[1]</a>' in english
 
 
 @requires_db
@@ -260,3 +332,48 @@ class TestDirectoryDatabase:
         assert "All areas" in english.text
 
         assert client.get("/directory", params={"q": "x" * 2001}).status_code == 422
+
+    def test_directory_recommendation_is_cited_above_results_and_recorded(
+        self, conn, embedder, client
+    ):
+        seed_directory(conn, embedder, LISTINGS)
+        provider = FakeProvider()
+        client.app.state.fallback_generator = FallbackGenerator(cloud=provider)
+
+        searched = client.get("/directory", params={"q": "غذای دریایی"})
+        assert searched.status_code == 200
+        assert "باغ بهار شعبه شمال" in searched.text
+        assert 'class="recommendation"' in searched.text
+        assert "پیشنهاد کوتاه" in searched.text
+        assert '<a class="cite" href="#result-1">[۱]</a>' in searched.text
+        assert 'id="result-1"' in searched.text
+        assert searched.text.index('class="recommendation"') < searched.text.index(
+            'class="grid"'
+        )
+        assert len(provider.calls) == 1
+        prompt = "\n".join(message.content for message in provider.calls[0])
+        assert "غذای دریایی" in prompt
+        assert "[1]" in prompt
+        assert "باغ بهار شعبه شمال" in prompt
+        usage = conn.execute(
+            "SELECT provider, model, total_tokens FROM llm_usage"
+        ).fetchall()
+        assert usage == [("cloud", "fake/cloud", 15)]
+
+        # Uncited or refusing answers are hidden; results stay visible.
+        provider.text = "نمی‌دانم"
+        refused = client.get("/directory", params={"q": "غذای دریایی"})
+        assert refused.status_code == 200
+        assert "باغ بهار شعبه شمال" in refused.text
+        assert 'class="recommendation"' not in refused.text
+
+        # No configured provider and no results: results-only, no recommendation.
+        client.app.state.fallback_generator = FallbackGenerator()
+        results_only = client.get("/directory", params={"q": "غذای دریایی"})
+        assert results_only.status_code == 200
+        assert "باغ بهار شعبه شمال" in results_only.text
+        assert 'class="recommendation"' not in results_only.text
+        empty = client.get("/directory", params={"q": "zzzznotfound"})
+        assert empty.status_code == 200
+        assert 'class="recommendation"' not in empty.text
+        assert client.get("/directory", params={"q": "غذای دریایی"}).status_code == 200

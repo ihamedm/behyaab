@@ -148,6 +148,8 @@ def build_messages(
     query: str,
     sources: list[AnswerSource],
     history: list[ChatMessage] | None = None,
+    *,
+    system_prompt: str = SYSTEM_PROMPT,
 ) -> list[ChatMessage]:
     blocks: list[str] = []
     for source in sources:
@@ -157,7 +159,7 @@ def build_messages(
         blocks.append(f"[{source.index}] (شناسه: {source.external_id})\n{content}")
     context = "\n\n".join(blocks)
     user_message = f"منابع:\n{context}\n\nپرسش کاربر: {query}"
-    messages = [ChatMessage("system", SYSTEM_PROMPT)]
+    messages = [ChatMessage("system", system_prompt)]
     for item in history or []:
         content = item.content.strip()
         if not content:
@@ -227,6 +229,7 @@ def generate_answer(
     chain: FallbackGenerator,
     *,
     on_trace: TraceCallback | None = None,
+    max_tokens: int = ANSWER_MAX_TOKENS,
 ) -> AnswerPayload:
     started = time.perf_counter()
     if not sources:
@@ -246,7 +249,7 @@ def generate_answer(
         return payload
     chunks: list[str] = []
     outcome: Any = None
-    for update in chain.stream(messages, max_tokens=ANSWER_MAX_TOKENS, temperature=0.0):
+    for update in chain.stream(messages, max_tokens=max_tokens, temperature=0.0):
         if update.outcome is not None:
             outcome = update.outcome
         elif update.delta:
