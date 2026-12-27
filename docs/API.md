@@ -209,6 +209,24 @@ Push items idempotently by `(collection_id, external_id)`. Changed searchable
 fields enqueue an indexing job; price/stock-only updates keep vectors and skip
 re-embedding.
 
+To push an existing CSV/XLSX file through the API, `examples/push_items.py`
+uses the importer mapping JSON format and posts batches of up to 1000 items to
+`/items/bulk`. Configure the collection fields first (dashboard or importer).
+
+```bash
+python examples/push_items.py \
+  --url http://localhost:8000 \
+  --collection-id "$COLLECTION_ID" \
+  --file parts.xlsx \
+  --mapping mapping.json
+```
+
+The script is standard-library only for CSV; reading `.xlsx` needs `openpyxl`
+(installed in the API container). It forwards `--api-key` or
+`BEHYAAB_API_KEY` as `X-API-Key` when set and omits blank cells. Re-running the
+same file is safe: items are upserted by `external_id` and unchanged searchable
+content is not re-embedded.
+
 ### Upsert one item
 
 `POST /collections/{collection_id}/items`
