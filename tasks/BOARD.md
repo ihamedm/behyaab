@@ -1,10 +1,9 @@
 # Behyaab · Board
 
 ## Doing (max 1)
-<!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P9.4] HTTP node with allow-list and SSRF protection. · QwenWork · 2026-12-27 · main · Next step: finish HTTP node integration, validator, tests and docs.
 
 ## Ready
-- [P9.4] HTTP node with allow-list and SSRF protection.
 - [P9.5] Drag-and-drop editor (React Flow) and validation.
 - [P9.6] Test run with per-node trace; versioning.
 - [P9.7] Templates for the two demos; per-workflow statistics.
