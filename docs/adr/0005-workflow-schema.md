@@ -146,9 +146,10 @@ Validation rules for the document:
 - `entry` must reference the single `input` node; a workflow has exactly one
   `input`; at least one reachable `reply`.
 - No cycles (DAG), every node reachable from `entry`, and every non-terminal
-  path must end in a `reply`. Each node has at most one incoming edge
-  (`input` has zero); condition has exactly two outgoing edges on `true` and
-  `false`; all other nodes have one `out` port. `reply` has no outgoing edges.
+  path must end in a `reply`. Each non-input node has exactly one incoming
+  edge (`input` has zero); condition has exactly two outgoing edges on `true`
+  and `false`; all other non-terminal nodes have one `out` port and at most
+  one outgoing edge; `reply` has no outgoing edges.
 - `timeout_ms` defaults per node type, capped by the workflow and global
   limits; `limits.max_steps` defaults to `nodes.length + 8`, cap 64.
 - All strings are UTF-8; user-visible labels are length-capped and escaped in
@@ -158,8 +159,8 @@ Validation rules for the document:
 ### 2. Node registry and contract
 
 Every node has `id`, `type`, `label?`, `config`, `timeout_ms?` and `on_error`
-(`"fail"` default, `"continue"` for optional enrichment nodes, `"skip"`
-treated as continue for that branch). Nodes run server-side and only exchange
+(`"fail"` default, `"continue"` for optional enrichment nodes, `"skip"` marks
+downstream nodes as skipped). Nodes run server-side and only exchange
 JSON-serializable data. **Restricted fields never enter a workflow**: search,
 rerank and generate nodes use the same server-side filtering as public search
 (`allow_restricted=False`); a workflow cannot request restricted fields.
@@ -333,8 +334,10 @@ the workflow output. No outgoing edges.
 
 Workflow config strings may contain `{{ path }}` placeholders resolved from a
 read-only context: `trigger.*`, `steps.<node_id>.output.*`, `vars.*`,
-`conversation.*` and `secrets.*` (HTTP auth only). Grammar: dotted segments
-and array indexes, e.g. `{{ steps.n_search.output.results[0].external_id }}`,
+`conversation.*` and `secrets.*` (HTTP auth only). Grammar: dotted segments,
+array indexes and the `.length` pseudo-property on lists/strings/objects, e.g.
+`{{ steps.n_search.output.results[0].external_id }}` and
+`{{ steps.n_search.output.results.length }}`,
 optional default `{{ path ?? "fallback" }}`. No function calls, operators,
 loops, Python/JS evaluation, file access or environment access; a missing path
 is an empty string unless a default is given. The validator parses every
