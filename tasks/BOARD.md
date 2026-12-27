@@ -2,7 +2,6 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
-- [P8.6] Release v1.0 and write the case studies. · QwenWork · 2026-12-27 14:48 · main · Next step: write the two demo case studies and v1.0 release notes, bump versions to 1.0.0, update docs/README, verify; tag/GitHub release needs owner approval.
 
 ## Ready
 - [P9.1] ADR: workflow JSON schema and node contract.
@@ -10,6 +9,7 @@
 - [P9.3] Nodes: input, rewrite, search, filter, condition, rerank, generate, reply.
 
 ## Review (waiting for owner)
+- [P8.6] Release v1.0 and write the case studies. · QwenWork · 2026-12-27 · main · RELEASE MATERIALS READY; needs owner approval to publish v1.0.0. Done: docs/case-studies/README.md, electronics-parts-shop.md, city-business-directory.md (sourced from P4/P5/P8 benchmarks and live checks); docs/RELEASE_v1.0.md (new since v0.2, upgrade steps incl. migrations 0005-0010 and new write/admin keys, quick start, verification, known limitations); version 1.0.0 in pyproject.toml/uv.lock/main.py; README en/fa v1.0 status + case-study/release links; docs/GUIDE.md docs map. Pending owner: approve and run `git tag -a v1.0.0 -m "Behyaab v1.0.0" && git push origin v1.0.0`, then create the GitHub release from docs/RELEASE_v1.0.md and tick P8.6 in ROADMAP.
 
 ## Blocked
 - [P5.2] Local model adapter and benchmark on the reference machine. · QwenWork · 2026-12-26 · main · ADAPTER DONE, BENCHMARK BLOCKED ON HARDWARE: src/behyaab/generation.py LocalGenerator (provider=local, OpenAI-compatible for Ollama/llama.cpp) + env BEHYAAB_LOCAL_LLM_* + create_local_generator/local_generation_configured, docs/GENERATION.md local section, benchmarks/benchmark_local_generation.py (timing/chars-per-second/token report + offline --smoke), tests/test_generation.py and test_benchmark_local_generation.py 17 passed, ruff clean. No ollama/llama.cpp/local model installed on this 2-core machine; benchmark on the reference machine still needed with a local model on a stronger machine, then tick P5.2.

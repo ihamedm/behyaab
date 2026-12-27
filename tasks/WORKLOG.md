@@ -434,3 +434,11 @@ Did: added English/Persian user guides (docs/GUIDE.md, docs/GUIDE.fa.md), CONTRI
 Not finished: nothing for P8.5; browser visual check of /demo in owner Chrome not run (curl markup verified). Next Ready P8.6 release v1.0/case studies, P9.1 workflow ADR, P9.2 executor.
 Problems: host load high (~135) slowed tests; live API container patched via docker cp (source is in repo; rebuild/commit image as usual on next deploy).
 Commits: chore(board): start P8.5 (641dfd4); this commit (docs(guide): add user guides, contributing guide and demo site [P8.5]).
+
+
+## 2026-12-27 14:58 · QwenWork · P8.6 (materials ready, awaiting owner approval to publish)
+Did: wrote two case studies under docs/case-studies/ (README index, electronics-parts-shop.md, city-business-directory.md) pulling measured evidence from P4.4/P4.5/P4.7/P5.6/P8.1-P8.4 and live checks (5,000-row API catalogue, 3.426s freshness, price-only no re-embed, role pricing, Finglish rewriting MRR 0.1898->0.9583, hybrid 1:2 MRR 0.8229, answer eval 24/24, load test 200/200 6.25 rps p50 1558.57ms p95 2148.13ms) and explicit limitations (P4.6/P5.2 blocked, full 21k parts comparison pending). Wrote docs/RELEASE_v1.0.md (what's new since v0.2 across P6.1-P8.5, upgrade instructions migrations 0005-0010 and write/admin key bootstrap, quick start, verification, known limitations). Bumped version to 1.0.0 in pyproject.toml, uv.lock, src/behyaab/main.py; updated README en/fa status with v1.0 release notes/case-studies links; updated docs/GUIDE.md docs map. Syntax check on main.py and git diff --check passed. Moved P8.6 to Review with exact publish commands for owner.
+Not finished: v1.0.0 tag and GitHub release not published (needs owner approval; external publication action); P8.6 ROADMAP box remains unchecked; browser visual check not applicable (docs-only change after P8.5 demo).
+Next step: owner approves -> tag v1.0.0, push tag, create GitHub release using docs/RELEASE_v1.0.md, verify release page Latest, mark P8.6 done; then next Ready P9.1 workflow ADR.
+Problems: none.
+Commits: chore(board): start P8.6 (342efa2); this commit (docs(release): prepare v1.0 case studies, notes and version bump [P8.6]).

@@ -31,7 +31,7 @@ def create_app(embedder: Embedder | None = None) -> FastAPI:
     setup_logging()
     app = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
+        version="1.0.0",
         debug=settings.debug,
     )
     app.state.embedder = embedder

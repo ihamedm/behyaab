@@ -27,7 +27,7 @@ Python 3.12 · FastAPI · PostgreSQL + pgvector · background worker · Ollama /
 
 ## Status
 
-v0.2 released: data core, search API, seller demo, and cited streaming answers with cloud/local generation, conversation memory, faithfulness evaluation, usage accounting and spend limits. See `docs/RELEASE_v0.2.md` for release notes and usage; v0.1 notes are in `docs/RELEASE_v0.1.md`. Phase 4 retrieval quality: technical report `docs/TECHNICAL_REPORT.md`, benchmarks `benchmarks/README.md`. Roadmap: `tasks/ROADMAP.md` · Architecture: `docs/ARCHITECTURE.md` · Proposal (Persian): `docs/PROPOSAL.md` · Project rules: `docs/DEVELOPMENT.md`.
+v1.0: data core, hybrid Persian search, cited streaming answers with conversation memory, bilingual dashboard, embeddable widget, crawler, analytics, city directory demo and electronics shop demo. See `docs/RELEASE_v1.0.md` for release notes and case studies `docs/case-studies/`; previous notes: `docs/RELEASE_v0.2.md`, `docs/RELEASE_v0.1.md`. Retrieval quality: `docs/TECHNICAL_REPORT.md`, benchmarks `benchmarks/README.md`. Roadmap: `tasks/ROADMAP.md` · Architecture: `docs/ARCHITECTURE.md` · Proposal (Persian): `docs/PROPOSAL.md` · Project rules: `docs/DEVELOPMENT.md`.
 
 ## Development
 
@@ -59,7 +59,7 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 
 ## وضعیت
 
-نسخه ۰٫۲ منتشر شد: هستهٔ داده، API جست‌وجو، دموی فروشنده، و پاسخ‌های استناددار جریانی با تولید متن ابری/محلی، حافظهٔ گفت‌وگو، ارزیابی پاسخ‌گویی و امتناع، ثبت مصرف و سقف هزینه. یادداشت انتشار: `docs/RELEASE_v0.2.md`؛ نسخهٔ ۰٫۱: `docs/RELEASE_v0.1.md` · کیفیت بازیابی فاز ۴: گزارش فنی `docs/TECHNICAL_REPORT.md` و بنچمارک‌ها `benchmarks/README.md` · نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
+نسخه ۱٫۰: هستهٔ داده، جست‌وجوی ترکیبی فارسی، پاسخ‌های استناددار جریانی با حافظهٔ گفت‌وگو، داشبورد دوزبانه، ویجت قابل جاسازی، خزنده، آمار، دموی دایرکتوری شهر و دموی فروشگاه قطعات. یادداشت انتشار: `docs/RELEASE_v1.0.md` و داستان‌های موفقیت `docs/case-studies/`؛ نسخه‌های پیشین: `docs/RELEASE_v0.2.md`، `docs/RELEASE_v0.1.md` · کیفیت بازیابی: `docs/TECHNICAL_REPORT.md` و بنچمارک‌ها `benchmarks/README.md` · نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
 
 راهنمای کاربر (فارسی): `docs/GUIDE.fa.md` · راهنمای کاربر (انگلیسی): `docs/GUIDE.md` · مشارکت: `CONTRIBUTING.md` · سایت دمو: `http://localhost:8000/demo` · مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`، `examples/push_items.py`. ارائه‌دهندگان تولید متن: `docs/GENERATION.md`. ویجت قابل جاسازی: `docs/WIDGET.md`. پشتیبان‌گیری، بازیابی و ارتقا: `docs/OPERATIONS.md`. رابط Swagger: `http://localhost:8000/docs`.
 

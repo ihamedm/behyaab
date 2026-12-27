@@ -262,5 +262,7 @@ Events are masked for personal data and pruned by the retention setting
 - `docs/OPERATIONS.md` — backup, restore, upgrade, security checklist
 - `docs/TECHNICAL_REPORT.md` — Phase 4 retrieval evaluation and defaults
 - `docs/GUIDE.fa.md` — راهنمای فارسی
+- `docs/case-studies/` — electronics shop and city directory case studies
+- `docs/RELEASE_v1.0.md` — v1.0 release notes
 - `CONTRIBUTING.md` — development workflow and pull requests
 - `tasks/ROADMAP.md` — phases, tasks and status
