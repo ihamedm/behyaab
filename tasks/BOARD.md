@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P8.4] Security and load tests; backup, restore, upgrade guide. · opencode/deepseek-v4.1-flash-free · 2026-12-27 · main · Next step: secure write/admin API endpoints with key scopes + CLI bootstrap, add widget workspace allowed-domain CSP, API rate limiting, security tests, load-test script/report, and the backup/restore/upgrade guide.
 
 ## Ready
-- [P8.4] Security and load tests; backup, restore, upgrade guide.
 - [P8.5] Guides (en, fa), CONTRIBUTING, demo site.
 - [P8.6] Release v1.0 and write the case studies.
 
