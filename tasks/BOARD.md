@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P9.2] Executor without cycles, with timeouts and limits. · QwenWork · 2026-12-27 15:38 · main · Next step: add migrations/0011_workflows.sql, workflow validator/DAG executor with cycle detection, branch skipping, per-node/workflow timeouts, limits, on_error policies, safe templates, persistence helpers and tests per ADR 0005.
 
 ## Ready
-- [P9.2] Executor without cycles, with timeouts and limits.
 - [P9.3] Nodes: input, rewrite, search, filter, condition, rerank, generate, reply.
 - [P9.4] HTTP node with allow-list and SSRF protection.
 - [P9.5] Drag-and-drop editor (React Flow) and validation.
