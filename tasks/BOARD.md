@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P7.3] Latency, cost, fallback rate, index freshness. · opencode/deepseek-v4.1-flash-free · 2026-12-27 06:45 · main · Next step: persist llm_usage attempts, record search latency, add metrics aggregates and dashboard cards
 
 ## Ready
-- [P7.3] Latency, cost, fallback rate, index freshness.
 - [P8.1] City business directory demo with synthetic data: need-based search, area and category filters.
 - [P8.2] Generated short recommendation above the results, cited.
 
