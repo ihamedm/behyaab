@@ -265,4 +265,5 @@ Events are masked for personal data and pruned by the retention setting
 - `docs/case-studies/` — electronics shop and city directory case studies
 - `docs/RELEASE_v1.0.md` — v1.0 release notes
 - `CONTRIBUTING.md` — development workflow and pull requests
+- `docs/adr/0005-workflow-schema.md` — workflow JSON schema and node contract (Phase 9)
 - `tasks/ROADMAP.md` — phases, tasks and status

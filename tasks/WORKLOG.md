@@ -442,3 +442,11 @@ Not finished: v1.0.0 tag and GitHub release not published (needs owner approval;
 Next step: owner approves -> tag v1.0.0, push tag, create GitHub release using docs/RELEASE_v1.0.md, verify release page Latest, mark P8.6 done; then next Ready P9.1 workflow ADR.
 Problems: none.
 Commits: chore(board): start P8.6 (342efa2); this commit (docs(release): prepare v1.0 case studies, notes and version bump [P8.6]).
+
+
+## 2026-12-27 15:10 · QwenWork · P9.1
+Did: wrote docs/adr/0005-workflow-schema.md as Phase 9 design baseline: versioned schema 1.0 workflow JSON (workspace/collection/trigger entry/nodes/edges/ui/metadata/limits), validation rules (unique node ids, allowed types, DAG/reachability/single input/terminal reply, port compatibility, template and HTTP allowlist checks); node contracts for input, rewrite, search, filter, condition, rerank, generate, http (SSRF checks, workspace allowlist, encrypted secret refs, bounded responses) and reply including config schemas, port payloads and strict restricted-field exclusion; safe {{ path }} template grammar with dotted paths/array indexes/defaults and no code evaluation; executor semantics (topological DAG, condition branches, skipped nodes, on_error fail/continue/skip, per-node/workflow timeouts, max nodes/edges/steps/results/response/concurrency, error codes, redacted trace and run envelope); planned persistence tables/permissions/API surface for P9.2/P9.6, shared validator for P9.5, templates for P9.7; rejected alternatives (code nodes, React Flow state as contract, Jinja/eval, unrestricted HTTP, cycles, restricted access) and consequences. Linked ADR from docs/ARCHITECTURE.md and docs/GUIDE.md. Docs-only change; no code/test changes (existing 289 passed baseline). Pulled P9.5 into Ready.
+Not finished: nothing for P9.1.
+Next step: P9.2 Executor without cycles, with timeouts and limits per ADR 0005.
+Problems: none.
+Commits: chore(board): start P9.1 (17179e9); this commit (docs(adr): define workflow JSON schema and node contract [P9.1]).
