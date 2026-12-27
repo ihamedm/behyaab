@@ -5,16 +5,19 @@ from __future__ import annotations
 import json
 import os
 import re
+from uuid import uuid4
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from behyaab.api_keys import create_api_key
+from behyaab.auth import COOKIE_NAME, create_session, create_user
 from behyaab.db import apply_migrations, get_db
 from behyaab.fallback import FallbackGenerator
 from behyaab.generation import GenerationResult
 from behyaab.main import create_app
+from behyaab.widget import parse_allowed_domains
 
 TEST_DB_URL = os.environ.get("BEHYAAB_TEST_DATABASE_URL")
 requires_db = pytest.mark.skipif(
@@ -43,6 +46,24 @@ class FakeProvider:
     def generate(self, messages, *, max_tokens=None, temperature=0.0):
         self.calls.append(list(messages))
         return GenerationResult(text="رگولاتور پنج ولت [1].", model=self.model_id)
+
+
+def test_parse_allowed_domains_validation():
+    assert parse_allowed_domains("") == []
+    assert parse_allowed_domains(
+        " HTTPS://Example.com/ , *.shop.example.com:8443\nexample.com "
+    ) == ["https://example.com", "*.shop.example.com:8443", "example.com"]
+    for bad in (
+        "*",
+        "https://example.com/path",
+        "javascript:alert(1)",
+        "exa_mple.com",
+        "a" * 201,
+    ):
+        with pytest.raises(ValueError):
+            parse_allowed_domains(bad)
+    with pytest.raises(ValueError):
+        parse_allowed_domains(",".join(f"d{i}.example.com" for i in range(51)))
 
 
 @requires_db
@@ -195,3 +216,77 @@ class TestWidget:
         prompt = "\n".join(message.content for message in fake.calls[0])
         assert "80000" not in prompt
         assert "purchase_price" not in prompt
+
+    def test_allowed_domains_dashboard_and_csp(self, client, conn):
+        workspace_id, collection_id = self._seed(conn)
+        owner = create_user(
+            conn,
+            workspace_id,
+            f"owner-{uuid4().hex}@widget-test.example",
+            "secret-pass-123",
+            role="owner",
+        )
+        admin = create_user(
+            conn,
+            workspace_id,
+            f"admin-{uuid4().hex}@widget-test.example",
+            "secret-pass-123",
+            role="admin",
+        )
+        client.cookies.set(COOKIE_NAME, create_session(conn, owner.id))
+        dashboard = client.get("/dashboard")
+        assert dashboard.status_code == 200
+        assert 'name="allowed_domains"' in dashboard.text
+        assert "دامنه‌های مجاز ویجت" in dashboard.text
+
+        saved = client.post(
+            "/dashboard/widget-domains",
+            data={"allowed_domains": "https://shop.example.com, *.example.com"},
+            follow_redirects=False,
+        )
+        assert saved.status_code == 303
+        assert saved.headers["location"] == "/dashboard?domains_saved=1"
+        domains = conn.execute(
+            "SELECT allowed_domains FROM workspaces WHERE id = %s",
+            (workspace_id,),
+        ).fetchone()[0]
+        assert domains == ["https://shop.example.com", "*.example.com"]
+        widget = client.get(f"/widget/{collection_id}")
+        assert widget.status_code == 200
+        assert (
+            widget.headers["content-security-policy"]
+            == "frame-ancestors 'self' https://shop.example.com *.example.com"
+        )
+        notice = client.get("/dashboard?domains_saved=1")
+        assert "دامنه‌های مجاز ویجت ذخیره شد." in notice.text
+
+        invalid = client.post(
+            "/dashboard/widget-domains",
+            data={"allowed_domains": "javascript:alert(1)"},
+        )
+        assert invalid.status_code == 400
+        assert "دامنه‌های مجاز نامعتبر است" in invalid.text
+        assert conn.execute(
+            "SELECT allowed_domains FROM workspaces WHERE id = %s",
+            (workspace_id,),
+        ).fetchone()[0] == ["https://shop.example.com", "*.example.com"]
+
+        client.cookies.clear()
+        client.cookies.set(COOKIE_NAME, create_session(conn, admin.id))
+        forbidden = client.post(
+            "/dashboard/widget-domains", data={"allowed_domains": ""}
+        )
+        assert forbidden.status_code == 403
+
+        client.cookies.clear()
+        client.cookies.set(COOKIE_NAME, create_session(conn, owner.id))
+        cleared = client.post(
+            "/dashboard/widget-domains",
+            data={"allowed_domains": ""},
+            follow_redirects=False,
+        )
+        assert cleared.status_code == 303
+        assert (
+            client.get(f"/widget/{collection_id}").headers["content-security-policy"]
+            == "frame-ancestors *"
+        )

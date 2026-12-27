@@ -332,3 +332,24 @@ The parts corpus is not stored as JSON: load it with `generate_rows()` and map
 `external_id` to the gold IDs. Listings are stored in `business_listings.json`
 with `id`, `name`, `category`, `neighborhood`, `services`, `description`,
 `address`, `phone`, `rating` and `price_range`.
+
+### Search load test (P8.4)
+
+`load_test.py` sends concurrent `POST /collections/{collection_id}/search`
+requests to a running API with only the Python standard library and reports
+throughput, status counts and p50/p90/p95/p99/max latency (the API key is never
+printed or saved):
+
+```bash
+PYTHONPATH=src python benchmarks/load_test.py \
+  --url http://localhost:8000 \
+  --collection-id "$COLLECTION_ID" \
+  --api-key "$BEHYAAB_API_KEY" \
+  --requests 200 --concurrency 10 --warmup 2 \
+  --output benchmarks/results/load_test_directory_2026-12-27.json
+```
+
+It exits non-zero if any request fails (including `429` rate limits; keep
+requests under `BEHYAAB_RATE_LIMIT_PER_MINUTE` or raise the limit for a load
+run). The test suite covers the percentiles, summary and CLI with a local fake
+server (`tests/test_load_test.py`).

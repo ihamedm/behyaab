@@ -1,13 +1,11 @@
-"""Public RTL search and chat widget embeddable with one line or an iframe (P6.5).
-
-shortcut: any domain may frame the widget with a valid search key; add a
-per-workspace allowed-domain list in the P8.4 security pass.
-"""
+"""Public RTL search and chat widget embeddable with one line or an iframe (P6.5)."""
 
 from __future__ import annotations
 
 import html
 import json
+import re
+from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
@@ -19,6 +17,58 @@ from behyaab.db import get_db
 from behyaab.i18n import html_dir, html_lang, resolve_lang
 
 router = APIRouter(tags=["widget"], include_in_schema=False)
+
+MAX_ALLOWED_DOMAINS = 50
+_DOMAIN_RE = re.compile(
+    r"^(?:https?://)?(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?$"
+)
+
+
+def parse_allowed_domains(value: str) -> list[str]:
+    """Parse and validate comma/whitespace-separated CSP frame-ancestors sources."""
+    domains: list[str] = []
+    for raw in re.split(r"[\s,]+", value):
+        entry = raw.strip().lower().rstrip("/")
+        if not entry:
+            continue
+        if len(entry) > 200 or not _DOMAIN_RE.fullmatch(entry):
+            raise ValueError("invalid allowed domain")
+        if entry not in domains:
+            domains.append(entry)
+    if len(domains) > MAX_ALLOWED_DOMAINS:
+        raise ValueError("too many allowed domains")
+    return domains
+
+
+def get_allowed_domains(conn: psycopg.Connection, workspace_id: UUID) -> list[str]:
+    row = conn.execute(
+        "SELECT allowed_domains FROM workspaces WHERE id = %s", (workspace_id,)
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"workspace not found: {workspace_id}")
+    return list(row[0] or [])
+
+
+def set_allowed_domains(
+    conn: psycopg.Connection, workspace_id: UUID, value: str
+) -> list[str]:
+    domains = parse_allowed_domains(value)
+    row = conn.execute(
+        "UPDATE workspaces SET allowed_domains = %s, updated_at = now()"
+        " WHERE id = %s RETURNING allowed_domains",
+        (domains, workspace_id),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"workspace not found: {workspace_id}")
+    return list(row[0])
+
+
+def frame_ancestors_csp(domains: Sequence[str]) -> str:
+    if not domains:
+        return "frame-ancestors *"
+    return "frame-ancestors 'self' " + " ".join(domains)
+
 
 WIDGET_LOADER_JS = r"""(function () {
   var script = document.currentScript;
@@ -472,7 +522,9 @@ def widget_page(
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse:
     row = conn.execute(
-        "SELECT name FROM collections WHERE id = %s", (collection_id,)
+        "SELECT c.name, w.allowed_domains FROM collections c"
+        " JOIN workspaces w ON w.id = c.workspace_id WHERE c.id = %s",
+        (collection_id,),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="collection not found")
@@ -480,8 +532,9 @@ def widget_page(
         render_widget_page(collection_id, row[0], resolve_lang(request)),
         headers={
             "Cache-Control": "no-store",
-            "Content-Security-Policy": "frame-ancestors *",
+            "Content-Security-Policy": frame_ancestors_csp(row[1] or []),
             "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
         },
     )
 

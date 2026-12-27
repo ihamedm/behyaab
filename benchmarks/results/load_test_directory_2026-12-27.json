@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-12-27T08:15:03.492369+00:00",
+  "url": "http://localhost:8000",
+  "collection_id": "2f8cecf1-1af4-4177-81a6-950bec36a842",
+  "method": "POST /collections/{collection_id}/search",
+  "query": "رگولاتور پنج ولت",
+  "mode": "hybrid",
+  "limit": 5,
+  "requests": 200,
+  "concurrency": 10,
+  "duration_seconds": 31.977,
+  "throughput_rps": 6.25,
+  "status_counts": {
+    "200": 200
+  },
+  "successful_requests": 200,
+  "success_rate": 1.0,
+  "latency_ms": {
+    "min": 882.09,
+    "p50": 1558.57,
+    "p90": 2026.51,
+    "p95": 2148.13,
+    "p99": 2379.8,
+    "max": 2737.01,
+    "mean": 1575.08
+  }
+}

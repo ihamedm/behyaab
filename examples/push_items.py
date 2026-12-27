@@ -13,7 +13,7 @@ POST /collections/{collection_id}/items/bulk in batches of 1000.
 
 Environment:
   BEHYAAB_URL (default http://localhost:8000)
-  BEHYAAB_API_KEY (optional; sent as X-API-Key for deployments that require it)
+  BEHYAAB_API_KEY (workspace key with the write scope; sent as X-API-Key)
   BEHYAAB_COLLECTION_ID
 
 Usage:

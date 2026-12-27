@@ -12,6 +12,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from behyaab.api_keys import create_api_key
 from behyaab.db import apply_migrations, get_db
 from behyaab.main import create_app
 from behyaab.normalize import normalize_persian
@@ -79,7 +80,7 @@ def client():
         yield test_client
 
 
-def _collection(conn) -> str:
+def _collection(conn) -> tuple[str, str]:
     workspace_id = conn.execute(
         "INSERT INTO workspaces (name) VALUES (gen_random_uuid()::text) RETURNING id"
     ).fetchone()[0]
@@ -94,7 +95,7 @@ def _collection(conn) -> str:
         " VALUES (%s, 'name', 'text', true, 1), (%s, 'price', 'number', false, 2)",
         (collection_id, collection_id),
     )
-    return str(collection_id)
+    return workspace_id, str(collection_id)
 
 
 def _latest_job_status(conn, collection_id: str) -> str:
@@ -108,7 +109,9 @@ def _latest_job_status(conn, collection_id: str) -> str:
 def test_pushed_item_searchable_within_60s_and_price_change_reuses_embedding(
     client, conn
 ):
-    collection_id = _collection(conn)
+    workspace_id, collection_id = _collection(conn)
+    _, token = create_api_key(conn, workspace_id, "freshness-write", ["write"])
+    client.headers["X-API-Key"] = token
     embedder = FakeEmbedder()
     worker = Worker(embedder=embedder)
     url = f"/collections/{collection_id}/items"

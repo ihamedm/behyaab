@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from behyaab.api_keys import create_api_key, hash_api_key
 from behyaab.db import apply_migrations, get_db
 from behyaab.main import create_app
 
@@ -39,7 +40,7 @@ def client():
     app.dependency_overrides.clear()
 
 
-def _collection_id() -> str:
+def _collection() -> tuple[str, str]:
     with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
         workspace_id = conn.execute(
             "INSERT INTO workspaces (name) VALUES (gen_random_uuid()::text) RETURNING id"
@@ -49,7 +50,21 @@ def _collection_id() -> str:
             " VALUES (%s, gen_random_uuid()::text) RETURNING id",
             (workspace_id,),
         ).fetchone()[0]
-    return str(collection_id)
+    return str(workspace_id), str(collection_id)
+
+
+def _token(workspace_id: str, scopes: list[str] | None = None) -> str:
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        _, token = create_api_key(
+            conn, uuid.UUID(workspace_id), "items-test", scopes or ["write"]
+        )
+    return token
+
+
+def _auth(client, workspace_id: str, scopes: list[str] | None = None) -> str:
+    token = _token(workspace_id, scopes)
+    client.headers["X-API-Key"] = token
+    return token
 
 
 def _count_items(collection_id: str) -> int:
@@ -60,7 +75,8 @@ def _count_items(collection_id: str) -> int:
 
 
 def test_upsert_is_idempotent_by_external_id(client):
-    collection_id = _collection_id()
+    workspace_id, collection_id = _collection()
+    _auth(client, workspace_id)
     url = f"/collections/{collection_id}/items"
     first = client.post(url, json={"external_id": "SKU-1", "fields": {"price": 100}})
     assert first.status_code == 200
@@ -78,7 +94,8 @@ def test_upsert_is_idempotent_by_external_id(client):
 
 
 def test_upsert_validates_body(client):
-    collection_id = _collection_id()
+    workspace_id, collection_id = _collection()
+    _auth(client, workspace_id)
     url = f"/collections/{collection_id}/items"
     assert client.post(url, json={"external_id": "  "}).status_code == 422
     assert client.post(url, json={"fields": {}}).status_code == 422
@@ -89,6 +106,8 @@ def test_upsert_validates_body(client):
 
 
 def test_upsert_unknown_collection_returns_404(client):
+    workspace_id, _ = _collection()
+    _auth(client, workspace_id)
     response = client.post(
         f"/collections/{uuid.uuid4()}/items",
         json={"external_id": "SKU-1", "fields": {}},
@@ -97,7 +116,8 @@ def test_upsert_unknown_collection_returns_404(client):
 
 
 def test_delete_by_external_id_is_idempotent(client):
-    collection_id = _collection_id()
+    workspace_id, collection_id = _collection()
+    _auth(client, workspace_id)
     url = f"/collections/{collection_id}/items"
     client.post(url, json={"external_id": "SKU-1", "fields": {"name": "رگولاتور"}})
     assert _count_items(collection_id) == 1
@@ -109,7 +129,8 @@ def test_delete_by_external_id_is_idempotent(client):
 
 
 def test_bulk_upsert_is_idempotent_and_deduplicates_batch(client):
-    collection_id = _collection_id()
+    workspace_id, collection_id = _collection()
+    _auth(client, workspace_id)
     bulk_url = f"/collections/{collection_id}/items/bulk"
     payload = {
         "items": [
@@ -137,7 +158,8 @@ def test_bulk_upsert_is_idempotent_and_deduplicates_batch(client):
 
 
 def test_upsert_enqueues_job_and_exposes_status(client):
-    collection_id = _collection_id()
+    workspace_id, collection_id = _collection()
+    _auth(client, workspace_id)
     upsert = client.post(
         f"/collections/{collection_id}/items",
         json={"external_id": "SKU-1", "fields": {"name": "رگولاتور"}},
@@ -162,7 +184,8 @@ def test_upsert_enqueues_job_and_exposes_status(client):
 
 
 def test_bulk_upsert_enqueues_one_job_per_item(client):
-    collection_id = _collection_id()
+    workspace_id, collection_id = _collection()
+    _auth(client, workspace_id)
     response = client.post(
         f"/collections/{collection_id}/items/bulk",
         json={
@@ -182,8 +205,44 @@ def test_bulk_upsert_enqueues_one_job_per_item(client):
 
 
 def test_bulk_unknown_collection_returns_404(client):
+    workspace_id, _ = _collection()
+    _auth(client, workspace_id)
     response = client.post(
         f"/collections/{uuid.uuid4()}/items/bulk",
         json={"items": [{"external_id": "SKU-1", "fields": {}}]},
     )
     assert response.status_code == 404
+
+
+def test_items_and_jobs_require_write_scope_and_workspace(client):
+    workspace_id, collection_id = _collection()
+    url = f"/collections/{collection_id}/items"
+    body = {"external_id": "SKU-1", "fields": {"name": "رگولاتور"}}
+
+    assert client.post(url, json=body).status_code == 401
+    _auth(client, workspace_id, ["search"])
+    assert client.post(url, json=body).status_code == 403
+    assert client.delete(f"{url}/SKU-1").status_code == 403
+    assert client.get(f"/jobs/{uuid.uuid4()}").status_code == 403
+
+    write_token = _auth(client, workspace_id, ["write"])
+    created = client.post(url, json=body)
+    assert created.status_code == 200
+    with psycopg.connect(TEST_DB_URL, autocommit=True) as conn:
+        job_id = conn.execute(
+            "SELECT id FROM jobs WHERE collection_id = %s ORDER BY created_at DESC"
+            " LIMIT 1",
+            (collection_id,),
+        ).fetchone()[0]
+        conn.execute(
+            "UPDATE api_keys SET revoked_at = now() WHERE key_hash = %s",
+            (hash_api_key(write_token),),
+        )
+    assert client.get(f"/jobs/{job_id}").status_code == 401
+
+    other_workspace_id, _ = _collection()
+    _auth(client, other_workspace_id, ["write"])
+    assert client.post(url, json=body).status_code == 404
+    assert client.post(f"{url}/bulk", json={"items": [body]}).status_code == 404
+    assert client.delete(f"{url}/SKU-1").status_code == 404
+    assert client.get(f"/jobs/{job_id}").status_code == 404

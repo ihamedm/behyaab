@@ -21,6 +21,13 @@ providers follow.
 - Owners (`manage_workspace`) also get the **Analytics retention / نگهداری
   آمار** form on `/dashboard` (`POST /dashboard/retention`) to choose how many
   days analytics events are kept; see `docs/ANALYTICS.md` (P7.1).
+- Owners also get the **Widget allowed domains / دامنه‌های مجاز ویجت** form on
+  `/dashboard` (`POST /dashboard/widget-domains`, P8.4): a comma-separated list
+  of hosts (for example `https://example.com, *.example.com`, up to 50) that
+  may frame the public widget; the widget page then sends
+  `Content-Security-Policy: frame-ancestors 'self' <domains>`. An empty list
+  keeps the permissive default. Invalid entries return `400`, non-owners get
+  `403`; see `docs/WIDGET.md`.
 - Users with `view_usage` get an **Analytics / آمار و تحلیل** card and nav link
   to `GET /dashboard/analytics`: last 30 days of top queries, zero-result
   queries, clicks and ratings for the workspace, plus latency, cost,
@@ -77,6 +84,9 @@ created lazily when a user with that role is first added:
   `behyaab.auth` without secrets.
 - Login responses and authenticated pages send `Cache-Control: no-store`.
 - Set `BEHYAAB_SESSION_COOKIE_SECURE=true` when serving over HTTPS.
+- API key and write/admin endpoint security, per-key rate limiting, widget
+  domain allowlisting, and backup/restore/upgrade procedures are documented in
+  `docs/API.md`, `docs/WIDGET.md` and `docs/OPERATIONS.md` (P8.4).
 
 ## Creating the first user
 

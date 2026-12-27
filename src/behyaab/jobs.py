@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
+from behyaab.api_keys import ApiKeyContext, require_write_key
 from behyaab.db import get_db
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -52,13 +53,14 @@ def enqueue_item_job(
 @router.get("/{job_id}", response_model=JobOut)
 def get_job(
     job_id: UUID,
+    key: Annotated[ApiKeyContext, Depends(require_write_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> JobOut:
     row = conn.execute(
         "SELECT id, workspace_id, collection_id, kind, payload, status, attempts,"
         " max_attempts, run_after, started_at, finished_at, error, created_at,"
-        " updated_at FROM jobs WHERE id = %s",
-        (job_id,),
+        " updated_at FROM jobs WHERE id = %s AND workspace_id = %s",
+        (job_id, key.workspace_id),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="job not found")

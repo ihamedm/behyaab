@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from behyaab.api_keys import ApiKeyContext, require_write_key
 from behyaab.db import get_db
 from behyaab.jobs import enqueue_item_job
 
@@ -44,6 +45,17 @@ class ItemOut(BaseModel):
     updated_at: datetime
 
 
+def _ensure_collection(
+    conn: psycopg.Connection, workspace_id: UUID, collection_id: UUID
+) -> None:
+    row = conn.execute(
+        "SELECT 1 FROM collections WHERE id = %s AND workspace_id = %s",
+        (collection_id, workspace_id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="collection not found")
+
+
 def _upsert(conn: psycopg.Connection, collection_id: UUID, item: ItemInput) -> ItemOut:
     try:
         row = conn.execute(
@@ -73,8 +85,10 @@ def _upsert(conn: psycopg.Connection, collection_id: UUID, item: ItemInput) -> I
 def upsert_item(
     collection_id: UUID,
     item: ItemInput,
+    key: Annotated[ApiKeyContext, Depends(require_write_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> ItemOut:
+    _ensure_collection(conn, key.workspace_id, collection_id)
     with conn.transaction():
         result = _upsert(conn, collection_id, item)
         enqueue_item_job(conn, collection_id, result.id)
@@ -85,8 +99,10 @@ def upsert_item(
 def bulk_upsert_items(
     collection_id: UUID,
     payload: BulkItems,
+    key: Annotated[ApiKeyContext, Depends(require_write_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> list[ItemOut]:
+    _ensure_collection(conn, key.workspace_id, collection_id)
     with conn.transaction():
         results = [_upsert(conn, collection_id, item) for item in payload.items]
         for item_id in {result.id for result in results}:
@@ -98,8 +114,10 @@ def bulk_upsert_items(
 def delete_item(
     collection_id: UUID,
     external_id: str,
+    key: Annotated[ApiKeyContext, Depends(require_write_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> None:
+    _ensure_collection(conn, key.workspace_id, collection_id)
     external_id = external_id.strip()
     if not external_id:
         raise HTTPException(status_code=422, detail="external_id must not be blank")

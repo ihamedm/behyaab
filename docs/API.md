@@ -6,20 +6,51 @@ documentation is served at `/docs`, and the machine-readable spec at
 
 ## Authentication
 
-Search requests use a workspace API key in the `X-API-Key` header:
+Requests use a workspace API key in the `X-API-Key` header:
 
 ```http
 X-API-Key: bhk_...
 ```
 
 Keys are stored as SHA-256 hashes; the plaintext token is returned only once
-when the key is created.
+when the key is created. Each key is scoped to one workspace and carries one or
+more scopes:
+
+| Scope | Allows |
+|---|---|
+| `search` | `POST /collections/{id}/search`, `/answer`, `/events` (read-only retrieval) |
+| `restricted` | Also receive/filter restricted fields when combined with `search` |
+| `write` | `POST /collections/{id}/items`, `/items/bulk`, `DELETE .../items/{external_id}`, `GET /jobs/{job_id}` |
+| `admin` | Issue and revoke API keys through `/workspaces/{id}/api-keys` |
+
+A missing, invalid or revoked key returns `401`; a valid key without the
+required scope returns `403`. Requests are rate-limited per key per minute
+(`BEHYAAB_RATE_LIMIT_PER_MINUTE`, default `600`, `0` disables); excess requests
+return `429` with a `Retry-After` header.
+
+### Bootstrap the first key
+
+Because key management itself requires an `admin` key, create the first key
+from inside the API container:
+
+```bash
+docker compose exec api python -m behyaab.api_keys create-key \
+  --workspace-id "$WORKSPACE_ID" \
+  --name bootstrap-admin \
+  --scopes admin,search
+```
+
+The command prints the one-time token as JSON; store it securely. Use the same
+command with `--scopes write,search` for ingestion jobs.
 
 ### Create a key
+
+Create additional keys with an `admin`-scoped key:
 
 ```bash
 curl -sS -X POST "http://localhost:8000/workspaces/$WORKSPACE_ID/api-keys" \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: $BEHYAAB_ADMIN_KEY" \
   -d '{"name": "shop-widget", "scopes": ["search"]}'
 ```
 
@@ -28,7 +59,7 @@ Request fields:
 | Field | Description |
 |---|---|
 | `name` | Key label, 1–200 characters. |
-| `scopes` | Non-empty list of `search` and/or `restricted`; defaults to `["search"]`. |
+| `scopes` | Non-empty list of `search`, `restricted`, `write` and/or `admin`; defaults to `["search"]`. Duplicate scopes are removed. |
 
 Response (`201`):
 
@@ -44,27 +75,26 @@ Response (`201`):
 }
 ```
 
-Scopes:
-
-- `search` — required to call the search endpoint.
-- `restricted` — allows restricted fields (e.g. purchase price) that are also
-  marked `returned` to appear in results, and allows filtering on restricted
-  fields. Restricted fields are never indexed into searchable text or code
-  matching. Keys without this scope never receive restricted fields and get
-  `422` when filtering on them.
+`restricted` allows restricted fields (e.g. purchase price) that are also
+marked `returned` to appear in results, and allows filtering on restricted
+fields. Restricted fields are never indexed into searchable text or code
+matching. Keys without this scope never receive restricted fields and get
+`422` when filtering on them. API key create/revoke routes require `admin` and
+only affect the key's own workspace; a foreign workspace returns `404`.
 
 ### Revoke a key
 
 ```bash
-curl -sS -X DELETE "http://localhost:8000/workspaces/$WORKSPACE_ID/api-keys/$KEY_ID"
+curl -sS -X DELETE "http://localhost:8000/workspaces/$WORKSPACE_ID/api-keys/$KEY_ID" \
+  -H "X-API-Key: $BEHYAAB_ADMIN_KEY"
 ```
 
 Returns `204`. Revocation is idempotent; a revoked or missing key is rejected
-with `401` on search.
+with `401` on protected routes.
 
 ## Search
 
-`POST /collections/{collection_id}/search` with `X-API-Key`.
+`POST /collections/{collection_id}/search` with a `search`-scoped `X-API-Key`.
 
 ```bash
 curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/search" \
@@ -150,7 +180,7 @@ endpoint.
 
 ## Answers (cited, streaming)
 
-`POST /collections/{collection_id}/answer` with `X-API-Key`. It runs hybrid
+`POST /collections/{collection_id}/answer` with a `search`-scoped `X-API-Key`. It runs hybrid
 search with the same filters and field permissions as search, numbers the top
 results as sources (`[1]`, `[2]`, ...) and asks the generation fallback chain
 for a grounded Persian answer. The chain uses the workspace's saved provider
@@ -205,26 +235,30 @@ assistant message when the stream completes.
 
 ## Items
 
-Push items idempotently by `(collection_id, external_id)`. Changed searchable
-fields enqueue an indexing job; price/stock-only updates keep vectors and skip
+Push items idempotently by `(collection_id, external_id)`. All write routes
+and job lookups require a `write`-scoped `X-API-Key` in the same workspace;
+a collection in another workspace returns `404`. Changed searchable fields
+enqueue an indexing job; price/stock-only updates keep vectors and skip
 re-embedding.
 
 To push an existing CSV/XLSX file through the API, `examples/push_items.py`
 uses the importer mapping JSON format and posts batches of up to 1000 items to
-`/items/bulk`. Configure the collection fields first (dashboard or importer).
+`/items/bulk`. Configure the collection fields first (dashboard or importer)
+and use a key with the `write` scope.
 
 ```bash
 python examples/push_items.py \
   --url http://localhost:8000 \
   --collection-id "$COLLECTION_ID" \
+  --api-key "$BEHYAAB_WRITE_KEY" \
   --file parts.xlsx \
   --mapping mapping.json
 ```
 
 The script is standard-library only for CSV; reading `.xlsx` needs `openpyxl`
 (installed in the API container). It forwards `--api-key` or
-`BEHYAAB_API_KEY` as `X-API-Key` when set and omits blank cells. Re-running the
-same file is safe: items are upserted by `external_id` and unchanged searchable
+`BEHYAAB_API_KEY` as `X-API-Key` and omits blank cells. Re-running the same
+file is safe: items are upserted by `external_id` and unchanged searchable
 content is not re-embedded.
 
 ### Upsert one item
@@ -234,6 +268,7 @@ content is not re-embedded.
 ```bash
 curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/items" \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: $BEHYAAB_WRITE_KEY" \
   -d '{
     "external_id": "SKU-1",
     "fields": {
@@ -251,29 +286,30 @@ and public responses.
 ### Bulk upsert
 
 `POST /collections/{collection_id}/items/bulk` with `{"items": [...]}` (up to
-1000 items). Rows are upserted in one transaction; all affected items enqueue
-indexing jobs.
+1000 items) and a `write` key. Rows are upserted in one transaction; all
+affected items enqueue indexing jobs.
 
 ### Delete one item
 
-`DELETE /collections/{collection_id}/items/{external_id}` returns `204`.
-Chunks and vectors cascade-delete with the item.
+`DELETE /collections/{collection_id}/items/{external_id}` with a `write` key
+returns `204`. Chunks and vectors cascade-delete with the item.
 
 ## Jobs
 
-`GET /jobs/{job_id}` returns the status of an indexing job (`queued`,
-`running`, `done`, `failed`, `cancelled`), attempts, timestamps and error.
-Items pushed through the API are searchable within 60 seconds under normal
-load.
+`GET /jobs/{job_id}` with a `write` key returns the status of an indexing job
+(`queued`, `running`, `done`, `failed`, `cancelled`), attempts, timestamps and
+error. Jobs in another workspace return `404`. Items pushed through the API
+are searchable within 60 seconds under normal load.
 
 ## Errors
 
 | Status | Meaning |
 |---|---|
 | `401` | Missing, invalid or revoked `X-API-Key`. |
-| `403` | Key is valid but lacks the `search` scope. |
-| `404` | Collection (or key/workspace for that route) not found, including collections in another workspace. |
+| `403` | Key is valid but lacks the scope required by the route (`search`, `write` or `admin`). |
+| `404` | Collection (or key/workspace/job for that route) not found, including resources in another workspace. |
 | `422` | Validation error, invalid `filters` field or invalid `mode`. |
+| `429` | Per-key rate limit exceeded (`Retry-After`) or workspace spend limit reached on `/answer`. |
 
 ## Examples
 

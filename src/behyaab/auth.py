@@ -44,6 +44,7 @@ from behyaab.i18n import (
     resolve_lang,
     tr,
 )
+from behyaab.widget import get_allowed_domains, set_allowed_domains
 
 logger = logging.getLogger("behyaab.auth")
 
@@ -522,6 +523,7 @@ def render_dashboard(
     lang: str = "fa",
     *,
     retention_days: int = DEFAULT_RETENTION_DAYS,
+    allowed_domains: list[str] | tuple[str, ...] = (),
     notice: str | None = None,
     error: str | None = None,
 ) -> str:
@@ -596,6 +598,21 @@ def render_dashboard(
     <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
   </form>
 </div>"""
+    domains_card = ""
+    if user.can("manage_workspace"):
+        domains_value = ", ".join(allowed_domains)
+        domains_card = f"""<div class="card section">
+  <h2>{tr(lang, "دامنه‌های مجاز ویجت", "Widget allowed domains")}</h2>
+  <p class="small">{tr(lang, "فقط این دامنه‌ها می‌توانند ویجت را در iframe نمایش دهند (با هدر Content-Security-Policy). فهرست خالی یعنی هر دامنه‌ای مجاز است. نمونه: https://example.com, *.example.com", "Only these domains may frame the widget (via the Content-Security-Policy header). An empty list allows any domain. Example: https://example.com, *.example.com")}</p>
+  <form method="post" action="/dashboard/widget-domains" class="row">
+    <div style="flex:1;min-width:170px">
+      <label for="allowed_domains">{tr(lang, "دامنه‌های مجاز (با ویرگول جدا کنید)", "Allowed domains (comma-separated)")}</label>
+      <input id="allowed_domains" name="allowed_domains" dir="ltr"
+        value="{esc(domains_value)}" placeholder="https://example.com, *.example.com">
+    </div>
+    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
+  </form>
+</div>"""
     notice_html = (
         f'<div class="success" role="status">{esc(notice)}</div>' if notice else ""
     )
@@ -621,6 +638,7 @@ def render_dashboard(
   </dl>
 </div>
 {retention_card}
+{domains_card}
 <div class="grid">
   {collections_card}
   {analytics_card}
@@ -797,13 +815,31 @@ def dashboard(
     if not user.can("view_dashboard"):
         return forbidden_page(lang, "/dashboard")
     retention_days = get_event_retention_days(conn, user.workspace_id)
-    notice = (
-        tr(lang, "تنظیم نگهداری آمار ذخیره شد.", "Analytics retention setting saved.")
-        if request.query_params.get("retention_saved") == "1"
-        else None
-    )
+    notices = []
+    if request.query_params.get("retention_saved") == "1":
+        notices.append(
+            tr(
+                lang,
+                "تنظیم نگهداری آمار ذخیره شد.",
+                "Analytics retention setting saved.",
+            )
+        )
+    if request.query_params.get("domains_saved") == "1":
+        notices.append(
+            tr(
+                lang,
+                "دامنه‌های مجاز ویجت ذخیره شد.",
+                "Widget allowed domains saved.",
+            )
+        )
     return HTMLResponse(
-        render_dashboard(user, lang=lang, retention_days=retention_days, notice=notice),
+        render_dashboard(
+            user,
+            lang=lang,
+            retention_days=retention_days,
+            allowed_domains=get_allowed_domains(conn, user.workspace_id),
+            notice=" ".join(notices) or None,
+        ),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -852,6 +888,51 @@ async def update_event_retention(
     except LookupError:
         return forbidden_page(lang, "/dashboard")
     response = RedirectResponse("/dashboard?retention_saved=1", status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post(
+    "/dashboard/widget-domains",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def update_widget_domains(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse("/login?next=/dashboard", status_code=303)
+    if not user.can("manage_workspace"):
+        return forbidden_page(lang, "/dashboard")
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    form = parse_qs(raw, keep_blank_values=True)
+    try:
+        set_allowed_domains(
+            conn, user.workspace_id, (form.get("allowed_domains") or [""])[0]
+        )
+    except ValueError:
+        return HTMLResponse(
+            render_dashboard(
+                user,
+                lang=lang,
+                retention_days=get_event_retention_days(conn, user.workspace_id),
+                allowed_domains=get_allowed_domains(conn, user.workspace_id),
+                error=tr(
+                    lang,
+                    "دامنه‌های مجاز نامعتبر است. از میزبان‌هایی مانند https://example.com یا *.example.com استفاده کنید (حداکثر ۵۰ مورد).",
+                    "Allowed domains are invalid. Use hosts like https://example.com or *.example.com (maximum 50).",
+                ),
+            ),
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    except LookupError:
+        return forbidden_page(lang, "/dashboard")
+    response = RedirectResponse("/dashboard?domains_saved=1", status_code=303)
     response.headers["Cache-Control"] = "no-store"
     return response
 
