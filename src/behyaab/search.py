@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
@@ -20,6 +21,7 @@ from behyaab.api_keys import (
 )
 from behyaab.db import get_db
 from behyaab.embeddings import Embedder, create_embedder
+from behyaab.events import record_event
 from behyaab.normalize import extract_code_terms
 from behyaab.rerankers import Reranker, create_reranker
 from behyaab.rewrite import (
@@ -29,6 +31,7 @@ from behyaab.rewrite import (
 )
 
 router = APIRouter(prefix="/collections/{collection_id}/search", tags=["search"])
+logger = logging.getLogger("behyaab.search")
 
 FilterValue = str | int | float | bool
 
@@ -458,7 +461,7 @@ def search_collection(
     key: Annotated[ApiKeyContext, Depends(require_search_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> list[SearchResult]:
-    return execute_search(
+    results = execute_search(
         conn,
         collection_id,
         body,
@@ -467,3 +470,19 @@ def search_collection(
         workspace_id=key.workspace_id,
         reranker=get_reranker(request) if body.rerank else None,
     )
+    try:
+        record_event(
+            conn,
+            key.workspace_id,
+            "search",
+            {
+                "query": body.query,
+                "result_count": len(results),
+                "zero_results": len(results) == 0,
+                "mode": body.mode,
+            },
+            collection_id=collection_id,
+        )
+    except Exception:
+        logger.warning("could not record search event", exc_info=True)
+    return results

@@ -27,9 +27,17 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from behyaab.config import settings
 from behyaab.db import get_db
+from behyaab.events import (
+    DEFAULT_RETENTION_DAYS,
+    MAX_RETENTION_DAYS,
+    MIN_RETENTION_DAYS,
+    get_event_retention_days,
+    set_event_retention_days,
+)
 from behyaab.i18n import (
     LANG_COOKIE,
     SUPPORTED_LANGS,
+    digits,
     html_dir,
     html_lang,
     lang_switch_html,
@@ -509,7 +517,14 @@ def render_login_page(
     return page_shell(title, body, lang=lang, next_path=_safe_next(next_path))
 
 
-def render_dashboard(user: DashboardUser, lang: str = "fa") -> str:
+def render_dashboard(
+    user: DashboardUser,
+    lang: str = "fa",
+    *,
+    retention_days: int = DEFAULT_RETENTION_DAYS,
+    notice: str | None = None,
+    error: str | None = None,
+) -> str:
     permissions = "".join(
         f'<span class="badge">{esc(_label(lang, PERMISSION_LABELS_FA, PERMISSION_LABELS_EN, name))}</span>'
         for name in sorted(user.permissions)
@@ -561,6 +576,24 @@ def render_dashboard(user: DashboardUser, lang: str = "fa") -> str:
     <p>{esc(playground_text)}</p>
     <span class="soon">{tr(lang, "نیازمند دسترسی مشاهده کالکشن‌ها", "Requires collection view permission")}</span>
   </div>"""
+    retention_card = ""
+    if user.can("manage_workspace"):
+        retention_card = f"""<div class="card section">
+  <h2>{tr(lang, "نگهداری آمار", "Analytics retention")}</h2>
+  <p class="small">{tr(lang, "رویدادهای قدیمی‌تر از این بازه توسط worker حذف می‌شوند. پیش از ذخیره، اطلاعات شخصی مانند ایمیل و شماره تلفن در payload رویدادها پوشانده می‌شود.", "Events older than this window are deleted by the worker. Personal data such as emails and phone numbers are masked in event payloads before saving.")}</p>
+  <form method="post" action="/dashboard/retention" class="row">
+    <div style="flex:1;min-width:170px">
+      <label for="event_retention_days">{tr(lang, "نگهداری رویدادهای آماری (روز)", "Keep analytics events for (days)")}</label>
+      <input id="event_retention_days" name="event_retention_days" type="number"
+        min="{MIN_RETENTION_DAYS}" max="{MAX_RETENTION_DAYS}" value="{retention_days}" required>
+    </div>
+    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
+  </form>
+</div>"""
+    notice_html = (
+        f'<div class="success" role="status">{esc(notice)}</div>' if notice else ""
+    )
+    error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
     title = tr(lang, "داشبورد بهیاب", "Behyaab dashboard")
     body = f"""<header>
   <div>
@@ -571,6 +604,7 @@ def render_dashboard(user: DashboardUser, lang: str = "fa") -> str:
     <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
   </form>
 </header>
+{notice_html}{error_html}
 <div class="card">
   <h2>{tr(lang, "حساب کاربری", "Account")}</h2>
   <dl>
@@ -580,6 +614,7 @@ def render_dashboard(user: DashboardUser, lang: str = "fa") -> str:
     <dt>{tr(lang, "دسترسی‌ها", "Permissions")}</dt><dd>{permissions}</dd>
   </dl>
 </div>
+{retention_card}
 <div class="grid">
   {collections_card}
   {providers_card}
@@ -754,10 +789,64 @@ def dashboard(
         return RedirectResponse("/login?next=/dashboard", status_code=303)
     if not user.can("view_dashboard"):
         return forbidden_page(lang, "/dashboard")
+    retention_days = get_event_retention_days(conn, user.workspace_id)
+    notice = (
+        tr(lang, "تنظیم نگهداری آمار ذخیره شد.", "Analytics retention setting saved.")
+        if request.query_params.get("retention_saved") == "1"
+        else None
+    )
     return HTMLResponse(
-        render_dashboard(user, lang=lang),
+        render_dashboard(user, lang=lang, retention_days=retention_days, notice=notice),
         headers={"Cache-Control": "no-store"},
     )
+
+
+@router.post(
+    "/dashboard/retention",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def update_event_retention(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse("/login?next=/dashboard", status_code=303)
+    if not user.can("manage_workspace"):
+        return forbidden_page(lang, "/dashboard")
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    form = parse_qs(raw)
+    value = (form.get("event_retention_days") or [""])[0].strip()
+    try:
+        days = int(value)
+    except ValueError:
+        days = 0
+    try:
+        set_event_retention_days(conn, user.workspace_id, days)
+    except ValueError:
+        return HTMLResponse(
+            render_dashboard(
+                user,
+                lang=lang,
+                retention_days=get_event_retention_days(conn, user.workspace_id),
+                error=tr(
+                    lang,
+                    f"مدت نگهداری باید بین {digits('fa', MIN_RETENTION_DAYS)} تا"
+                    f" {digits('fa', MAX_RETENTION_DAYS)} روز باشد.",
+                    f"Retention must be between {MIN_RETENTION_DAYS} and {MAX_RETENTION_DAYS} days.",
+                ),
+            ),
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    except LookupError:
+        return forbidden_page(lang, "/dashboard")
+    response = RedirectResponse("/dashboard?retention_saved=1", status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get(

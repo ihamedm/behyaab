@@ -18,6 +18,9 @@ providers follow.
   errors are localized on the server; user content is escaped in both
   languages.
 - The public `/roadmap` page remains Persian per `docs/DEVELOPMENT.md`.
+- Owners (`manage_workspace`) also get the **Analytics retention / نگهداری
+  آمار** form on `/dashboard` (`POST /dashboard/retention`) to choose how many
+  days analytics events are kept; see `docs/ANALYTICS.md` (P7.1).
 - The widget loader accepts `data-lang="en"` and the widget itself accepts
   `?lang=en` or the shared cookie, so embeds do not depend on the dashboard
   session. The iframe switch preserves the API key fragment.

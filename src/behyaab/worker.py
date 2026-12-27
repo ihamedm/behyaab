@@ -18,6 +18,7 @@ from behyaab.chunking import chunk_text
 from behyaab.config import settings
 from behyaab.crawler import Fetcher, crawl_source, enqueue_due_crawl_jobs
 from behyaab.embeddings import Embedder, create_embedder
+from behyaab.events import purge_expired_events
 from behyaab.logging_config import setup_logging
 from behyaab.normalize import normalize_persian
 
@@ -25,6 +26,7 @@ logger = logging.getLogger("behyaab.worker")
 
 DEFAULT_RETRY_BACKOFF_SECONDS = 5.0
 POLL_SECONDS = 1.0
+EVENT_PURGE_INTERVAL_SECONDS = 3600.0
 
 
 @dataclass(frozen=True)
@@ -255,12 +257,19 @@ def main(poll_seconds: float = POLL_SECONDS) -> None:
     if not settings.database_url:
         raise RuntimeError("BEHYAAB_DATABASE_URL is not set")
     worker = Worker()
+    last_purge = 0.0
     logger.info("worker started")
     while True:
         try:
             with psycopg.connect(settings.database_url, autocommit=True) as conn:
                 while True:
                     enqueue_due_crawl_jobs(conn)
+                    now = time.monotonic()
+                    if now - last_purge >= EVENT_PURGE_INTERVAL_SECONDS:
+                        purged = purge_expired_events(conn)
+                        last_purge = now
+                        if purged:
+                            logger.info("purged %s expired analytics events", purged)
                     if not worker.process_next(conn):
                         time.sleep(poll_seconds)
         except psycopg.Error:

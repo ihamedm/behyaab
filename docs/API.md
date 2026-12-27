@@ -116,6 +116,11 @@ Lexical matching covers normalized words (PostgreSQL simple FTS), character
 trigrams (fuzzy tolerance) and exact/fuzzy part-code matching on fields whose
 type is `code` (marked `searchable` and not `restricted`).
 
+Each successful search records a `search` analytics event (`query`,
+`result_count`, `zero_results`, `mode`) in the workspace; personal data in the
+query is masked before storage and the event is purged after the workspace's
+retention window (`docs/ANALYTICS.md`, P7.1).
+
 ## Answers (cited, streaming)
 
 `POST /collections/{collection_id}/answer` with `X-API-Key`. It runs hybrid
