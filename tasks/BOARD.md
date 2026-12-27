@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P8.6] Release v1.0 and write the case studies. · QwenWork · 2026-12-27 14:48 · main · Next step: write the two demo case studies and v1.0 release notes, bump versions to 1.0.0, update docs/README, verify; tag/GitHub release needs owner approval.
 
 ## Ready
-- [P8.6] Release v1.0 and write the case studies.
 - [P9.1] ADR: workflow JSON schema and node contract.
 - [P9.2] Executor without cycles, with timeouts and limits.
+- [P9.3] Nodes: input, rewrite, search, filter, condition, rerank, generate, reply.
 
 ## Review (waiting for owner)
 
