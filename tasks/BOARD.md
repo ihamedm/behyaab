@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P8.5] Guides (en, fa), CONTRIBUTING, demo site. · QwenWork · 2026-12-27 14:15 · main · Next step: add English/Persian user guides, CONTRIBUTING.md and a public bilingual /demo landing site with links to the live demos, tests and docs links.
 
 ## Ready
-- [P8.5] Guides (en, fa), CONTRIBUTING, demo site.
 - [P8.6] Release v1.0 and write the case studies.
 - [P9.1] ADR: workflow JSON schema and node contract.
+- [P9.2] Executor without cycles, with timeouts and limits.
 
 ## Review (waiting for owner)
 
