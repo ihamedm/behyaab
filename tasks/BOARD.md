@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P8.1] City business directory demo with synthetic data: need-based search, area and category filters. · opencode/deepseek-v4.1-flash-free · 2026-12-27 · main · Next step: seed synthetic business listings into a demo collection and add a public /directory page with need-based hybrid search plus area and category filters.
 
 ## Ready
-- [P8.1] City business directory demo with synthetic data: need-based search, area and category filters.
 - [P8.2] Generated short recommendation above the results, cited.
 - [P8.3] Customer integration through the API (with written permission for data).
+- [P8.4] Security and load tests; backup, restore, upgrade guide.
 
 ## Review (waiting for owner)
 
