@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P8.3] Customer integration through the API (with written permission for data). · opencode/deepseek-v4.1-flash-free · 2026-12-27 · main · Next step: provision a dedicated customer workspace/collection, push local-data/sample-parts.xlsx through the HTTP API with a reusable script, and verify indexing, search, restricted fields, citations and analytics.
 
 ## Ready
-- [P8.3] Customer integration through the API (with written permission for data).
 - [P8.4] Security and load tests; backup, restore, upgrade guide.
 - [P8.5] Guides (en, fa), CONTRIBUTING, demo site.
+- [P8.6] Release v1.0 and write the case studies.
 
 ## Review (waiting for owner)
 
