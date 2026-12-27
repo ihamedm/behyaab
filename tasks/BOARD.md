@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P7.1] Event model and retention setting; mask personal data. · opencode/deepseek-v4.1-flash-free · 2026-12-27 06:20 · main · Next step: add events module with masked payloads, retention schema/UI and search event logging
 
 ## Ready
-- [P7.1] Event model and retention setting; mask personal data.
 - [P7.2] Top queries, zero-result queries, clicks, ratings.
 - [P7.3] Latency, cost, fallback rate, index freshness.
 
