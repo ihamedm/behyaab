@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "benchmarks" / "data"
 QUESTIONS_PATH = DATA_DIR / "retrieval_questions.json"
 LISTINGS_PATH = DATA_DIR / "business_listings.json"
+PACKAGE_LISTINGS_PATH = ROOT / "src" / "behyaab" / "data" / "business_listings.json"
 VARIANTS_PATH = DATA_DIR / "retrieval_variants.json"
 
 SEED = 1404
@@ -1105,10 +1106,10 @@ def main() -> None:
         json.dumps(question_set, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    LISTINGS_PATH.write_text(
-        json.dumps(listings_file, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    listings_text = json.dumps(listings_file, ensure_ascii=False, indent=2) + "\n"
+    LISTINGS_PATH.write_text(listings_text, encoding="utf-8")
+    PACKAGE_LISTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PACKAGE_LISTINGS_PATH.write_text(listings_text, encoding="utf-8")
     VARIANTS_PATH.write_text(
         json.dumps(variant_set, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

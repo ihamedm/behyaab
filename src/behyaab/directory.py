@@ -1,0 +1,602 @@
+"""City business directory demo over the synthetic listings corpus (P8.1).
+
+A small CLI seeds the bundled synthetic listings into a demo workspace and
+indexes them through the same embedding model the search API uses. The public
+``GET /directory`` page then runs need-based hybrid search with area and
+category filters over that collection.
+
+Run the seed with::
+
+    python -m behyaab.directory seed
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Annotated, Any
+from urllib.parse import quote, urlencode
+from uuid import UUID
+
+import psycopg
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from psycopg.types.json import Jsonb
+
+from behyaab.chunking import chunk_text
+from behyaab.config import settings
+from behyaab.db import apply_migrations, get_db
+from behyaab.embeddings import Embedder, create_embedder
+from behyaab.i18n import digits, html_dir, html_lang, resolve_lang, tr
+from behyaab.normalize import normalize_persian
+from behyaab.search import SearchRequest, execute_search, get_embedder
+
+router = APIRouter(tags=["directory"])
+
+DEMO_WORKSPACE = "demo-directory"
+DEMO_COLLECTION = "business-directory"
+DEFAULT_LISTINGS_PATH = Path(__file__).with_name("data") / "business_listings.json"
+BROWSE_LIMIT = 48
+SEARCH_LIMIT = 30
+EMBED_BATCH_SIZE = 64
+
+# name, type, searchable, filterable, returned, restricted
+DIRECTORY_FIELDS: tuple[tuple[str, str, bool, bool, bool, bool], ...] = (
+    ("name", "text", True, False, True, False),
+    ("category", "text", True, True, True, False),
+    ("neighborhood", "text", True, True, True, False),
+    ("services", "text", True, False, True, False),
+    ("description", "text", True, False, True, False),
+    ("address", "text", True, False, True, False),
+    ("phone", "text", True, False, True, False),
+    ("rating", "number", False, False, True, False),
+    ("price_range", "text", False, False, True, False),
+)
+SEARCHABLE_FIELDS = tuple(
+    name for name, _, searchable, _, _, _ in DIRECTORY_FIELDS if searchable
+)
+
+SAMPLE_QUERIES = (
+    "دنبال جایی برای ناهار سنتی در مرکز شهر هستم",
+    "رستوران با غذای دریایی در خیابان امام",
+    "آرایشگاه با خدمات میکاپ",
+    "تعمیر لوازم خانگی در ناحیه شمالی",
+)
+
+
+def _esc(value: object) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def _listings_path() -> Path:
+    if DEFAULT_LISTINGS_PATH.is_file():
+        return DEFAULT_LISTINGS_PATH
+    fallback = Path.cwd() / "benchmarks" / "data" / "business_listings.json"
+    if fallback.is_file():
+        return fallback
+    raise FileNotFoundError(
+        f"synthetic listings file not found: {DEFAULT_LISTINGS_PATH} or {fallback}"
+    )
+
+
+def load_listings(path: Path | None = None) -> list[dict[str, Any]]:
+    source = path or _listings_path()
+    data = json.loads(source.read_text(encoding="utf-8"))
+    listings = data.get("listings") if isinstance(data, dict) else None
+    if not isinstance(listings, list) or not listings:
+        raise ValueError(f"invalid listings file: {source}")
+    return listings
+
+
+def _listing_fields(listing: dict[str, Any]) -> dict[str, Any]:
+    services = listing.get("services") or []
+    if isinstance(services, Sequence) and not isinstance(services, str):
+        services_text = "، ".join(str(item) for item in services if str(item).strip())
+    else:
+        services_text = str(services)
+    return {
+        "name": str(listing.get("name", "")),
+        "category": str(listing.get("category", "")),
+        "neighborhood": str(listing.get("neighborhood", "")),
+        "services": services_text,
+        "description": str(listing.get("description", "")),
+        "address": str(listing.get("address", "")),
+        "phone": str(listing.get("phone", "")),
+        "rating": float(listing.get("rating") or 0),
+        "price_range": str(listing.get("price_range", "")),
+    }
+
+
+def _searchable_text(fields: dict[str, Any]) -> str:
+    pieces = [
+        str(fields[name])
+        for name in SEARCHABLE_FIELDS
+        if fields.get(name) not in (None, "")
+    ]
+    return normalize_persian("\n".join(pieces))
+
+
+def _content_hash(normalized_text: str) -> str:
+    return hashlib.sha256(normalized_text.encode("utf-8")).hexdigest()
+
+
+def seed_directory(
+    conn: psycopg.Connection,
+    embedder: Embedder,
+    listings: list[dict[str, Any]] | None = None,
+) -> UUID:
+    """Upsert the synthetic listings and (re)index changed ones. Idempotent."""
+    rows = listings if listings is not None else load_listings()
+    with conn.transaction():
+        workspace_id = conn.execute(
+            "INSERT INTO workspaces (name) VALUES (%s)"
+            " ON CONFLICT (name) DO UPDATE SET updated_at = now()"
+            " RETURNING id",
+            (DEMO_WORKSPACE,),
+        ).fetchone()[0]
+        collection_id = conn.execute(
+            "INSERT INTO collections (workspace_id, name) VALUES (%s, %s)"
+            " ON CONFLICT (workspace_id, name) DO UPDATE SET updated_at = now()"
+            " RETURNING id",
+            (workspace_id, DEMO_COLLECTION),
+        ).fetchone()[0]
+        conn.execute(
+            "DELETE FROM collection_fields WHERE collection_id = %s",
+            (collection_id,),
+        )
+        for ordinal, (
+            name,
+            field_type,
+            searchable,
+            filterable,
+            returned,
+            restricted,
+        ) in enumerate(DIRECTORY_FIELDS, start=1):
+            conn.execute(
+                "INSERT INTO collection_fields"
+                " (collection_id, name, field_type, searchable, filterable,"
+                " returned, restricted, ordinal)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    collection_id,
+                    name,
+                    field_type,
+                    searchable,
+                    filterable,
+                    returned,
+                    restricted,
+                    ordinal,
+                ),
+            )
+
+        pending: list[tuple[UUID, str, list[str]]] = []
+        for listing in rows:
+            external_id = str(listing.get("id") or "").strip()
+            if not external_id:
+                raise ValueError("listing is missing id")
+            fields = _listing_fields(listing)
+            item_id, previous_hash = conn.execute(
+                "INSERT INTO items (collection_id, external_id, fields)"
+                " VALUES (%s, %s, %s)"
+                " ON CONFLICT (collection_id, external_id) DO UPDATE"
+                " SET fields = EXCLUDED.fields, updated_at = now()"
+                " RETURNING id, content_hash",
+                (collection_id, external_id, Jsonb(fields)),
+            ).fetchone()
+            text = _searchable_text(fields)
+            digest = _content_hash(text)
+            if digest == previous_hash:
+                continue
+            chunks = chunk_text(text)
+            pending.append((item_id, digest, chunks))
+
+        texts = [chunk for _, _, chunks in pending for chunk in chunks]
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), EMBED_BATCH_SIZE):
+            batch = texts[start : start + EMBED_BATCH_SIZE]
+            vectors.extend(embedder.embed_documents(batch))
+        if len(vectors) != len(texts):
+            raise RuntimeError(
+                f"embedder returned {len(vectors)} vectors for {len(texts)} chunks"
+            )
+        cursor = 0
+        for item_id, digest, chunks in pending:
+            item_vectors = vectors[cursor : cursor + len(chunks)]
+            cursor += len(chunks)
+            conn.execute("DELETE FROM chunks WHERE item_id = %s", (item_id,))
+            for index, (chunk, vector) in enumerate(
+                zip(chunks, item_vectors, strict=True)
+            ):
+                if len(vector) != embedder.dimensions:
+                    raise RuntimeError(
+                        f"embedder returned {len(vector)} dimensions,"
+                        f" expected {embedder.dimensions}"
+                    )
+                chunk_id = conn.execute(
+                    "INSERT INTO chunks (item_id, chunk_index, text)"
+                    " VALUES (%s, %s, %s) RETURNING id",
+                    (item_id, index, chunk),
+                ).fetchone()[0]
+                conn.execute(
+                    "INSERT INTO vectors (chunk_id, model, embedding)"
+                    " VALUES (%s, %s, %s::vector)",
+                    (chunk_id, embedder.model_id, json.dumps(vector)),
+                )
+            conn.execute(
+                "UPDATE items SET content_hash = %s WHERE id = %s",
+                (digest, item_id),
+            )
+    return collection_id
+
+
+def find_demo_collection(conn: psycopg.Connection) -> tuple[UUID, UUID] | None:
+    row = conn.execute(
+        "SELECT c.workspace_id, c.id FROM collections c"
+        " JOIN workspaces w ON w.id = c.workspace_id"
+        " WHERE w.name = %s AND c.name = %s",
+        (DEMO_WORKSPACE, DEMO_COLLECTION),
+    ).fetchone()
+    return (row[0], row[1]) if row is not None else None
+
+
+def _distinct_values(
+    conn: psycopg.Connection, collection_id: UUID, field: str
+) -> list[str]:
+    rows = conn.execute(
+        "SELECT DISTINCT fields->>%s FROM items"
+        " WHERE collection_id = %s AND fields ? %s",
+        (field, collection_id, field),
+    ).fetchall()
+    return sorted({str(row[0]).strip() for row in rows if row[0]})
+
+
+def _browse_listings(
+    conn: psycopg.Connection,
+    collection_id: UUID,
+    filters: dict[str, str],
+    limit: int,
+) -> tuple[list[dict[str, Any]], int]:
+    where = ["collection_id = %s"]
+    params: list[Any] = [collection_id]
+    if filters:
+        where.append("fields @> %s::jsonb")
+        params.append(Jsonb(filters))
+    clause = " AND ".join(where)
+    total = int(
+        conn.execute(f"SELECT count(*) FROM items WHERE {clause}", params).fetchone()[0]
+    )
+    rows = conn.execute(
+        "SELECT fields FROM items"
+        f" WHERE {clause}"
+        " ORDER BY COALESCE((fields->>'rating')::float, 0) DESC,"
+        " fields->>'name' LIMIT %s",
+        (*params, limit),
+    ).fetchall()
+    return [dict(row[0]) for row in rows], total
+
+
+_CSS = """
+:root { color-scheme: light; --bg:#f4f6f4; --card:#ffffff; --line:#dce3dd;
+  --text:#17231c; --muted:#62706a; --accent:#0f766e; --accent-dark:#115e59;
+  --soft:#e6f2ef; --gold:#b45309; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.8;
+  padding: 28px 16px 48px; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+header.top { display: flex; justify-content: space-between; align-items: baseline;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+h1 { font-size: 25px; font-weight: 800; }
+.sub { color: var(--muted); font-size: 13px; }
+a { color: var(--accent-dark); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+  margin-bottom: 12px; }
+.filters input { flex: 1 1 280px; border: 1px solid var(--line);
+  border-radius: 9px; padding: 10px 12px; font: inherit; }
+.filters select { flex: 0 1 170px; border: 1px solid var(--line);
+  border-radius: 9px; padding: 10px 8px; font: inherit; background: #fff; }
+.filters button { border: 0; border-radius: 9px; background: var(--accent);
+  color: #fff; padding: 10px 22px; font: inherit; font-weight: 700;
+  cursor: pointer; }
+.filters button:hover { background: var(--accent-dark); }
+.samples { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+  font-size: 12.5px; }
+.samples span { color: var(--muted); }
+.samples a { background: var(--soft); border-radius: 999px; padding: 2px 11px;
+  color: var(--accent-dark); }
+.count { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 10px; margin-bottom: 8px; }
+.card h2 { font-size: 17px; font-weight: 800; line-height: 1.6; }
+.rating { color: var(--gold); font-weight: 700; font-size: 13px;
+  white-space: nowrap; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 9px; }
+.tag { font-size: 11.5px; border-radius: 999px; padding: 1px 9px;
+  background: var(--soft); color: var(--accent-dark); }
+.tag.price { background: #fdf2e2; color: var(--gold); }
+.desc { font-size: 13px; color: #33443a; margin-bottom: 8px; }
+.services { font-size: 12.5px; color: #33443a; margin-bottom: 8px; }
+.meta { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px;
+  color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+.phone { direction: ltr; unicode-bidi: isolate; }
+.empty { background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; padding: 22px; color: var(--muted); font-size: 13.5px; }
+code { direction: ltr; display: inline-block; background: #eef2ef;
+  border-radius: 6px; padding: 1px 6px; font-size: 12px; }
+@media (max-width: 640px) { .filters { flex-direction: column; }
+  .filters select { flex: 1 1 auto; } }
+"""
+
+
+def _option(value: str, selected: str, label: str) -> str:
+    mark = " selected" if value == selected else ""
+    return f'<option value="{_esc(value)}"{mark}>{_esc(label)}</option>'
+
+
+def _display(value: object) -> str:
+    if isinstance(value, Sequence) and not isinstance(value, str):
+        return "، ".join(str(item) for item in value)
+    return "" if value is None else str(value)
+
+
+def _card(fields: dict[str, Any], lang: str) -> str:
+    name = _esc(fields.get("name", ""))
+    rating = fields.get("rating")
+    rating_html = ""
+    if isinstance(rating, (int, float)) and not isinstance(rating, bool):
+        rating_html = (
+            f'<span class="rating">★ {digits(lang, f"{float(rating):.1f}")}</span>'
+        )
+    tags = []
+    for key, css in (
+        ("category", "cat"),
+        ("neighborhood", "area"),
+        ("price_range", "price"),
+    ):
+        value = _display(fields.get(key))
+        if value:
+            tags.append(f'<span class="tag {css}">{_esc(value)}</span>')
+    services = _display(fields.get("services"))
+    services_html = (
+        f'<p class="services"><strong>{tr(lang, "خدمات", "Services")}:</strong> '
+        f"{_esc(services)}</p>"
+        if services
+        else ""
+    )
+    description = _display(fields.get("description"))
+    address = _display(fields.get("address"))
+    phone = _display(fields.get("phone"))
+    meta = []
+    if address:
+        meta.append(
+            f"<span><strong>{tr(lang, 'نشانی', 'Address')}:</strong> "
+            f"{_esc(address)}</span>"
+        )
+    if phone:
+        meta.append(
+            f"<span><strong>{tr(lang, 'تلفن', 'Phone')}:</strong> "
+            f'<span class="phone">{_esc(phone)}</span></span>'
+        )
+    return (
+        '<article class="card">'
+        f'<div class="card-head"><h2>{name}</h2>{rating_html}</div>'
+        f'<div class="tags">{"".join(tags)}</div>'
+        f'<p class="desc">{_esc(description)}</p>'
+        f"{services_html}"
+        f'<div class="meta">{"".join(meta)}</div>'
+        "</article>"
+    )
+
+
+def render_directory_page(
+    query: str,
+    results: list[dict[str, Any]] | None,
+    categories: list[str],
+    neighborhoods: list[str],
+    selected_category: str = "",
+    selected_neighborhood: str = "",
+    total_count: int | None = None,
+    lang: str = "fa",
+    next_path: str = "/directory",
+    configured: bool = True,
+) -> str:
+    title = tr(
+        lang, "بهیاب · دایرکتوری کسب‌وکارهای شهر", "Behyaab · City business directory"
+    )
+    heading = tr(lang, "دایرکتوری کسب‌وکارهای شهر", "City business directory")
+    subtitle = tr(
+        lang,
+        "جست‌وجوی نیازمحور با داده ساختگی · فیلتر منطقه و دسته‌بندی",
+        "Need-based search over synthetic data · filter by area and category",
+    )
+    lang_target = "fa" if lang == "en" else "en"
+    lang_label = "فارسی" if lang == "en" else "English"
+    switch_url = f"/lang/{lang_target}?next={quote(next_path, safe='/')}"
+    category_options = "".join(
+        _option(value, selected_category, value) for value in categories
+    )
+    neighborhood_options = "".join(
+        _option(value, selected_neighborhood, value) for value in neighborhoods
+    )
+    filter_params = {
+        key: value
+        for key, value in (
+            ("category", selected_category),
+            ("neighborhood", selected_neighborhood),
+        )
+        if value
+    }
+    samples = " ".join(
+        f'<a href="/directory?{urlencode({"q": sample, **filter_params})}">'
+        f"{_esc(sample)}</a>"
+        for sample in SAMPLE_QUERIES
+    )
+    if not configured or results is None:
+        body = (
+            '<section class="empty">'
+            f"{tr(lang, 'داده نمایشی هنوز بارگذاری نشده است. برای بارگذاری اجرا کنید:', 'Demo data is not seeded yet. Run:')}"
+            " <code>python -m behyaab.directory seed</code>"
+            "</section>"
+        )
+    elif not results:
+        body = (
+            '<section class="empty">'
+            f"{tr(lang, 'کسب‌وکاری با این جست‌وجو و فیلترها پیدا نشد.', 'No businesses match this search and filters.')}"
+            "</section>"
+        )
+    else:
+        cards = "".join(_card(fields, lang) for fields in results)
+        shown = len(results)
+        if not query and total_count is not None and total_count > shown:
+            count_text = tr(
+                lang,
+                f"نمایش {digits(lang, shown)} از {digits(lang, total_count)} کسب‌وکار",
+                f"Showing {digits(lang, shown)} of {digits(lang, total_count)} businesses",
+            )
+        else:
+            count_text = tr(
+                lang,
+                f"{digits(lang, shown)} نتیجه",
+                f"{digits(lang, shown)} " + ("result" if shown == 1 else "results"),
+            )
+        body = f'<p class="count">{_esc(count_text)}</p><div class="grid">{cards}</div>'
+    return f"""<!doctype html>
+<html lang="{html_lang(lang)}" dir="{html_dir(lang)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_esc(title)}</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230f766e'/%3E%3C/svg%3E">
+<style>{_CSS}</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>{_esc(heading)}</h1>
+    <p class="sub">{_esc(subtitle)}</p>
+  </div>
+  <span><a href="{switch_url}">{lang_label}</a> · <a href="/roadmap">{tr(lang, "رودمپ پروژه", "Project roadmap")}</a></span>
+</header>
+<form class="filters" method="get" action="/directory">
+  <input type="search" name="q" value="{_esc(query)}" maxlength="2000"
+    placeholder="{tr(lang, "نیازتان را بنویسید؛ مثلاً دنبال ناهار سنتی در مرکز شهر هستم", "Describe what you need; e.g. traditional lunch in the city center")}" aria-label="{tr(lang, "جست‌وجو", "Search")}">
+  <select name="category" aria-label="{tr(lang, "دسته‌بندی", "Category")}">
+    <option value="">{tr(lang, "همه دسته‌ها", "All categories")}</option>{category_options}
+  </select>
+  <select name="neighborhood" aria-label="{tr(lang, "منطقه", "Area")}">
+    <option value="">{tr(lang, "همه مناطق", "All areas")}</option>{neighborhood_options}
+  </select>
+  <button type="submit">{tr(lang, "جست‌وجو", "Search")}</button>
+</form>
+<div class="samples"><span>{tr(lang, "نمونه نیازها:", "Example needs:")}</span> {samples}</div>
+{body}
+</div>
+</body>
+</html>"""
+
+
+@router.get("/directory", response_class=HTMLResponse, include_in_schema=False)
+def directory_page(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+    q: str = "",
+    category: str = "",
+    neighborhood: str = "",
+) -> HTMLResponse:
+    query = q.strip()
+    if len(query) > 2000:
+        raise HTTPException(status_code=422, detail="query too long")
+    selected_category = category.strip()
+    selected_neighborhood = neighborhood.strip()
+    lang = resolve_lang(request)
+    next_path = "/directory"
+    if request.url.query:
+        next_path = f"/directory?{request.url.query}"
+    found = find_demo_collection(conn)
+    if found is None:
+        return HTMLResponse(
+            render_directory_page(
+                query,
+                None,
+                [],
+                [],
+                selected_category,
+                selected_neighborhood,
+                lang=lang,
+                next_path=next_path,
+                configured=False,
+            )
+        )
+    workspace_id, collection_id = found
+    categories = _distinct_values(conn, collection_id, "category")
+    neighborhoods = _distinct_values(conn, collection_id, "neighborhood")
+    filters: dict[str, str] = {}
+    if selected_category:
+        filters["category"] = selected_category
+    if selected_neighborhood:
+        filters["neighborhood"] = selected_neighborhood
+    total_count = None
+    if query:
+        results = execute_search(
+            conn,
+            collection_id,
+            SearchRequest(
+                query=query,
+                filters=filters,
+                limit=SEARCH_LIMIT,
+                mode="hybrid",
+            ),
+            lambda: get_embedder(request),
+            allow_restricted=False,
+            workspace_id=workspace_id,
+        )
+        rows = [result.fields for result in results]
+    else:
+        rows, total_count = _browse_listings(conn, collection_id, filters, BROWSE_LIMIT)
+    return HTMLResponse(
+        render_directory_page(
+            query,
+            rows,
+            categories,
+            neighborhoods,
+            selected_category,
+            selected_neighborhood,
+            total_count,
+            lang,
+            next_path,
+        )
+    )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Seed the synthetic city business directory demo."
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    seed = subparsers.add_parser("seed", help="upsert and index the listings")
+    seed.add_argument("--listings", type=Path, default=None)
+    args = parser.parse_args()
+    if args.command == "seed":
+        if not settings.database_url:
+            raise RuntimeError("BEHYAAB_DATABASE_URL is not set")
+        listings = load_listings(args.listings)
+        embedder = create_embedder()
+        with psycopg.connect(settings.database_url, autocommit=True) as conn:
+            apply_migrations(conn)
+            collection_id = seed_directory(conn, embedder, listings)
+        print(f"seeded {len(listings)} listings into {collection_id}")
+
+
+if __name__ == "__main__":
+    main()
