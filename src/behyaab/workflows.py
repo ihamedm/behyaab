@@ -24,10 +24,12 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 import psycopg
 from psycopg.types.json import Jsonb
 
+from behyaab import http_tools
 from behyaab.answers import (
     SYSTEM_PROMPT,
     build_messages,
@@ -37,7 +39,10 @@ from behyaab.answers import (
 from behyaab.embeddings import Embedder, create_embedder
 from behyaab.fallback import FallbackGenerator
 from behyaab.generation import ChatMessage
-from behyaab.provider_config import create_workspace_fallback_generator
+from behyaab.provider_config import (
+    ProviderConfigError,
+    create_workspace_fallback_generator,
+)
 from behyaab.rerankers import Reranker
 from behyaab.rewrite import rewrite_follow_up, rewrite_query
 from behyaab.search import SearchRequest, SearchResult, execute_search
@@ -246,7 +251,12 @@ def _parse_path(path: str) -> list[tuple[str, int | None]]:
 
 
 def _validate_template_expression(
-    expression: str, path: str, node_id: str | None, node_ids: set[str]
+    expression: str,
+    path: str,
+    node_id: str | None,
+    node_ids: set[str],
+    *,
+    allow_secrets: bool = False,
 ) -> list[WorkflowIssue]:
     issues: list[WorkflowIssue] = []
     expr, separator, default = expression.partition("??")
@@ -261,7 +271,28 @@ def _validate_template_expression(
         issues.append(WorkflowIssue(path, "template_syntax", str(exc)))
         return issues
     root = segments[0][0]
-    if root not in _TEMPLATE_ROOTS:
+    if root == "secrets":
+        if not allow_secrets:
+            issues.append(
+                WorkflowIssue(
+                    path,
+                    "template_root",
+                    "secrets are only allowed in HTTP header templates",
+                )
+            )
+        elif len(segments) != 2 or segments[1][1] is not None:
+            issues.append(
+                WorkflowIssue(
+                    path,
+                    "template_path",
+                    "secret reference must be secrets.<name>",
+                )
+            )
+        elif not http_tools.HTTP_SECRET_NAME_RE.fullmatch(segments[1][0]):
+            issues.append(
+                WorkflowIssue(path, "template_path", "invalid HTTP secret name")
+            )
+    elif root not in _TEMPLATE_ROOTS:
         issues.append(
             WorkflowIssue(
                 path,
@@ -301,6 +332,8 @@ def _validate_templates_in_value(
     node_id: str | None,
     node_ids: set[str],
     issues: list[WorkflowIssue],
+    *,
+    allow_secrets: bool = False,
 ) -> None:
     if isinstance(value, str):
         matches = list(_PLACEHOLDER_RE.finditer(value))
@@ -312,17 +345,33 @@ def _validate_templates_in_value(
             return
         for match in matches:
             issues.extend(
-                _validate_template_expression(match.group(1), path, node_id, node_ids)
+                _validate_template_expression(
+                    match.group(1),
+                    path,
+                    node_id,
+                    node_ids,
+                    allow_secrets=allow_secrets,
+                )
             )
     elif isinstance(value, dict):
         for key, item in value.items():
             _validate_templates_in_value(
-                item, f"{path}.{key}", node_id, node_ids, issues
+                item,
+                f"{path}.{key}",
+                node_id,
+                node_ids,
+                issues,
+                allow_secrets=allow_secrets,
             )
     elif isinstance(value, list):
         for index, item in enumerate(value):
             _validate_templates_in_value(
-                item, f"{path}[{index}]", node_id, node_ids, issues
+                item,
+                f"{path}[{index}]",
+                node_id,
+                node_ids,
+                issues,
+                allow_secrets=allow_secrets,
             )
 
 
@@ -443,7 +492,22 @@ def _validate_node_config(
                     f"unknown config key '{key}' for {node_type}",
                 )
             )
-    _validate_templates_in_value(config, path, node_id, node_ids, issues)
+    if node_type == "http":
+        non_header_config = {
+            key: value for key, value in config.items() if key != "headers"
+        }
+        _validate_templates_in_value(non_header_config, path, node_id, node_ids, issues)
+        if isinstance(config.get("headers"), dict):
+            _validate_templates_in_value(
+                config["headers"],
+                f"{path}.headers",
+                node_id,
+                node_ids,
+                issues,
+                allow_secrets=True,
+            )
+    else:
+        _validate_templates_in_value(config, path, node_id, node_ids, issues)
 
     if node_type == "rewrite":
         mode = config.get("mode", "auto")
@@ -612,28 +676,130 @@ def _validate_node_config(
         url = config.get("url")
         if not isinstance(url, str) or not url.strip():
             issues.append(WorkflowIssue(f"{path}.url", "required", "url is required"))
-        headers = config.get("headers")
-        if headers is not None and (
-            not isinstance(headers, dict)
-            or any(
-                not isinstance(k, str) or not isinstance(v, str)
-                for k, v in headers.items()
+        elif "\r" in url or "\n" in url:
+            issues.append(
+                WorkflowIssue(
+                    f"{path}.url", "invalid_value", "url must not contain newlines"
+                )
             )
+        elif not _PLACEHOLDER_RE.search(url):
+            try:
+                parsed = urlsplit(url.strip())
+                host = (parsed.hostname or "").rstrip(".").lower()
+                _ = parsed.port
+                if (
+                    parsed.scheme.lower() not in ("http", "https")
+                    or not host
+                    or parsed.username is not None
+                    or parsed.password is not None
+                ):
+                    raise ValueError("invalid url")
+                if host in ("localhost", "localhost.localdomain") or host.endswith(
+                    (".localhost", ".local", ".internal")
+                ):
+                    issues.append(
+                        WorkflowIssue(
+                            f"{path}.url",
+                            "invalid_value",
+                            "local hostnames are not allowed",
+                        )
+                    )
+            except ValueError:
+                issues.append(
+                    WorkflowIssue(
+                        f"{path}.url",
+                        "invalid_value",
+                        "url must be a valid http or https URL without credentials",
+                    )
+                )
+        headers = config.get("headers")
+        if headers is not None:
+            if not isinstance(headers, dict):
+                issues.append(
+                    WorkflowIssue(
+                        f"{path}.headers",
+                        "type",
+                        "headers must map strings to strings",
+                    )
+                )
+            else:
+                seen_headers: set[str] = set()
+                for raw_name, raw_value in headers.items():
+                    if not isinstance(raw_name, str) or not isinstance(raw_value, str):
+                        issues.append(
+                            WorkflowIssue(
+                                f"{path}.headers",
+                                "type",
+                                "headers must map strings to strings",
+                            )
+                        )
+                        break
+                    if not http_tools.HEADER_NAME_RE.fullmatch(raw_name):
+                        issues.append(
+                            WorkflowIssue(
+                                f"{path}.headers.{raw_name}",
+                                "invalid_value",
+                                "invalid HTTP header name",
+                            )
+                        )
+                    elif http_tools.is_forbidden_request_header(raw_name):
+                        issues.append(
+                            WorkflowIssue(
+                                f"{path}.headers.{raw_name}",
+                                "invalid_value",
+                                f"request header '{raw_name}' is not allowed",
+                            )
+                        )
+                    if raw_name.lower() in seen_headers:
+                        issues.append(
+                            WorkflowIssue(
+                                f"{path}.headers.{raw_name}",
+                                "invalid_value",
+                                "duplicate HTTP header name",
+                            )
+                        )
+                    seen_headers.add(raw_name.lower())
+                    if "\r" in raw_value or "\n" in raw_value:
+                        issues.append(
+                            WorkflowIssue(
+                                f"{path}.headers.{raw_name}",
+                                "invalid_value",
+                                "HTTP header value must not contain newlines",
+                            )
+                        )
+                    elif len(raw_value) > 8192:
+                        issues.append(
+                            WorkflowIssue(
+                                f"{path}.headers.{raw_name}",
+                                "range",
+                                "HTTP header value is too long",
+                            )
+                        )
+        if "body" in config:
+            if not isinstance(config["body"], str):
+                issues.append(
+                    WorkflowIssue(f"{path}.body", "type", "body must be a string")
+                )
+            elif (
+                len(config["body"].encode("utf-8")) > http_tools.MAX_HTTP_REQUEST_BYTES
+            ):
+                issues.append(
+                    WorkflowIssue(
+                        f"{path}.body",
+                        "range",
+                        "HTTP request body exceeds 256 KB",
+                    )
+                )
+        timeout_ms = config.get("timeout_ms", http_tools.DEFAULT_HTTP_TIMEOUT_MS)
+        if (
+            not _is_int(timeout_ms)
+            or not 1 <= timeout_ms <= http_tools.MAX_HTTP_TIMEOUT_MS
         ):
             issues.append(
                 WorkflowIssue(
-                    f"{path}.headers", "type", "headers must map strings to strings"
-                )
-            )
-        if "body" in config and not isinstance(config["body"], str):
-            issues.append(
-                WorkflowIssue(f"{path}.body", "type", "body must be a string")
-            )
-        timeout_ms = config.get("timeout_ms", 5000)
-        if not _is_int(timeout_ms) or not 1 <= timeout_ms <= 5000:
-            issues.append(
-                WorkflowIssue(
-                    f"{path}.timeout_ms", "range", "http timeout_ms must be 1..5000"
+                    f"{path}.timeout_ms",
+                    "range",
+                    f"http timeout_ms must be 1..{http_tools.MAX_HTTP_TIMEOUT_MS}",
                 )
             )
         auth = config.get("auth")
@@ -641,7 +807,7 @@ def _validate_node_config(
             not isinstance(auth, dict)
             or auth.get("type") != "bearer"
             or not isinstance(auth.get("secret_ref"), str)
-            or not auth["secret_ref"].strip()
+            or not http_tools.HTTP_SECRET_NAME_RE.fullmatch(auth["secret_ref"].strip())
         ):
             issues.append(
                 WorkflowIssue(
@@ -1678,6 +1844,151 @@ def _handle_generate(node: dict[str, Any], context: NodeContext) -> NodeExecutio
     )
 
 
+def _http_secret_names(value: Any) -> set[str]:
+    names: set[str] = set()
+    if not isinstance(value, str):
+        return names
+    for match in _PLACEHOLDER_RE.finditer(value):
+        expr = match.group(1).partition("??")[0].strip()
+        try:
+            segments = _parse_path(expr)
+        except ValueError:
+            continue
+        if segments and segments[0][0] == "secrets":
+            if len(segments) != 2 or segments[1][1] is not None:
+                raise WorkflowNodeError(
+                    "invalid_config", "secret reference must be secrets.<name>"
+                )
+            if not http_tools.HTTP_SECRET_NAME_RE.fullmatch(segments[1][0]):
+                raise WorkflowNodeError("invalid_config", "invalid HTTP secret name")
+            names.add(segments[1][0])
+    return names
+
+
+def _resolve_http_secret_value(context: NodeContext, name: str) -> str:
+    assert context.conn is not None and context.workspace_id is not None
+    try:
+        return http_tools.resolve_http_secret(context.conn, context.workspace_id, name)
+    except LookupError as exc:
+        raise WorkflowNodeError(
+            "secret_not_found", f"HTTP secret '{name}' is not configured"
+        ) from exc
+    except ProviderConfigError as exc:
+        raise WorkflowNodeError(
+            "secret_unavailable", "HTTP secret could not be decrypted"
+        ) from exc
+
+
+def _handle_http(node: dict[str, Any], context: NodeContext) -> NodeExecution:
+    if context.conn is None or context.workspace_id is None:
+        raise WorkflowNodeError(
+            "configuration_error",
+            "http node requires a database connection and workspace",
+        )
+    raw_config = node.get("config", {})
+    if not isinstance(raw_config, dict):
+        raise WorkflowNodeError("invalid_config", "http config must be an object")
+    base_config = resolve_templates(
+        {key: value for key, value in raw_config.items() if key != "headers"},
+        context.template_context(),
+    )
+    if not isinstance(base_config, dict):
+        raise WorkflowNodeError("invalid_config", "http config must be an object")
+    method = base_config.get("method", "GET")
+    if not isinstance(method, str) or method not in HTTP_METHODS:
+        raise WorkflowNodeError("invalid_config", "invalid HTTP method")
+    url = base_config.get("url")
+    if not isinstance(url, str) or not url.strip():
+        raise WorkflowNodeError("invalid_config", "HTTP url is required")
+    timeout_ms = base_config.get("timeout_ms", http_tools.DEFAULT_HTTP_TIMEOUT_MS)
+    if not _is_int(timeout_ms) or not 1 <= timeout_ms <= http_tools.MAX_HTTP_TIMEOUT_MS:
+        raise WorkflowNodeError("invalid_config", "invalid HTTP timeout_ms")
+    body = base_config.get("body")
+    if body is not None and not isinstance(body, str):
+        raise WorkflowNodeError("invalid_config", "HTTP body must be a string")
+
+    raw_headers = raw_config.get("headers") or {}
+    if not isinstance(raw_headers, dict) or any(
+        not isinstance(key, str) or not isinstance(value, str)
+        for key, value in raw_headers.items()
+    ):
+        raise WorkflowNodeError("invalid_config", "HTTP headers must be strings")
+    secret_names: set[str] = set()
+    for value in raw_headers.values():
+        secret_names.update(_http_secret_names(value))
+    secrets_map = {
+        name: _resolve_http_secret_value(context, name) for name in sorted(secret_names)
+    }
+    header_context = {
+        **context.template_context(),
+        "secrets": secrets_map,
+    }
+    resolved_headers = resolve_templates(raw_headers, header_context)
+    if not isinstance(resolved_headers, dict):
+        raise WorkflowNodeError("invalid_config", "HTTP headers must be strings")
+    headers: dict[str, str] = {}
+    for key, value in resolved_headers.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise WorkflowNodeError("invalid_config", "HTTP headers must be strings")
+        headers[key] = value
+    auth = base_config.get("auth")
+    if auth is not None:
+        if (
+            not isinstance(auth, dict)
+            or auth.get("type") != "bearer"
+            or not isinstance(auth.get("secret_ref"), str)
+        ):
+            raise WorkflowNodeError("invalid_config", "invalid HTTP auth config")
+        secret_ref = auth["secret_ref"].strip()
+        if not http_tools.HTTP_SECRET_NAME_RE.fullmatch(secret_ref):
+            raise WorkflowNodeError("invalid_config", "invalid HTTP secret_ref")
+        secret = _resolve_http_secret_value(context, secret_ref)
+        headers = {
+            key: value
+            for key, value in headers.items()
+            if key.lower() != "authorization"
+        }
+        headers["Authorization"] = f"Bearer {secret}"
+    try:
+        allowlist = http_tools.get_http_allowlist(context.conn, context.workspace_id)
+        result = http_tools.request_http(
+            url.strip(),
+            method=method,
+            headers=headers,
+            body=body.encode("utf-8") if body else None,
+            timeout_ms=int(timeout_ms),
+            allowlist=allowlist,
+        )
+    except LookupError as exc:
+        raise WorkflowNodeError("configuration_error", "workspace not found") from exc
+    except http_tools.HTTPFetchError as exc:
+        raise WorkflowNodeError(exc.code, exc.message) from exc
+    content_type = result.headers.get("content-type", "")
+    charset_match = re.search(r"charset\s*=\s*([\w-]+)", content_type, re.IGNORECASE)
+    charset = charset_match.group(1) if charset_match else "utf-8"
+    try:
+        body_text = result.body.decode(charset, errors="replace")
+    except LookupError:
+        body_text = result.body.decode("utf-8", errors="replace")
+    parsed_json = None
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type == "application/json" or media_type.endswith("+json"):
+        try:
+            parsed_json = json.loads(body_text)
+        except (ValueError, TypeError):
+            parsed_json = None
+    return NodeExecution(
+        output={
+            "status_code": result.status_code,
+            "headers": result.headers,
+            "body_text": body_text,
+            "json": parsed_json,
+            "truncated": result.truncated,
+            "elapsed_ms": result.elapsed_ms,
+        }
+    )
+
+
 DEFAULT_HANDLERS: dict[str, NodeHandler] = {
     "input": _handle_input,
     "rewrite": _handle_rewrite,
@@ -1686,6 +1997,7 @@ DEFAULT_HANDLERS: dict[str, NodeHandler] = {
     "condition": _handle_condition,
     "rerank": _handle_rerank,
     "generate": _handle_generate,
+    "http": _handle_http,
     "reply": _handle_reply,
 }
 

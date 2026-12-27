@@ -34,6 +34,14 @@ from behyaab.events import (
     get_event_retention_days,
     set_event_retention_days,
 )
+from behyaab.http_tools import (
+    HttpSecret,
+    delete_http_secret,
+    get_http_allowlist,
+    list_http_secrets,
+    set_http_allowlist,
+    set_http_secret,
+)
 from behyaab.i18n import (
     LANG_COOKIE,
     SUPPORTED_LANGS,
@@ -44,6 +52,7 @@ from behyaab.i18n import (
     resolve_lang,
     tr,
 )
+from behyaab.provider_config import ProviderConfigError
 from behyaab.widget import get_allowed_domains, set_allowed_domains
 
 logger = logging.getLogger("behyaab.auth")
@@ -524,6 +533,8 @@ def render_dashboard(
     *,
     retention_days: int = DEFAULT_RETENTION_DAYS,
     allowed_domains: list[str] | tuple[str, ...] = (),
+    http_allowlist: list[str] | tuple[str, ...] = (),
+    http_secrets: list[HttpSecret] | tuple[HttpSecret, ...] = (),
     notice: str | None = None,
     error: str | None = None,
 ) -> str:
@@ -613,6 +624,56 @@ def render_dashboard(
     <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
   </form>
 </div>"""
+    http_card = ""
+    if user.can("manage_providers"):
+        allowlist_value = ", ".join(http_allowlist)
+        if http_secrets:
+            secret_rows = "".join(
+                "<tr>"
+                f'<td class="mono">{esc(secret.name)}</td>'
+                "<td>"
+                '<form method="post" action="/dashboard/workflow-http/secrets/delete" class="inline">'
+                f'<input type="hidden" name="secret_name" value="{esc(secret.name)}">'
+                f'<button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#b91c1c">'
+                f"{tr(lang, 'حذف', 'Delete')}</button></form>"
+                "</td></tr>"
+                for secret in http_secrets
+            )
+            secrets_html = (
+                '<table class="dash"><thead><tr>'
+                f"<th>{tr(lang, 'نام راز', 'Secret name')}</th>"
+                f"<th>{tr(lang, 'عملیات', 'Actions')}</th>"
+                f"</tr></thead><tbody>{secret_rows}</tbody></table>"
+            )
+        else:
+            secrets_html = f'<p class="small">{tr(lang, "هنوز راز HTTP ثبت نشده است.", "No HTTP secrets yet.")}</p>'
+        http_card = f"""<div class="card section">
+  <h2>{tr(lang, "گره HTTP در جریان‌های کاری", "Workflow HTTP node")}</h2>
+  <p class="small">{tr(lang, "فقط میزبان‌های این فهرست (دقیق یا *.example.com، حداکثر ۵۰ مورد) اجازهٔ فراخوانی HTTP دارند؛ فهرست خالی گره HTTP را غیرفعال می‌کند. رازها رمزنگاری‌شده ذخیره می‌شوند و فقط با نام در هدرها یا auth ارجاع می‌یابند.", "Only hosts in this list (exact or *.example.com, maximum 50) may be called by the HTTP node; an empty list disables it. Secrets are stored encrypted and referenced by name in headers or auth.")}</p>
+  <form method="post" action="/dashboard/workflow-http/allowlist" class="row">
+    <div style="flex:1;min-width:170px">
+      <label for="http_allowlist">{tr(lang, "میزبان‌های مجاز (با ویرگول جدا کنید)", "Allowed hosts (comma-separated)")}</label>
+      <input id="http_allowlist" name="http_allowlist" dir="ltr"
+        value="{esc(allowlist_value)}" placeholder="api.example.com, *.example.com">
+    </div>
+    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
+  </form>
+  <h2 style="margin-top:18px">{tr(lang, "رازهای HTTP", "HTTP secrets")}</h2>
+  {secrets_html}
+  <form method="post" action="/dashboard/workflow-http/secrets" class="row">
+    <div style="flex:1;min-width:160px">
+      <label for="http_secret_name">{tr(lang, "نام راز", "Secret name")}</label>
+      <input id="http_secret_name" name="secret_name" dir="ltr" required
+        pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="api_key">
+    </div>
+    <div style="flex:2;min-width:200px">
+      <label for="http_secret_value">{tr(lang, "مقدار راز", "Secret value")}</label>
+      <input id="http_secret_value" name="secret_value" type="password"
+        dir="ltr" autocomplete="new-password" required>
+    </div>
+    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره راز", "Save secret")}</button>
+  </form>
+</div>"""
     notice_html = (
         f'<div class="success" role="status">{esc(notice)}</div>' if notice else ""
     )
@@ -639,6 +700,7 @@ def render_dashboard(
 </div>
 {retention_card}
 {domains_card}
+{http_card}
 <div class="grid">
   {collections_card}
   {analytics_card}
@@ -832,12 +894,26 @@ def dashboard(
                 "Widget allowed domains saved.",
             )
         )
+    if request.query_params.get("http_allowlist_saved") == "1":
+        notices.append(
+            tr(
+                lang,
+                "فهرست میزبان‌های مجاز HTTP ذخیره شد.",
+                "HTTP allowlist saved.",
+            )
+        )
+    if request.query_params.get("http_secret_saved") == "1":
+        notices.append(tr(lang, "راز HTTP ذخیره شد.", "HTTP secret saved."))
+    if request.query_params.get("http_secret_deleted") == "1":
+        notices.append(tr(lang, "راز HTTP حذف شد.", "HTTP secret deleted."))
     return HTMLResponse(
         render_dashboard(
             user,
             lang=lang,
             retention_days=retention_days,
             allowed_domains=get_allowed_domains(conn, user.workspace_id),
+            http_allowlist=get_http_allowlist(conn, user.workspace_id),
+            http_secrets=list_http_secrets(conn, user.workspace_id),
             notice=" ".join(notices) or None,
         ),
         headers={"Cache-Control": "no-store"},
@@ -933,6 +1009,137 @@ async def update_widget_domains(
     except LookupError:
         return forbidden_page(lang, "/dashboard")
     response = RedirectResponse("/dashboard?domains_saved=1", status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post(
+    "/dashboard/workflow-http/allowlist",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def update_http_allowlist(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse("/login?next=/dashboard", status_code=303)
+    if not user.can("manage_providers"):
+        return forbidden_page(lang, "/dashboard")
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    form = parse_qs(raw, keep_blank_values=True)
+    try:
+        set_http_allowlist(
+            conn,
+            user.workspace_id,
+            (form.get("http_allowlist") or [""])[0],
+        )
+    except ValueError:
+        return HTMLResponse(
+            render_dashboard(
+                user,
+                lang=lang,
+                retention_days=get_event_retention_days(conn, user.workspace_id),
+                allowed_domains=get_allowed_domains(conn, user.workspace_id),
+                http_allowlist=get_http_allowlist(conn, user.workspace_id),
+                http_secrets=list_http_secrets(conn, user.workspace_id),
+                error=tr(
+                    lang,
+                    "میزبان‌های مجاز HTTP نامعتبر است. نام میزبان دقیق یا الگوی *.example.com وارد کنید (حداکثر ۵۰ مورد).",
+                    "HTTP allowlist is invalid. Enter exact hostnames or *.example.com patterns (maximum 50).",
+                ),
+            ),
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    except LookupError:
+        return forbidden_page(lang, "/dashboard")
+    response = RedirectResponse("/dashboard?http_allowlist_saved=1", status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post(
+    "/dashboard/workflow-http/secrets",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def save_http_secret(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse("/login?next=/dashboard", status_code=303)
+    if not user.can("manage_providers"):
+        return forbidden_page(lang, "/dashboard")
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    form = parse_qs(raw, keep_blank_values=True)
+    try:
+        set_http_secret(
+            conn,
+            user.workspace_id,
+            (form.get("secret_name") or [""])[0],
+            (form.get("secret_value") or [""])[0],
+            lang=lang,
+        )
+    except (ValueError, ProviderConfigError) as exc:
+        message = str(exc)
+        if isinstance(exc, ProviderConfigError) or not message:
+            message = tr(
+                lang,
+                "ذخیرهٔ راز HTTP ممکن نشد؛ نام/مقدار یا کلید رمزنگاری را بررسی کنید.",
+                "HTTP secret could not be saved; check the name/value or encryption key.",
+            )
+        return HTMLResponse(
+            render_dashboard(
+                user,
+                lang=lang,
+                retention_days=get_event_retention_days(conn, user.workspace_id),
+                allowed_domains=get_allowed_domains(conn, user.workspace_id),
+                http_allowlist=get_http_allowlist(conn, user.workspace_id),
+                http_secrets=list_http_secrets(conn, user.workspace_id),
+                error=message,
+            ),
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    except LookupError:
+        return forbidden_page(lang, "/dashboard")
+    response = RedirectResponse("/dashboard?http_secret_saved=1", status_code=303)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post(
+    "/dashboard/workflow-http/secrets/delete",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+async def remove_http_secret(
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse("/login?next=/dashboard", status_code=303)
+    if not user.can("manage_providers"):
+        return forbidden_page(lang, "/dashboard")
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    form = parse_qs(raw, keep_blank_values=True)
+    delete_http_secret(
+        conn,
+        user.workspace_id,
+        (form.get("secret_name") or [""])[0],
+    )
+    response = RedirectResponse("/dashboard?http_secret_deleted=1", status_code=303)
     response.headers["Cache-Control"] = "no-store"
     return response
 

@@ -28,6 +28,13 @@ providers follow.
   `Content-Security-Policy: frame-ancestors 'self' <domains>`. An empty list
   keeps the permissive default. Invalid entries return `400`, non-owners get
   `403`; see `docs/WIDGET.md`.
+- Owners/admins with `manage_providers` also get the **Workflow HTTP node /
+  گره HTTP در جریان‌های کاری** card on `/dashboard`: comma-separated allowed
+  hosts (`POST /dashboard/workflow-http/allowlist`, exact hosts or
+  `*.example.com`, max 50; empty disables the workflow HTTP node) and encrypted
+  HTTP secret names/values (`POST /dashboard/workflow-http/secrets`,
+  `POST /dashboard/workflow-http/secrets/delete`); secret values are never
+  rendered. See `docs/WORKFLOWS.md` (P9.4).
 - Users with `view_usage` get an **Analytics / آمار و تحلیل** card and nav link
   to `GET /dashboard/analytics`: last 30 days of top queries, zero-result
   queries, clicks and ratings for the workspace, plus latency, cost,

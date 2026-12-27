@@ -578,7 +578,7 @@ def test_executor_on_error_policies_and_missing_handlers():
         ],
         [edge("e1", "n_input", "n_http"), edge("e2", "n_http", "n_reply")],
     )
-    result = WorkflowExecutor().run(unimplemented, {"query": "سلام"})
+    result = WorkflowExecutor({"http": None}).run(unimplemented, {"query": "سلام"})
     assert result["status"] == "error"
     assert result["error"]["code"] == "not_implemented"
     assert result["error"]["node_id"] == "n_http"
