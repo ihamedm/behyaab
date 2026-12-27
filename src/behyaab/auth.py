@@ -22,11 +22,20 @@ from urllib.parse import parse_qs
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from behyaab.config import settings
 from behyaab.db import get_db
+from behyaab.i18n import (
+    LANG_COOKIE,
+    SUPPORTED_LANGS,
+    html_dir,
+    html_lang,
+    lang_switch_html,
+    resolve_lang,
+    tr,
+)
 
 logger = logging.getLogger("behyaab.auth")
 
@@ -68,6 +77,11 @@ ROLE_LABELS_FA = {
     "admin": "مدیر",
     "viewer": "بیننده",
 }
+ROLE_LABELS_EN = {
+    "owner": "Owner",
+    "admin": "Admin",
+    "viewer": "Viewer",
+}
 
 PERMISSION_LABELS_FA = {
     "manage_workspace": "مدیریت فضای کاری",
@@ -78,6 +92,19 @@ PERMISSION_LABELS_FA = {
     "view_usage": "مشاهده مصرف و هزینه",
     "view_dashboard": "مشاهده داشبورد",
 }
+PERMISSION_LABELS_EN = {
+    "manage_workspace": "Manage workspace",
+    "manage_users": "Manage users",
+    "manage_collections": "Manage collections and data",
+    "manage_providers": "Manage language models",
+    "view_collections": "View collections",
+    "view_usage": "View usage and cost",
+    "view_dashboard": "View dashboard",
+}
+
+
+def _label(lang: str, fa: dict[str, str], en: dict[str, str], key: str) -> str:
+    return tr(lang, fa.get(key, key), en.get(key, key))
 
 
 @dataclass(frozen=True)
@@ -359,9 +386,15 @@ def esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
-def page_shell(title: str, body: str) -> str:
+def page_shell(
+    title: str,
+    body: str,
+    *,
+    lang: str = "fa",
+    next_path: str = "/dashboard",
+) -> str:
     return f"""<!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="{html_lang(lang)}" dir="{html_dir(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -375,6 +408,7 @@ body {{ font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
 a {{ color: var(--blue); text-decoration: none; }}
 a:hover {{ text-decoration: underline; }}
 .wrap {{ max-width: 1060px; margin: 0 auto; }}
+.lang-switch {{ text-align: end; font-size: 12px; margin-bottom: 6px; }}
 .card {{ background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 20px 22px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }}
 .login {{ max-width: 420px; margin: 48px auto 0; }}
@@ -402,7 +436,7 @@ header {{ display: flex; justify-content: space-between; align-items: center; ga
 dl {{ display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 14px; }}
 dt {{ color: var(--muted); }}
 dd {{ overflow-wrap: anywhere; }}
-td {{ text-align: right; padding: 8px; border-bottom: 1px solid var(--line); }}
+td {{ text-align: start; padding: 8px; border-bottom: 1px solid var(--line); }}
 tbody tr:last-child td {{ border-bottom: 0; }}
 .success {{ background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;
   border-radius: 9px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }}
@@ -410,10 +444,10 @@ select {{ border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
   font: inherit; background: #fff; width: 100%; }}
 table.dash {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
 table.dash th {{ color: #475569; font-size: 12px; background: #f8fafc;
-  padding: 8px; border-bottom: 1px solid var(--line); text-align: right;
+  padding: 8px; border-bottom: 1px solid var(--line); text-align: start;
   white-space: nowrap; }}
 table.dash td {{ padding: 8px; border-bottom: 1px solid var(--line);
-  text-align: right; vertical-align: top; }}
+  text-align: start; vertical-align: top; }}
 table.dash tbody tr:last-child td {{ border-bottom: 0; }}
 .section + .section {{ margin-top: 16px; }}
 .row {{ display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }}
@@ -441,6 +475,7 @@ table.dash tbody tr:last-child td {{ border-bottom: 0; }}
 </head>
 <body>
 <div class="wrap">
+{lang_switch_html(lang, next_path)}
 {body}
 </div>
 </body>
@@ -452,82 +487,97 @@ def render_login_page(
     next_path: str = "/dashboard",
     email: str = "",
     error: str | None = None,
+    lang: str = "fa",
 ) -> str:
     error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
+    title = tr(lang, "ورود به داشبورد بهیاب", "Sign in to Behyaab")
     body = f"""<div class="card login">
-<h1>ورود به داشبورد بهیاب</h1>
-<p class="sub">برای مدیریت داده‌ها، مدل‌ها و مصرف وارد شوید.</p>
+<h1>{esc(title)}</h1>
+<p class="sub">{tr(lang, "برای مدیریت داده‌ها، مدل‌ها و مصرف وارد شوید.", "Sign in to manage data, models and usage.")}</p>
 {error_html}
 <form method="post" action="/login">
 <input type="hidden" name="next" value="{esc(_safe_next(next_path))}">
-<label for="email">ایمیل</label>
+<label for="email">{tr(lang, "ایمیل", "Email")}</label>
 <input id="email" name="email" type="email" autocomplete="username"
   required value="{esc(email)}">
-<label for="password">گذرواژه</label>
+<label for="password">{tr(lang, "گذرواژه", "Password")}</label>
 <input id="password" name="password" type="password"
   autocomplete="current-password" required>
-<button type="submit">ورود</button>
+<button type="submit">{tr(lang, "ورود", "Sign in")}</button>
 </form>
 </div>"""
-    return page_shell("ورود به داشبورد بهیاب", body)
+    return page_shell(title, body, lang=lang, next_path=_safe_next(next_path))
 
 
-def render_dashboard(user: DashboardUser) -> str:
+def render_dashboard(user: DashboardUser, lang: str = "fa") -> str:
     permissions = "".join(
-        f'<span class="badge">{esc(PERMISSION_LABELS_FA.get(name, name))}</span>'
+        f'<span class="badge">{esc(_label(lang, PERMISSION_LABELS_FA, PERMISSION_LABELS_EN, name))}</span>'
         for name in sorted(user.permissions)
     )
-    role_label = ROLE_LABELS_FA.get(user.role, user.role)
+    role_label = _label(lang, ROLE_LABELS_FA, ROLE_LABELS_EN, user.role)
     users_card = ""
     if user.can("manage_users"):
-        users_card = """<div class="card">
-    <h2><a href="/dashboard/users">کاربران</a></h2>
-    <p>کاربران و نقش‌های این فضای کاری.</p>
+        users_card = f"""<div class="card">
+    <h2><a href="/dashboard/users">{tr(lang, "کاربران", "Users")}</a></h2>
+    <p>{tr(lang, "کاربران و نقش‌های این فضای کاری.", "Users and roles in this workspace.")}</p>
   </div>"""
     collections_card = ""
     if user.can("view_collections"):
-        collections_card = """<div class="card">
-    <h2><a href="/dashboard/collections">کالکشن‌ها و داده‌ها</a></h2>
-    <p>نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.</p>
+        collections_card = f"""<div class="card">
+    <h2><a href="/dashboard/collections">{tr(lang, "کالکشن‌ها و داده‌ها", "Collections & data")}</a></h2>
+    <p>{tr(lang, "نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.", "Field mapping, data import and indexing status.")}</p>
   </div>"""
+    providers_title = tr(lang, "مدل‌های زبانی", "Language models")
+    providers_text = tr(
+        lang,
+        "کلیدهای ابری، مدل محلی و ترتیب جایگزینی.",
+        "Cloud keys, local model and fallback order.",
+    )
     if user.can("manage_providers"):
-        providers_card = """<div class="card">
-    <h2><a href="/dashboard/providers">مدل‌های زبانی</a></h2>
-    <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
+        providers_card = f"""<div class="card">
+    <h2><a href="/dashboard/providers">{esc(providers_title)}</a></h2>
+    <p>{esc(providers_text)}</p>
   </div>"""
     else:
-        providers_card = """<div class="card">
-    <h2>مدل‌های زبانی</h2>
-    <p>کلیدهای ابری، مدل محلی و ترتیب جایگزینی.</p>
-    <span class="soon">نیازمند دسترسی مدیریت مدل‌ها</span>
+        providers_card = f"""<div class="card">
+    <h2>{esc(providers_title)}</h2>
+    <p>{esc(providers_text)}</p>
+    <span class="soon">{tr(lang, "نیازمند دسترسی مدیریت مدل‌ها", "Requires model management permission")}</span>
   </div>"""
+    playground_title = tr(lang, "جست‌وجو و پرسش", "Search & ask")
+    playground_text = tr(
+        lang,
+        "آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.",
+        "Test search and cited answers on your data.",
+    )
     if user.can("view_collections"):
-        playground_card = """<div class="card">
-    <h2><a href="/dashboard/playground">جست‌وجو و پرسش</a></h2>
-    <p>آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.</p>
+        playground_card = f"""<div class="card">
+    <h2><a href="/dashboard/playground">{esc(playground_title)}</a></h2>
+    <p>{esc(playground_text)}</p>
   </div>"""
     else:
-        playground_card = """<div class="card">
-    <h2>جست‌وجو و پرسش</h2>
-    <p>آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.</p>
-    <span class="soon">نیازمند دسترسی مشاهده کالکشن‌ها</span>
+        playground_card = f"""<div class="card">
+    <h2>{esc(playground_title)}</h2>
+    <p>{esc(playground_text)}</p>
+    <span class="soon">{tr(lang, "نیازمند دسترسی مشاهده کالکشن‌ها", "Requires collection view permission")}</span>
   </div>"""
+    title = tr(lang, "داشبورد بهیاب", "Behyaab dashboard")
     body = f"""<header>
   <div>
-    <h1>داشبورد بهیاب</h1>
-    <div class="meta">فضای کاری: {esc(user.workspace_name)}</div>
+    <h1>{esc(title)}</h1>
+    <div class="meta">{tr(lang, "فضای کاری", "Workspace")}: {esc(user.workspace_name)}</div>
   </div>
   <form method="post" action="/logout">
-    <button class="logout" type="submit">خروج</button>
+    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
   </form>
 </header>
 <div class="card">
-  <h2>حساب کاربری</h2>
+  <h2>{tr(lang, "حساب کاربری", "Account")}</h2>
   <dl>
-    <dt>کاربر</dt><dd>{esc(user.display_name)}</dd>
-    <dt>ایمیل</dt><dd dir="ltr">{esc(user.email)}</dd>
-    <dt>نقش</dt><dd>{esc(role_label)}</dd>
-    <dt>دسترسی‌ها</dt><dd>{permissions}</dd>
+    <dt>{tr(lang, "کاربر", "User")}</dt><dd>{esc(user.display_name)}</dd>
+    <dt>{tr(lang, "ایمیل", "Email")}</dt><dd dir="ltr">{esc(user.email)}</dd>
+    <dt>{tr(lang, "نقش", "Role")}</dt><dd>{esc(role_label)}</dd>
+    <dt>{tr(lang, "دسترسی‌ها", "Permissions")}</dt><dd>{permissions}</dd>
   </dl>
 </div>
 <div class="grid">
@@ -536,46 +586,67 @@ def render_dashboard(user: DashboardUser) -> str:
   {playground_card}
   {users_card}
 </div>"""
-    return page_shell("داشبورد بهیاب", body)
+    return page_shell(title, body, lang=lang, next_path="/dashboard")
 
 
-def render_users_page(user: DashboardUser, users: list[DashboardUser]) -> str:
+def render_users_page(
+    user: DashboardUser, users: list[DashboardUser], lang: str = "fa"
+) -> str:
     rows = "".join(
         "<tr>"
         f"<td>{esc(item.display_name)}</td>"
         f'<td><span dir="ltr">{esc(item.email)}</span></td>'
-        f"<td>{esc(ROLE_LABELS_FA.get(item.role, item.role))}</td>"
+        f"<td>{esc(_label(lang, ROLE_LABELS_FA, ROLE_LABELS_EN, item.role))}</td>"
         "</tr>"
         for item in users
     )
+    title = tr(lang, "کاربران فضای کاری", "Workspace users")
     body = f"""<header>
   <div>
-    <h1>کاربران فضای کاری</h1>
-    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard">بازگشت به داشبورد</a></div>
+    <h1>{esc(title)}</h1>
+    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard">{tr(lang, "بازگشت به داشبورد", "Back to dashboard")}</a></div>
   </div>
   <form method="post" action="/logout">
-    <button class="logout" type="submit">خروج</button>
+    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
   </form>
 </header>
 <div class="card">
   <table style="width:100%;border-collapse:collapse;font-size:14px">
     <thead><tr>
-      <th style="text-align:right;padding:8px;border-bottom:1px solid var(--line)">کاربر</th>
-      <th style="text-align:right;padding:8px;border-bottom:1px solid var(--line)">ایمیل</th>
-      <th style="text-align:right;padding:8px;border-bottom:1px solid var(--line)">نقش</th>
+      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--line)">{tr(lang, "کاربر", "User")}</th>
+      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--line)">{tr(lang, "ایمیل", "Email")}</th>
+      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--line)">{tr(lang, "نقش", "Role")}</th>
     </tr></thead>
     <tbody>{rows}</tbody>
   </table>
 </div>"""
-    return page_shell("کاربران فضای کاری", body)
+    return page_shell(title, body, lang=lang, next_path="/dashboard/users")
 
 
-def forbidden_page() -> HTMLResponse:
+def forbidden_page(lang: str = "fa", next_path: str = "/dashboard") -> HTMLResponse:
+    title = tr(lang, "دسترسی غیرمجاز", "Access denied")
     return HTMLResponse(
-        page_shell("دسترسی غیرمجاز", "<h1>دسترسی غیرمجاز</h1>"),
+        page_shell(title, f"<h1>{esc(title)}</h1>", lang=lang, next_path=next_path),
         status_code=403,
         headers={"Cache-Control": "no-store"},
     )
+
+
+@router.get("/lang/{lang}", include_in_schema=False)
+def set_language(lang: str, next: str = "/dashboard") -> RedirectResponse:
+    if lang not in SUPPORTED_LANGS:
+        raise HTTPException(status_code=404, detail="unsupported language")
+    response = RedirectResponse(_safe_next(next), status_code=303)
+    response.set_cookie(
+        LANG_COOKIE,
+        lang,
+        max_age=365 * 24 * 3600,
+        samesite="lax",
+        secure=settings.session_cookie_secure,
+        path="/",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @router.get(
@@ -589,6 +660,7 @@ def login_page(
     conn: Annotated[psycopg.Connection, Depends(get_db)],
     next: str | None = None,
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is not None:
         response = RedirectResponse(
@@ -598,7 +670,7 @@ def login_page(
         )
         return response
     response = HTMLResponse(
-        render_login_page(next_path=_safe_next(next)),
+        render_login_page(next_path=_safe_next(next), lang=lang),
         headers={"Cache-Control": "no-store"},
     )
     return response
@@ -614,6 +686,7 @@ async def login_submit(
     email = (form.get("email") or [""])[0]
     password = (form.get("password") or [""])[0]
     next_path = _safe_next((form.get("next") or [None])[0])
+    lang = resolve_lang(request)
     user = authenticate(conn, email, password)
     if user is None:
         logger.warning("dashboard login failed email=%s", normalize_email(email))
@@ -621,7 +694,10 @@ async def login_submit(
             render_login_page(
                 next_path=next_path,
                 email=email,
-                error="ایمیل یا گذرواژه نادرست است.",
+                error=tr(
+                    lang, "ایمیل یا گذرواژه نادرست است.", "Incorrect email or password."
+                ),
+                lang=lang,
             ),
             status_code=401,
             headers={"Cache-Control": "no-store"},
@@ -672,13 +748,14 @@ def dashboard(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse("/login?next=/dashboard", status_code=303)
     if not user.can("view_dashboard"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard")
     return HTMLResponse(
-        render_dashboard(user),
+        render_dashboard(user, lang=lang),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -693,13 +770,14 @@ def dashboard_users(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse("/login?next=/dashboard/users", status_code=303)
     if not user.can("manage_users"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/users")
     return HTMLResponse(
-        render_users_page(user, list_users(conn, user.workspace_id)),
+        render_users_page(user, list_users(conn, user.workspace_id), lang=lang),
         headers={"Cache-Control": "no-store"},
     )
 

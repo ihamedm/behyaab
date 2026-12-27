@@ -20,6 +20,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from behyaab.config import settings
+from behyaab.i18n import tr
 from behyaab.jobs import enqueue_item_job
 
 logger = logging.getLogger("behyaab.crawler")
@@ -534,11 +535,15 @@ def crawl_source(
     return CrawlResult(pages, inserted, updated, unchanged)
 
 
-def _parse_start_url(start_url: str) -> str:
+def _parse_start_url(start_url: str, lang: str = "fa") -> str:
     url, _ = urldefrag(start_url.strip())
     if not _url_shape_ok(url):
         raise ValueError(
-            "نشانی سایت باید یک URL معتبر http یا https بدون نام کاربری باشد."
+            tr(
+                lang,
+                "نشانی سایت باید یک URL معتبر http یا https بدون نام کاربری باشد.",
+                "The site URL must be a valid http or https URL without a username.",
+            )
         )
     return url
 
@@ -549,10 +554,17 @@ def create_crawl_source(
     collection_id: UUID,
     start_url: str,
     schedule_minutes: int,
+    lang: str = "fa",
 ) -> UUID:
     if not 1 <= schedule_minutes <= 10080:
-        raise ValueError("بازهٔ همگام‌سازی باید بین ۱ تا ۱۰۰۸۰ دقیقه باشد.")
-    url = _parse_start_url(start_url)
+        raise ValueError(
+            tr(
+                lang,
+                "بازهٔ همگام‌سازی باید بین ۱ تا ۱۰۰۸۰ دقیقه باشد.",
+                "Sync interval must be between 1 and 10080 minutes.",
+            )
+        )
+    url = _parse_start_url(start_url, lang)
     validate_public_url(url)
     collection = conn.execute(
         "SELECT 1 FROM collections WHERE id = %s AND workspace_id = %s",

@@ -7,14 +7,16 @@ per-workspace allowed-domain list in the P8.4 security pass.
 from __future__ import annotations
 
 import html
+import json
 from typing import Annotated
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 
 from behyaab.db import get_db
+from behyaab.i18n import html_dir, html_lang, resolve_lang
 
 router = APIRouter(tags=["widget"], include_in_schema=False)
 
@@ -24,6 +26,7 @@ WIDGET_LOADER_JS = r"""(function () {
   var collectionId = script.getAttribute("data-collection-id");
   if (!collectionId) return;
   var apiKey = script.getAttribute("data-api-key") || "";
+  var lang = script.getAttribute("data-lang") === "en" ? "en" : "fa";
   var base = new URL(script.src, window.location.href).origin;
   var wrapper = document.createElement("div");
   wrapper.setAttribute("data-behyaab-widget", collectionId);
@@ -32,10 +35,11 @@ WIDGET_LOADER_JS = r"""(function () {
     base +
     "/widget/" +
     encodeURIComponent(collectionId) +
+    (lang === "en" ? "?lang=en" : "") +
     "#key=" +
     encodeURIComponent(apiKey);
-  frame.title = "جست‌وجو و پرسش بهیاب";
-  frame.lang = "fa";
+  frame.title = lang === "en" ? "Behyaab search and ask" : "جست‌وجو و پرسش بهیاب";
+  frame.lang = lang;
   frame.style.width = "100%";
   frame.style.maxWidth = "720px";
   frame.style.height = "640px";
@@ -68,6 +72,8 @@ body { font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
 h1 { font-size: 17px; font-weight: 800; }
 .sub { color: var(--muted); font-size: 12px; }
 .powered { color: var(--muted); font-size: 11px; white-space: nowrap; padding-top: 3px; }
+.lang-link { color: var(--blue); font-size: 11px; text-decoration: none; margin-inline-start: 8px; }
+.lang-link:hover { text-decoration: underline; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
@@ -115,38 +121,105 @@ button.primary:disabled { opacity: .55; cursor: default; }
 @media (max-width: 520px) { form { flex-direction: column; } button.primary { padding: 9px; } }
 """
 
+_WIDGET_TEXTS = {
+    "fa": {
+        "page_title": "بهیاب · جست‌وجو و پرسش",
+        "subtitle": "جست‌وجو و پرسش استناددار در داده‌های این مجموعه",
+        "powered": "بهیاب",
+        "form_label": "فرم جست‌وجو و پرسش",
+        "modes_label": "حالت",
+        "search": "جست‌وجو",
+        "ask": "پرسش",
+        "search_placeholder": "مثلاً رگولاتور پنج ولت",
+        "ask_placeholder": "پرسش خود را بنویسید",
+        "question_label": "پرسش",
+        "new_chat": "گفت‌وگوی جدید",
+        "lang_link": "English",
+        "empty": "نتیجه‌ای پیدا نشد.",
+        "results": "{n} نتیجه",
+        "results_one": "{n} نتیجه",
+        "status_ok": "پاسخ استناددار",
+        "status_i_dont_know": "پاسخی پیدا نشد",
+        "status_results_only": "فقط نتایج",
+        "status_default": "پاسخ",
+        "provider": "تولیدکننده",
+        "rewritten": "پرسش بازنویسی‌شده",
+        "cited": "✓ استناد",
+        "err_key": "کلید دسترسی ویجت نامعتبر است.",
+        "err_not_found": "کالکشن یا گفت‌وگوی انتخاب‌شده پیدا نشد.",
+        "err_limit": "سقف مصرف این فضای کاری پر شده است.",
+        "err_invalid": "پرسش یا درخواست نامعتبر است.",
+        "err_server": "خطا در ارتباط با سرور.",
+        "err_no_key": "کلید دسترسی ویجت تنظیم نشده است.",
+        "searching": "در حال جست‌وجو…",
+        "answering": "در حال تولید پاسخ…",
+    },
+    "en": {
+        "page_title": "Behyaab · Search & ask",
+        "subtitle": "Search and cited answers in this collection",
+        "powered": "Behyaab",
+        "form_label": "Search and question form",
+        "modes_label": "Mode",
+        "search": "Search",
+        "ask": "Ask",
+        "search_placeholder": "e.g. 5V voltage regulator",
+        "ask_placeholder": "Ask your question",
+        "question_label": "Question",
+        "new_chat": "New chat",
+        "lang_link": "فارسی",
+        "empty": "No results found.",
+        "results": "{n} results",
+        "results_one": "{n} result",
+        "status_ok": "Cited answer",
+        "status_i_dont_know": "No answer found",
+        "status_results_only": "Results only",
+        "status_default": "Answer",
+        "provider": "Provider",
+        "rewritten": "Rewritten question",
+        "cited": "✓ Cited",
+        "err_key": "Widget API key is invalid.",
+        "err_not_found": "Collection or conversation not found.",
+        "err_limit": "This workspace reached its spend limit.",
+        "err_invalid": "Question or request is invalid.",
+        "err_server": "Error communicating with the server.",
+        "err_no_key": "Widget API key is not configured.",
+        "searching": "Searching…",
+        "answering": "Generating answer…",
+    },
+}
+
 _WIDGET_PAGE = """<!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="__LANG__" dir="__DIR__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>بهیاب · جست‌وجو و پرسش</title>
+<title>__T_page_title__</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2316a34a'/%3E%3C/svg%3E">
 <style>__CSS__</style>
 </head>
 <body>
-<div class="widget" id="widget" data-collection-id="__COLLECTION_ID__">
+<div class="widget" id="widget" data-collection-id="__COLLECTION_ID__" data-lang="__LANG__">
   <div class="head">
     <div>
       <h1>__COLLECTION_NAME__</h1>
-      <p class="sub">جست‌وجو و پرسش استناددار در داده‌های این مجموعه</p>
+      <p class="sub">__T_subtitle__</p>
     </div>
-    <span class="powered">بهیاب</span>
+    <span class="powered">__T_powered__<a class="lang-link" id="lang-link" href="__LANG_HREF__">__T_lang_link__</a></span>
   </div>
-  <section class="panel" aria-label="فرم جست‌وجو و پرسش">
-    <div class="tabs" role="group" aria-label="حالت">
-      <button type="button" class="tab" id="tab-search" aria-pressed="true">جست‌وجو</button>
-      <button type="button" class="tab" id="tab-chat" aria-pressed="false">پرسش</button>
+  <section class="panel" aria-label="__T_form_label__">
+    <div class="tabs" role="group" aria-label="__T_modes_label__">
+      <button type="button" class="tab" id="tab-search" aria-pressed="true">__T_search__</button>
+      <button type="button" class="tab" id="tab-chat" aria-pressed="false">__T_ask__</button>
     </div>
     <form id="form" autocomplete="off">
       <input type="search" id="query" name="query" maxlength="2000" required
-        placeholder="مثلاً رگولاتور پنج ولت" aria-label="پرسش">
-      <button type="submit" class="primary" id="submit">جست‌وجو</button>
+        placeholder="__T_search_placeholder__" aria-label="__T_question_label__">
+      <button type="submit" class="primary" id="submit">__T_search__</button>
     </form>
     <div class="bar">
       <span class="status" id="status" role="status" aria-live="polite"></span>
-      <button type="button" class="link hidden" id="new-chat">گفت‌وگوی جدید</button>
+      <button type="button" class="link hidden" id="new-chat">__T_new_chat__</button>
     </div>
     <div class="error hidden" id="error" role="alert"></div>
     <div class="results hidden" id="search-results"></div>
@@ -157,6 +230,8 @@ _WIDGET_PAGE = """<!doctype html>
 (function () {
   var root = document.getElementById("widget");
   var collectionId = root.getAttribute("data-collection-id");
+  var LANG = root.getAttribute("data-lang") || "fa";
+  var TEXT = __TEXT_JSON__;
   var apiKey = "";
   try {
     apiKey = new URLSearchParams(window.location.hash.slice(1)).get("key") || "";
@@ -173,6 +248,7 @@ _WIDGET_PAGE = """<!doctype html>
   var tabSearch = document.getElementById("tab-search");
   var tabChat = document.getElementById("tab-chat");
   var newChat = document.getElementById("new-chat");
+  var langLink = document.getElementById("lang-link");
   var mode = "search";
   var conversationId = null;
   var busy = false;
@@ -181,6 +257,9 @@ _WIDGET_PAGE = """<!doctype html>
     return String(value).replace(/[0-9]/g, function (digit) {
       return "۰۱۲۳۴۵۶۷۸۹"[Number(digit)];
     });
+  }
+  function toLocalDigits(value) {
+    return LANG === "en" ? String(value) : toFa(value);
   }
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -212,8 +291,8 @@ _WIDGET_PAGE = """<!doctype html>
     mode = next;
     tabSearch.setAttribute("aria-pressed", next === "search" ? "true" : "false");
     tabChat.setAttribute("aria-pressed", next === "chat" ? "true" : "false");
-    submit.textContent = next === "search" ? "جست‌وجو" : "پرسش";
-    input.placeholder = next === "search" ? "مثلاً رگولاتور پنج ولت" : "پرسش خود را بنویسید";
+    submit.textContent = next === "search" ? TEXT.search : TEXT.ask;
+    input.placeholder = next === "search" ? TEXT.search_placeholder : TEXT.ask_placeholder;
     searchBox.classList.toggle("hidden", next !== "search" || !searchBox.childNodes.length);
     chatBox.classList.toggle("hidden", next !== "chat" || !chatBox.childNodes.length);
     newChat.classList.toggle("hidden", next !== "chat" || !conversationId);
@@ -224,14 +303,15 @@ _WIDGET_PAGE = """<!doctype html>
     searchBox.textContent = "";
     searchBox.classList.remove("hidden");
     if (!items.length) {
-      searchBox.appendChild(el("p", "empty", "نتیجه‌ای پیدا نشد."));
+      searchBox.appendChild(el("p", "empty", TEXT.empty));
       return;
     }
-    statusEl.textContent = toFa(items.length) + " نتیجه";
+    var resultTemplate = items.length === 1 ? TEXT.results_one : TEXT.results;
+    statusEl.textContent = resultTemplate.replace("{n}", toLocalDigits(items.length));
     items.forEach(function (item, index) {
       var card = el("article", "result");
       var head = el("div", "rhead");
-      head.appendChild(el("span", "rank", "[" + toFa(index + 1) + "]"));
+      head.appendChild(el("span", "rank", "[" + toLocalDigits(index + 1) + "]"));
       head.appendChild(el("span", "ext", item.external_id));
       card.appendChild(head);
       card.appendChild(renderFields(item.fields));
@@ -239,18 +319,18 @@ _WIDGET_PAGE = """<!doctype html>
     });
   }
   function statusLabel(status) {
-    if (status === "ok") return "پاسخ استناددار";
-    if (status === "i_dont_know") return "پاسخی پیدا نشد";
-    if (status === "results_only") return "فقط نتایج";
-    return status || "پاسخ";
+    if (status === "ok") return TEXT.status_ok;
+    if (status === "i_dont_know") return TEXT.status_i_dont_know;
+    if (status === "results_only") return TEXT.status_results_only;
+    return status || TEXT.status_default;
   }
   function renderAnswer(data) {
     chatBox.textContent = "";
     chatBox.classList.remove("hidden");
     var box = el("div", "answer");
     box.appendChild(el("span", "badge", statusLabel(data.status)));
-    var meta = "تولیدکننده: " + (data.provider || "—");
-    if (data.rewritten_query) meta += " · پرسش بازنویسی‌شده: " + data.rewritten_query;
+    var meta = TEXT.provider + ": " + (data.provider || "—");
+    if (data.rewritten_query) meta += " · " + TEXT.rewritten + ": " + data.rewritten_query;
     box.appendChild(el("p", "meta", meta));
     box.appendChild(el("div", "answer-text", data.answer || ""));
     chatBox.appendChild(box);
@@ -262,9 +342,9 @@ _WIDGET_PAGE = """<!doctype html>
       sources.forEach(function (source) {
         var row = el("div", "source");
         var head = el("div", "source-head");
-        head.appendChild(el("span", "rank", "[" + toFa(source.index) + "]"));
+        head.appendChild(el("span", "rank", "[" + toLocalDigits(source.index) + "]"));
         head.appendChild(el("span", "ext", source.external_id));
-        if (cited[source.id]) head.appendChild(el("span", "rank", "✓ استناد"));
+        if (cited[source.id]) head.appendChild(el("span", "rank", TEXT.cited));
         row.appendChild(head);
         row.appendChild(renderFields(source.fields));
         list.appendChild(row);
@@ -274,27 +354,27 @@ _WIDGET_PAGE = """<!doctype html>
   }
   async function errorMessage(response) {
     if (response.status === 401 || response.status === 403) {
-      return "کلید دسترسی ویجت نامعتبر است.";
+      return TEXT.err_key;
     }
-    if (response.status === 404) return "کالکشن یا گفت‌وگوی انتخاب‌شده پیدا نشد.";
-    if (response.status === 429) return "سقف مصرف این فضای کاری پر شده است.";
-    if (response.status === 422) return "پرسش یا درخواست نامعتبر است.";
+    if (response.status === 404) return TEXT.err_not_found;
+    if (response.status === 429) return TEXT.err_limit;
+    if (response.status === 422) return TEXT.err_invalid;
     try {
       var body = await response.json();
       if (body && typeof body.detail === "string") return body.detail;
     } catch (e) {}
-    return "خطا در ارتباط با سرور.";
+    return TEXT.err_server;
   }
   async function run(query) {
     if (busy || !query) return;
     if (!apiKey) {
-      showError("کلید دسترسی ویجت تنظیم نشده است.");
+      showError(TEXT.err_no_key);
       return;
     }
     busy = true;
     submit.disabled = true;
     showError("");
-    statusEl.textContent = mode === "search" ? "در حال جست‌وجو…" : "در حال تولید پاسخ…";
+    statusEl.textContent = mode === "search" ? TEXT.searching : TEXT.answering;
     try {
       var endpoint = mode === "search" ? "/search" : "/answer";
       var payload = mode === "search"
@@ -329,7 +409,7 @@ _WIDGET_PAGE = """<!doctype html>
     } catch (err) {
       console.error(err);
       statusEl.textContent = "";
-      showError("خطا در ارتباط با سرور.");
+      showError(TEXT.err_server);
     } finally {
       busy = false;
       submit.disabled = false;
@@ -349,24 +429,46 @@ _WIDGET_PAGE = """<!doctype html>
     statusEl.textContent = "";
     showError("");
   });
-  if (!apiKey) showError("کلید دسترسی ویجت تنظیم نشده است.");
+  if (langLink) {
+    langLink.addEventListener("click", function (event) {
+      event.preventDefault();
+      var next = LANG === "en" ? "fa" : "en";
+      window.location.href =
+        window.location.pathname + "?lang=" + next + window.location.hash;
+    });
+  }
+  if (!apiKey) showError(TEXT.err_no_key);
 })();
 </script>
 </body>
 </html>"""
 
 
-def render_widget_page(collection_id: UUID, collection_name: str) -> str:
-    return (
+def render_widget_page(
+    collection_id: UUID, collection_name: str, lang: str = "fa"
+) -> str:
+    if lang not in _WIDGET_TEXTS:
+        lang = "fa"
+    texts = _WIDGET_TEXTS[lang]
+    text_json = json.dumps(texts, ensure_ascii=False).replace("</", "<\\/")
+    page = (
         _WIDGET_PAGE.replace("__CSS__", _WIDGET_CSS)
         .replace("__COLLECTION_ID__", str(collection_id))
         .replace("__COLLECTION_NAME__", html.escape(collection_name, quote=True))
+        .replace("__LANG__", html_lang(lang))
+        .replace("__DIR__", html_dir(lang))
+        .replace("__LANG_HREF__", "?lang=fa" if lang == "en" else "?lang=en")
+        .replace("__TEXT_JSON__", text_json)
     )
+    for key, value in texts.items():
+        page = page.replace(f"__T_{key}__", html.escape(value, quote=True))
+    return page
 
 
 @router.get("/widget/{collection_id}", response_class=HTMLResponse)
 def widget_page(
     collection_id: UUID,
+    request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse:
     row = conn.execute(
@@ -375,7 +477,7 @@ def widget_page(
     if row is None:
         raise HTTPException(status_code=404, detail="collection not found")
     return HTMLResponse(
-        render_widget_page(collection_id, row[0]),
+        render_widget_page(collection_id, row[0], resolve_lang(request)),
         headers={
             "Cache-Control": "no-store",
             "Content-Security-Policy": "frame-ancestors *",

@@ -17,6 +17,7 @@ from behyaab.generation import (
     LocalGenerator,
     OpenAICompatibleGenerator,
 )
+from behyaab.i18n import tr
 
 logger = logging.getLogger("behyaab.providers")
 
@@ -57,18 +58,27 @@ class ProviderInput:
     api_key: str | None = None
 
 
-def _fernet() -> Fernet:
+def _fernet(lang: str = "fa") -> Fernet:
     key = (settings.provider_encryption_key or "").strip()
     if not key:
         raise ProviderConfigError(
-            "کلید رمزنگاری تنظیم نشده است؛ متغیر محیطی "
-            "BEHYAAB_PROVIDER_ENCRYPTION_KEY را تنظیم کنید."
+            tr(
+                lang,
+                "کلید رمزنگاری تنظیم نشده است؛ متغیر محیطی "
+                "BEHYAAB_PROVIDER_ENCRYPTION_KEY را تنظیم کنید.",
+                "Encryption key is not configured; set the "
+                "BEHYAAB_PROVIDER_ENCRYPTION_KEY environment variable.",
+            )
         )
     try:
         return Fernet(key.encode("ascii"))
     except (TypeError, ValueError) as exc:
         raise ProviderConfigError(
-            "مقدار BEHYAAB_PROVIDER_ENCRYPTION_KEY نامعتبر است."
+            tr(
+                lang,
+                "مقدار BEHYAAB_PROVIDER_ENCRYPTION_KEY نامعتبر است.",
+                "BEHYAAB_PROVIDER_ENCRYPTION_KEY is invalid.",
+            )
         ) from exc
 
 
@@ -80,21 +90,25 @@ def encryption_key_configured() -> bool:
     return True
 
 
-def encrypt_key(api_key: str) -> str:
+def encrypt_key(api_key: str, lang: str = "fa") -> str:
     if not api_key:
         return ""
-    return _fernet().encrypt(api_key.encode("utf-8")).decode("ascii")
+    return _fernet(lang).encrypt(api_key.encode("utf-8")).decode("ascii")
 
 
-def decrypt_key(token: str) -> str:
+def decrypt_key(token: str, lang: str = "fa") -> str:
     if not token:
         return ""
-    fernet = _fernet()
+    fernet = _fernet(lang)
     try:
         return fernet.decrypt(token.encode("ascii")).decode("utf-8")
     except (InvalidToken, ValueError, TypeError) as exc:
         raise ProviderConfigError(
-            "کلید ذخیره‌شده با کلید رمزنگاری فعلی خوانده نشد."
+            tr(
+                lang,
+                "کلید ذخیره‌شده با کلید رمزنگاری فعلی خوانده نشد.",
+                "The stored key could not be decrypted with the current encryption key.",
+            )
         ) from exc
 
 
@@ -122,25 +136,57 @@ def load_provider_settings(
     ]
 
 
-def _validate(kind: str, item: ProviderInput) -> tuple[bool, str, str, float]:
+def _validate(
+    kind: str, item: ProviderInput, lang: str = "fa"
+) -> tuple[bool, str, str, float]:
     base_url = item.base_url.strip()
     model = item.model.strip()
     if len(base_url) > MAX_URL_CHARS:
-        raise ProviderConfigError("نشانی سرویس بیش از حد طولانی است.")
+        raise ProviderConfigError(
+            tr(
+                lang,
+                "نشانی سرویس بیش از حد طولانی است.",
+                "Service URL is too long.",
+            )
+        )
     if len(model) > MAX_MODEL_CHARS:
-        raise ProviderConfigError("نام مدل بیش از حد طولانی است.")
+        raise ProviderConfigError(
+            tr(lang, "نام مدل بیش از حد طولانی است.", "Model name is too long.")
+        )
     if not item.timeout_seconds > 0:
-        raise ProviderConfigError("مهلت درخواست مدل باید مثبت باشد.")
+        raise ProviderConfigError(
+            tr(
+                lang,
+                "مهلت درخواست مدل باید مثبت باشد.",
+                "Model request timeout must be positive.",
+            )
+        )
     if item.enabled:
         if not base_url:
-            raise ProviderConfigError(f"برای مدل {kind} فعال، نشانی سرویس لازم است.")
+            raise ProviderConfigError(
+                tr(
+                    lang,
+                    f"برای مدل {kind} فعال، نشانی سرویس لازم است.",
+                    f"A service URL is required for an enabled {kind} model.",
+                )
+            )
         if not model:
-            raise ProviderConfigError(f"برای مدل {kind} فعال، نام مدل لازم است.")
+            raise ProviderConfigError(
+                tr(
+                    lang,
+                    f"برای مدل {kind} فعال، نام مدل لازم است.",
+                    f"A model name is required for an enabled {kind} model.",
+                )
+            )
     if base_url:
         parsed = urlparse(base_url)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ProviderConfigError(
-                "نشانی سرویس باید یک URL معتبر http یا https باشد."
+                tr(
+                    lang,
+                    "نشانی سرویس باید یک URL معتبر http یا https باشد.",
+                    "Service URL must be a valid http or https URL.",
+                )
             )
     return item.enabled, base_url, model, float(item.timeout_seconds)
 
@@ -150,9 +196,12 @@ def save_provider_settings(
     workspace_id: UUID,
     inputs: dict[str, ProviderInput],
     order: tuple[str, str],
+    lang: str = "fa",
 ) -> None:
     if len(order) != 2 or set(order) != set(PROVIDER_KINDS):
-        raise ProviderConfigError("ترتیب جایگزینی نامعتبر است.")
+        raise ProviderConfigError(
+            tr(lang, "ترتیب جایگزینی نامعتبر است.", "Fallback order is invalid.")
+        )
     existing = {
         row[0]: row[1]
         for row in conn.execute(
@@ -165,13 +214,19 @@ def save_provider_settings(
     for kind in PROVIDER_KINDS:
         item = inputs.get(kind)
         if item is None:
-            raise ProviderConfigError(f"تنظیمات مدل {kind} کامل نیست.")
-        enabled, base_url, model, timeout = _validate(kind, item)
+            raise ProviderConfigError(
+                tr(
+                    lang,
+                    f"تنظیمات مدل {kind} کامل نیست.",
+                    f"Settings for the {kind} model are incomplete.",
+                )
+            )
+        enabled, base_url, model, timeout = _validate(kind, item, lang)
         if item.api_key is None:
             encrypted = existing.get(kind, "")
         else:
             cleaned_key = item.api_key.strip()
-            encrypted = encrypt_key(cleaned_key)
+            encrypted = encrypt_key(cleaned_key, lang)
         prepared[kind] = (enabled, base_url, model, encrypted, timeout)
     with conn.transaction():
         for priority, kind in enumerate(order, start=1):

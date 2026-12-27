@@ -1,8 +1,9 @@
 # Behyaab widget
 
-The public widget embeds Persian RTL search and cited chat on any website.
-It is a small server-rendered iframe page (`GET /widget/{collection_id}`) plus
-a one-line loader script (`GET /widget.js`); there is no frontend build step.
+The public widget embeds Persian RTL search and cited chat on any website,
+with an English LTR option (P6.7). It is a small server-rendered iframe page
+(`GET /widget/{collection_id}`) plus a one-line loader script
+(`GET /widget.js`); there is no frontend build step.
 
 ## 1. Create a search-only API key
 
@@ -27,7 +28,8 @@ Paste this where the widget should appear:
 <script src="http://localhost:8000/widget.js" data-collection-id="COLLECTION_ID" data-api-key="bhk_..." async></script>
 ```
 
-The loader inserts an RTL iframe at the script location. The API key is passed
+Add `data-lang="en"` for the English LTR widget (default is `fa`). The loader
+inserts the iframe at the script location. The API key is passed
 in the iframe URL fragment (`#key=...`), so it is not sent to the server when
 the widget page loads; the widget script reads it in the browser and sends it
 in the `X-API-Key` header on same-origin API calls.
@@ -40,6 +42,11 @@ If you prefer to place the iframe yourself:
 <iframe src="http://localhost:8000/widget/COLLECTION_ID#key=bhk_..." title="جست‌وجو و پرسش بهیاب" lang="fa" style="width:100%;max-width:720px;height:640px;border:0;border-radius:16px" loading="lazy"></iframe>
 ```
 
+For English use `http://localhost:8000/widget/COLLECTION_ID?lang=en#key=bhk_...`,
+`title="Behyaab search and ask"` and `lang="en"`. The language link inside the
+widget preserves the `#key=` fragment; the widget also honors the
+`behyaab_lang` cookie when `?lang=` is omitted.
+
 ## What it does
 
 - **جست‌وجو (search):** calls `POST /collections/{id}/search` with hybrid
@@ -50,7 +57,10 @@ If you prefer to place the iframe yourself:
   provider, rewritten follow-up query, sources and citation marks. The widget
   keeps the returned `conversation_id` for follow-up questions and offers
   «گفت‌وگوی جدید» to start a fresh conversation. Spend limits, fallback to
-  results-only, and "I don't know" responses are handled and shown in Persian.
+  results-only, and "I don't know" responses are handled and shown in the
+  selected language. In the English UI the tab is **Ask**, the chat composer
+  and status labels use English, and Persian digits are replaced with Latin
+  digits.
 - All user/data text is inserted with `textContent`, not HTML, so item fields
   and collection names cannot inject markup.
 - The widget page sends `Content-Security-Policy: frame-ancestors *` and

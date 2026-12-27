@@ -1,8 +1,28 @@
 # Dashboard
 
-Dashboard pages are server-rendered Persian RTL HTML. Login and roles are
-described first; collections, field mapping, imports, job status, the search
-and chat playground and model providers follow.
+Dashboard pages are server-rendered HTML, Persian RTL by default with an
+English LTR option (P6.7). Login and roles are described first; collections,
+field mapping, imports, job status, the search and chat playground and model
+providers follow.
+
+## Persian/English UI (P6.7)
+
+- `GET /lang/{lang}` accepts `fa` (default) or `en`, stores the choice in the
+  `behyaab_lang` cookie (one year, Lax, `Secure` when
+  `BEHYAAB_SESSION_COOKIE_SECURE=true`) and redirects to a safe local `next`
+  path. A `?lang=fa|en` query parameter also overrides the language for that
+  request.
+- Every dashboard, login, seller and widget page shows a language switch link.
+  English pages use `<html lang="en" dir="ltr">` and Latin digits; Persian
+  pages keep RTL and Persian digits. Labels, validation errors and provider
+  errors are localized on the server; user content is escaped in both
+  languages.
+- The public `/roadmap` page remains Persian per `docs/DEVELOPMENT.md`.
+- The widget loader accepts `data-lang="en"` and the widget itself accepts
+  `?lang=en` or the shared cookie, so embeds do not depend on the dashboard
+  session. The iframe switch preserves the API key fragment.
+- `src/behyaab/i18n.py` contains the shared language resolver, fallback
+  dictionary helper and language switch URL builder.
 
 ## Login and roles (P6.1)
 

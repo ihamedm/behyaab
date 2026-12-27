@@ -50,6 +50,7 @@ from behyaab.crawler import (
     toggle_crawl_source,
 )
 from behyaab.db import get_db
+from behyaab.i18n import digits, resolve_lang, tr
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
 from behyaab.provider_config import (
@@ -84,11 +85,24 @@ FIELD_TYPE_LABELS_FA = {
     "boolean": "بله/خیر",
     "date": "تاریخ",
 }
+FIELD_TYPE_LABELS_EN = {
+    "text": "Text",
+    "code": "Code",
+    "number": "Number",
+    "boolean": "Boolean",
+    "date": "Date",
+}
 JOB_STATUS_LABELS_FA = {
     "queued": "در صف",
     "running": "در حال اجرا",
     "done": "انجام‌شده",
     "failed": "ناموفق",
+}
+JOB_STATUS_LABELS_EN = {
+    "queued": "Queued",
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
 }
 
 FLAG_COLUMNS = ("searchable", "filterable", "returned", "restricted")
@@ -97,6 +111,12 @@ FLAG_LABELS_FA = {
     "filterable": "قابل فیلتر",
     "returned": "در نتایج",
     "restricted": "محرمانه",
+}
+FLAG_LABELS_EN = {
+    "searchable": "Searchable",
+    "filterable": "Filterable",
+    "returned": "Returned",
+    "restricted": "Restricted",
 }
 
 
@@ -177,6 +197,10 @@ PROVIDER_ORDER_OPTIONS_FA = {
     "cloud_first": "اول مدل ابری، بعد مدل محلی",
     "local_first": "اول مدل محلی، بعد مدل ابری",
 }
+PROVIDER_ORDER_OPTIONS_EN = {
+    "cloud_first": "Cloud first, then local",
+    "local_first": "Local first, then cloud",
+}
 PROVIDER_ORDER_MAP = {
     "cloud_first": ("cloud", "local"),
     "local_first": ("local", "cloud"),
@@ -184,13 +208,13 @@ PROVIDER_ORDER_MAP = {
 
 
 def _fa_digits(value: object) -> str:
-    return str(value).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+    return digits("fa", value)
 
 
-def _dt(value: datetime | None) -> str:
+def _dt(value: datetime | None, lang: str = "fa") -> str:
     if value is None:
         return "—"
-    return _fa_digits(value.strftime("%Y-%m-%d %H:%M"))
+    return digits(lang, value.strftime("%Y-%m-%d %H:%M"))
 
 
 def list_collections(
@@ -224,17 +248,31 @@ def list_collections(
     ]
 
 
-def create_collection(conn: psycopg.Connection, workspace_id: UUID, name: str) -> UUID:
+def create_collection(
+    conn: psycopg.Connection, workspace_id: UUID, name: str, lang: str = "fa"
+) -> UUID:
     cleaned = name.strip()
     if not cleaned or len(cleaned) > 200:
-        raise ValueError("نام کالکشن باید بین ۱ تا ۲۰۰ نویسه باشد.")
+        raise ValueError(
+            tr(
+                lang,
+                "نام کالکشن باید بین ۱ تا ۲۰۰ نویسه باشد.",
+                "Collection name must be between 1 and 200 characters.",
+            )
+        )
     try:
         row = conn.execute(
             "INSERT INTO collections (workspace_id, name) VALUES (%s, %s) RETURNING id",
             (workspace_id, cleaned),
         ).fetchone()
     except psycopg.errors.UniqueViolation as exc:
-        raise ValueError("کالکشنی با این نام در این فضای کاری وجود دارد.") from exc
+        raise ValueError(
+            tr(
+                lang,
+                "کالکشنی با این نام در این فضای کاری وجود دارد.",
+                "A collection with this name already exists in this workspace.",
+            )
+        ) from exc
     assert row is not None
     return row[0]
 
@@ -372,32 +410,37 @@ def recent_jobs(
     ]
 
 
-def _header(user: DashboardUser, title: str, meta_html: str = "") -> str:
+def _header(
+    user: DashboardUser,
+    title: str,
+    meta_html: str = "",
+    lang: str = "fa",
+) -> str:
     meta = f'<div class="meta">{meta_html}</div>' if meta_html else ""
     return f"""<header>
   <div>
     <h1>{esc(title)}</h1>
     {meta}
     <div class="meta">
-      <a href="/dashboard">داشبورد</a> ·
-      <a href="/dashboard/collections">کالکشن‌ها</a> ·
-      <a href="/dashboard/jobs">کارها</a>{
-        ' · <a href="/dashboard/playground">آزمایشگاه</a>'
+      <a href="/dashboard">{tr(lang, "داشبورد", "Dashboard")}</a> ·
+      <a href="/dashboard/collections">{tr(lang, "کالکشن‌ها", "Collections")}</a> ·
+      <a href="/dashboard/jobs">{tr(lang, "کارها", "Jobs")}</a>{
+        f' · <a href="/dashboard/playground">{tr(lang, "آزمایشگاه", "Playground")}</a>'
         if user.can("view_collections")
         else ""
     }{
-        ' · <a href="/dashboard/crawler">خزنده وب</a>'
+        f' · <a href="/dashboard/crawler">{tr(lang, "خزنده وب", "Crawler")}</a>'
         if user.can("view_collections")
         else ""
     }{
-        ' · <a href="/dashboard/providers">مدل‌های زبانی</a>'
+        f' · <a href="/dashboard/providers">{tr(lang, "مدل‌های زبانی", "Models")}</a>'
         if user.can("manage_providers")
         else ""
     }
     </div>
   </div>
   <form method="post" action="/logout">
-    <button class="logout" type="submit">خروج</button>
+    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
   </form>
 </header>"""
 
@@ -411,43 +454,64 @@ def _banners(*, notice: str | None = None, error: str | None = None) -> str:
     return "".join(parts)
 
 
-def _render_not_found(message: str) -> HTMLResponse:
+def _render_not_found(
+    message: str,
+    lang: str = "fa",
+    next_path: str = "/dashboard/collections",
+) -> HTMLResponse:
+    title = tr(lang, "یافت نشد", "Not found")
     body = f"""<div class="card">
-<h1>یافت نشد</h1>
+<h1>{esc(title)}</h1>
 <p>{esc(message)}</p>
-<p><a href="/dashboard/collections">بازگشت به کالکشن‌ها</a></p>
+<p><a href="/dashboard/collections">{tr(lang, "بازگشت به کالکشن‌ها", "Back to collections")}</a></p>
 </div>"""
-    return HTMLResponse(page_shell("یافت نشد", body), status_code=404)
+    return HTMLResponse(
+        page_shell(title, body, lang=lang, next_path=next_path), status_code=404
+    )
 
 
-def _job_badges(counts: dict[str, int]) -> str:
+def _job_badges(counts: dict[str, int], lang: str = "fa") -> str:
     parts = []
-    for key, label in JOB_STATUS_LABELS_FA.items():
+    for key, label_fa in JOB_STATUS_LABELS_FA.items():
         value = counts.get(key, 0)
         if value:
+            label = tr(lang, label_fa, JOB_STATUS_LABELS_EN[key])
             parts.append(
-                f'<span class="badge">{esc(label)}: {_fa_digits(value)}</span>'
+                f'<span class="badge">{esc(label)}: {digits(lang, value)}</span>'
             )
-    return "".join(parts) or '<span class="small">بدون کار</span>'
+    return (
+        "".join(parts)
+        or f'<span class="small">{tr(lang, "بدون کار", "No jobs")}</span>'
+    )
 
 
-def _jobs_table(jobs: list[JobInfo], *, show_collection: bool = False) -> str:
+def _jobs_table(
+    jobs: list[JobInfo], *, show_collection: bool = False, lang: str = "fa"
+) -> str:
     if not jobs:
-        return '<p class="small">هنوز کاری ثبت نشده است.</p>'
+        return f'<p class="small">{tr(lang, "هنوز کاری ثبت نشده است.", "No jobs yet.")}</p>'
     header = (
-        ("<th>کالکشن</th>" if show_collection else "")
-        + """<th>وضعیت</th><th>نوع</th><th>تلاش</th><th>خطا</th>
-      <th>ساخته‌شده</th><th>پایان</th>"""
+        (f"<th>{tr(lang, 'کالکشن', 'Collection')}</th>" if show_collection else "")
+        + f"<th>{tr(lang, 'وضعیت', 'Status')}</th>"
+        + f"<th>{tr(lang, 'نوع', 'Type')}</th>"
+        + f"<th>{tr(lang, 'تلاش', 'Attempts')}</th>"
+        + f"<th>{tr(lang, 'خطا', 'Error')}</th>"
+        + f"<th>{tr(lang, 'ساخته‌شده', 'Created')}</th>"
+        + f"<th>{tr(lang, 'پایان', 'Finished')}</th>"
     )
     rows = []
     for job in jobs:
         status_class = (
             "ok" if job.status == "done" else ("bad" if job.status == "failed" else "")
         )
-        status_label = JOB_STATUS_LABELS_FA.get(job.status, job.status)
+        status_label = tr(
+            lang,
+            JOB_STATUS_LABELS_FA.get(job.status, job.status),
+            JOB_STATUS_LABELS_EN.get(job.status, job.status),
+        )
         kind = {
-            "index_item": "نمایه‌سازی آیتم",
-            "crawl_source": "خزش سایت",
+            "index_item": tr(lang, "نمایه‌سازی آیتم", "Index item"),
+            "crawl_source": tr(lang, "خزش سایت", "Website crawl"),
         }.get(job.kind, job.kind)
         collection_cell = f"<td>{esc(job.collection_name or '—')}</td>"
         error = esc((job.error or "—")[:240])
@@ -456,10 +520,10 @@ def _jobs_table(jobs: list[JobInfo], *, show_collection: bool = False) -> str:
             + (collection_cell if show_collection else "")
             + f'<td class="{status_class}">{esc(status_label)}</td>'
             f"<td>{esc(kind)}</td>"
-            f"<td>{_fa_digits(job.attempts)} / {_fa_digits(job.max_attempts)}</td>"
+            f"<td>{digits(lang, job.attempts)} / {digits(lang, job.max_attempts)}</td>"
             f"<td>{error}</td>"
-            f"<td>{_dt(job.created_at)}</td>"
-            f"<td>{_dt(job.finished_at)}</td>"
+            f"<td>{_dt(job.created_at, lang)}</td>"
+            f"<td>{_dt(job.finished_at, lang)}</td>"
             "</tr>"
         )
     return (
@@ -475,57 +539,66 @@ def render_collections_page(
     created: bool = False,
     error: str | None = None,
     new_name: str = "",
+    lang: str = "fa",
 ) -> str:
-    notice = "کالکشن ساخته شد." if created else None
+    notice = tr(lang, "کالکشن ساخته شد.", "Collection created.") if created else None
     table_rows = []
     for row in rows:
         jobs_bits = []
         if row.queued_jobs:
-            jobs_bits.append(f"در صف: {_fa_digits(row.queued_jobs)}")
+            jobs_bits.append(
+                f"{tr(lang, 'در صف', 'Queued')}: {digits(lang, row.queued_jobs)}"
+            )
         if row.running_jobs:
-            jobs_bits.append(f"در حال اجرا: {_fa_digits(row.running_jobs)}")
+            jobs_bits.append(
+                f"{tr(lang, 'در حال اجرا', 'Running')}: {digits(lang, row.running_jobs)}"
+            )
         if row.failed_jobs:
-            jobs_bits.append(f"ناموفق: {_fa_digits(row.failed_jobs)}")
+            jobs_bits.append(
+                f"{tr(lang, 'ناموفق', 'Failed')}: {digits(lang, row.failed_jobs)}"
+            )
         jobs_text = " · ".join(jobs_bits) or "—"
         table_rows.append(
             "<tr>"
             f'<td><a href="/dashboard/collections/{row.info.id}">'
             f"{esc(row.info.name)}</a></td>"
-            f"<td>{_fa_digits(row.field_count)}</td>"
-            f"<td>{_fa_digits(row.item_count)}</td>"
+            f"<td>{digits(lang, row.field_count)}</td>"
+            f"<td>{digits(lang, row.item_count)}</td>"
             f"<td>{jobs_text}</td>"
-            f"<td>{_dt(row.info.created_at)}</td>"
+            f"<td>{_dt(row.info.created_at, lang)}</td>"
             "</tr>"
         )
     table = (
-        '<table class="dash"><thead><tr><th>نام کالکشن</th><th>فیلدها</th>'
-        "<th>آیتم‌ها</th><th>کارها</th><th>ساخته‌شده</th></tr></thead>"
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'نام کالکشن', 'Collection name')}</th>"
+        f"<th>{tr(lang, 'فیلدها', 'Fields')}</th>"
+        f"<th>{tr(lang, 'آیتم‌ها', 'Items')}</th>"
+        f"<th>{tr(lang, 'کارها', 'Jobs')}</th>"
+        f"<th>{tr(lang, 'ساخته‌شده', 'Created')}</th></tr></thead>"
         f"<tbody>{''.join(table_rows)}</tbody></table>"
         if rows
-        else '<p class="small">هنوز کالکشنی وجود ندارد.</p>'
+        else f'<p class="small">{tr(lang, "هنوز کالکشنی وجود ندارد.", "No collections yet.")}</p>'
     )
     create_card = ""
     if user.can("manage_collections"):
         create_card = f"""<div class="card section">
-  <h2>ایجاد کالکشن جدید</h2>
+  <h2>{tr(lang, "ایجاد کالکشن جدید", "Create new collection")}</h2>
   <form method="post" action="/dashboard/collections" class="row">
     <input name="name" maxlength="200" required
-      placeholder="نام کالکشن، مثلاً قطعات الکترونیک"
-      value="{esc(new_name)}" aria-label="نام کالکشن">
-    <button type="submit">ایجاد کالکشن</button>
+      placeholder="{tr(lang, "نام کالکشن، مثلاً قطعات الکترونیک", "Collection name, e.g. Electronic parts")}"
+      value="{esc(new_name)}" aria-label="{tr(lang, "نام کالکشن", "Collection name")}">
+    <button type="submit">{tr(lang, "ایجاد کالکشن", "Create collection")}</button>
   </form>
 </div>"""
+    title = tr(lang, "کالکشن‌ها و داده‌ها", "Collections & data")
+    meta = f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}"
     body = (
-        _header(
-            user,
-            "کالکشن‌ها و داده‌ها",
-            f"فضای کاری: {esc(user.workspace_name)}",
-        )
+        _header(user, title, meta, lang)
         + _banners(notice=notice, error=error)
-        + f'<div class="card"><h2>کالکشن‌ها</h2>{table}</div>'
+        + f'<div class="card"><h2>{tr(lang, "کالکشن‌ها", "Collections")}</h2>{table}</div>'
         + create_card
     )
-    return page_shell("کالکشن‌ها و داده‌ها", body)
+    return page_shell(title, body, lang=lang, next_path="/dashboard/collections")
 
 
 def _fields_section(
@@ -533,14 +606,21 @@ def _fields_section(
     fields: list[FieldInfo],
     *,
     editable: bool,
+    lang: str = "fa",
 ) -> str:
+    heading = tr(lang, "نگاشت فیلدها", "Field mapping")
     if not fields:
-        return '<div class="card section"><h2>نگاشت فیلدها</h2><p class="small">هنوز فیلدی ثبت نشده است. با ورود یک فایل، فیلدها ساخته می‌شوند.</p></div>'
+        empty = tr(
+            lang,
+            "هنوز فیلدی ثبت نشده است. با ورود یک فایل، فیلدها ساخته می‌شوند.",
+            "No fields yet. Fields are created when you import a file.",
+        )
+        return f'<div class="card section"><h2>{heading}</h2><p class="small">{empty}</p></div>'
     rows = []
     for index, field in enumerate(fields):
         type_options = "".join(
             f'<option value="{name}"{" selected" if name == field.field_type else ""}>'
-            f"{FIELD_TYPE_LABELS_FA[name]}</option>"
+            f"{tr(lang, FIELD_TYPE_LABELS_FA[name], FIELD_TYPE_LABELS_EN[name])}</option>"
             for name in FIELD_TYPES
         )
         if editable:
@@ -555,7 +635,7 @@ def _fields_section(
                 "<tr>"
                 f"<td>{esc(field.name)}"
                 f'<input type="hidden" name="fname_{index}" value="{esc(field.name)}"></td>'
-                f'<td><select name="ftype_{index}" aria-label="نوع {esc(field.name)}">'
+                f'<td><select name="ftype_{index}" aria-label="{tr(lang, "نوع", "Type of")} {esc(field.name)}">'
                 f"{type_options}</select></td>{flag_cells}</tr>"
             )
         else:
@@ -565,11 +645,16 @@ def _fields_section(
             )
             rows.append(
                 f"<tr><td>{esc(field.name)}</td>"
-                f"<td>{FIELD_TYPE_LABELS_FA.get(field.field_type, field.field_type)}</td>"
+                f"<td>{tr(lang, FIELD_TYPE_LABELS_FA.get(field.field_type, field.field_type), FIELD_TYPE_LABELS_EN.get(field.field_type, field.field_type))}</td>"
                 f"{flag_cells}</tr>"
             )
-    header = "<th>نام فیلد</th><th>نوع</th>" + "".join(
-        f"<th>{FLAG_LABELS_FA[flag]}</th>" for flag in FLAG_COLUMNS
+    header = (
+        f"<th>{tr(lang, 'نام فیلد', 'Field name')}</th>"
+        f"<th>{tr(lang, 'نوع', 'Type')}</th>"
+        + "".join(
+            f"<th>{tr(lang, FLAG_LABELS_FA[flag], FLAG_LABELS_EN[flag])}</th>"
+            for flag in FLAG_COLUMNS
+        )
     )
     table = (
         f'<table class="dash"><thead><tr>{header}</tr></thead>'
@@ -577,29 +662,30 @@ def _fields_section(
     )
     if editable:
         return f"""<div class="card section">
-  <h2>نگاشت فیلدها</h2>
+  <h2>{heading}</h2>
   <form method="post" action="/dashboard/collections/{collection.id}/fields">
     <input type="hidden" name="field_count" value="{len(fields)}">
     {table}
-    <button type="submit">ذخیره نگاشت فیلدها</button>
+    <button type="submit">{tr(lang, "ذخیره نگاشت فیلدها", "Save field mapping")}</button>
   </form>
 </div>"""
-    return f'<div class="card section"><h2>نگاشت فیلدها</h2>{table}</div>'
+    return f'<div class="card section"><h2>{heading}</h2>{table}</div>'
 
 
 def _import_section(
     collection: CollectionInfo,
     fields: list[FieldInfo],
     preview: ImportPreview | None,
+    lang: str = "fa",
 ) -> str:
     if preview is None:
         return f"""<div class="card section">
-  <h2>ورود داده از CSV / XLSX</h2>
-  <p class="small">فایل را بارگذاری کنید تا ستون‌ها را به فیلدها نگاشت کنید. حداکثر حجم فایل ۲۰ مگابایت است.</p>
+  <h2>{tr(lang, "ورود داده از CSV / XLSX", "Import data from CSV / XLSX")}</h2>
+  <p class="small">{tr(lang, "فایل را بارگذاری کنید تا ستون‌ها را به فیلدها نگاشت کنید. حداکثر حجم فایل ۲۰ مگابایت است.", "Upload a file to map its columns to fields. Maximum file size is 20 MB.")}</p>
   <form method="post" action="/dashboard/collections/{collection.id}/uploads"
     enctype="multipart/form-data" class="row">
-    <input type="file" name="file" accept=".csv,.xlsx" required aria-label="فایل داده">
-    <button type="submit">بارگذاری و پیش‌نمایش</button>
+    <input type="file" name="file" accept=".csv,.xlsx" required aria-label="{tr(lang, "فایل داده", "Data file")}">
+    <button type="submit">{tr(lang, "بارگذاری و پیش‌نمایش", "Upload and preview")}</button>
   </form>
 </div>"""
     by_name = {field.name: field for field in fields}
@@ -621,39 +707,39 @@ def _import_section(
         include = existing is not None or index != 0
         type_options = "".join(
             f'<option value="{name}"{" selected" if name == field_type else ""}>'
-            f"{FIELD_TYPE_LABELS_FA[name]}</option>"
+            f"{tr(lang, FIELD_TYPE_LABELS_FA[name], FIELD_TYPE_LABELS_EN[name])}</option>"
             for name in FIELD_TYPES
         )
         checkboxes = "".join(
             f'<label class="check"><input type="checkbox" name="{flag}_{index}"'
-            f"{' checked' if flags[flag] else ''}> {FLAG_LABELS_FA[flag]}</label>"
+            f"{' checked' if flags[flag] else ''}> {tr(lang, FLAG_LABELS_FA[flag], FLAG_LABELS_EN[flag])}</label>"
             for flag in FLAG_COLUMNS
         )
         rows.append(
             '<div class="import-row">'
             f'<div class="small">{esc(header)}</div>'
             f'<div><input name="field_{index}" value="{esc(mapped_name)}"'
-            f' aria-label="نام فیلد برای {esc(header)}"></div>'
+            f' aria-label="{tr(lang, "نام فیلد برای", "Field name for")} {esc(header)}"></div>'
             f'<div><select name="ftype_{index}"'
-            f' aria-label="نوع {esc(header)}">{type_options}</select></div>'
+            f' aria-label="{tr(lang, "نوع", "Type of")} {esc(header)}">{type_options}</select></div>'
             '<div class="flags">'
             f'<label class="check"><input type="checkbox" name="include_{index}"'
-            f"{' checked' if include else ''}> شامل شود</label>"
+            f"{' checked' if include else ''}> {tr(lang, 'شامل شود', 'Include')}</label>"
             f"{checkboxes}</div>"
             "</div>"
         )
     return f"""<div class="card section">
-  <h2>نگاشت ستون‌های فایل: {esc(preview.filename)}</h2>
-  <p class="small">{_fa_digits(len(preview.headers))} ستون، {_fa_digits(preview.row_count)} ردیف.
-    ستون شناسه بیرونی (کلید یکتای هر آیتم) را انتخاب کنید و ستون‌هایی را که باید فیلد شوند علامت بزنید.</p>
+  <h2>{tr(lang, "نگاشت ستون‌های فایل:", "File column mapping:")} {esc(preview.filename)}</h2>
+  <p class="small">{digits(lang, len(preview.headers))} {tr(lang, "ستون،", "columns,")} {digits(lang, preview.row_count)} {tr(lang, "ردیف.", "rows.")}
+    {tr(lang, "ستون شناسه بیرونی (کلید یکتای هر آیتم) را انتخاب کنید و ستون‌هایی را که باید فیلد شوند علامت بزنید.", "Choose the external ID column (each item's unique key) and mark the columns that should become fields.")}</p>
   <form method="post" action="/dashboard/collections/{collection.id}/import">
     <input type="hidden" name="upload_id" value="{esc(preview.upload_id)}">
-    <label for="external_id">ستون شناسه بیرونی (external_id)</label>
+    <label for="external_id">{tr(lang, "ستون شناسه بیرونی (external_id)", "External ID column (external_id)")}</label>
     <select id="external_id" name="external_id">{external_options}</select>
-    <div class="import-head"><span>ستون فایل</span><span>نام فیلد</span><span>نوع</span></div>
+    <div class="import-head"><span>{tr(lang, "ستون فایل", "File column")}</span><span>{tr(lang, "نام فیلد", "Field name")}</span><span>{tr(lang, "نوع", "Type")}</span></div>
     {"".join(rows)}
-    <button type="submit">ورود داده و صف نمایه‌سازی</button>
-    <a class="small" href="/dashboard/collections/{collection.id}" style="margin-right:10px">انصراف</a>
+    <button type="submit">{tr(lang, "ورود داده و صف نمایه‌سازی", "Import and queue indexing")}</button>
+    <a class="small" href="/dashboard/collections/{collection.id}" style="margin-inline-start:10px">{tr(lang, "انصراف", "Cancel")}</a>
   </form>
 </div>"""
 
@@ -669,27 +755,33 @@ def _render_collection_detail(
     error: str | None = None,
     preview: ImportPreview | None = None,
     status_code: int = 200,
+    lang: str = "fa",
 ) -> HTMLResponse:
     editable = user.can("manage_collections")
     meta = (
-        f"فضای کاری: {esc(user.workspace_name)} · "
-        f'شناسه: <span class="mono">{esc(collection.id)}</span>'
+        f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)} · "
+        f'{tr(lang, "شناسه", "ID")}: <span class="mono">{esc(collection.id)}</span>'
     )
     body = (
-        _header(user, collection.name, meta)
+        _header(user, collection.name, meta, lang)
         + _banners(notice=notice, error=error)
-        + _fields_section(collection, fields, editable=editable)
+        + _fields_section(collection, fields, editable=editable, lang=lang)
     )
     if editable:
-        body += _import_section(collection, fields, preview)
+        body += _import_section(collection, fields, preview, lang=lang)
     body += f"""<div class="card section">
-  <h2>وضعیت کارهای نمایه‌سازی</h2>
-  <p>{_job_badges(counts)}</p>
-  {_jobs_table(jobs)}
-  <p class="small"><a href="/dashboard/jobs">همه کارهای فضای کاری</a></p>
+  <h2>{tr(lang, "وضعیت کارهای نمایه‌سازی", "Indexing job status")}</h2>
+  <p>{_job_badges(counts, lang)}</p>
+  {_jobs_table(jobs, lang=lang)}
+  <p class="small"><a href="/dashboard/jobs">{tr(lang, "همه کارهای فضای کاری", "All workspace jobs")}</a></p>
 </div>"""
     return HTMLResponse(
-        page_shell(collection.name, body),
+        page_shell(
+            collection.name,
+            body,
+            lang=lang,
+            next_path=f"/dashboard/collections/{collection.id}",
+        ),
         status_code=status_code,
         headers={"Cache-Control": "no-store"},
     )
@@ -718,17 +810,18 @@ def collections_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("view_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/collections")
     rows = list_collections(conn, user.workspace_id)
     created = request.query_params.get("created") == "1"
     return HTMLResponse(
-        render_collections_page(user, rows, created=created),
+        render_collections_page(user, rows, created=created, lang=lang),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -743,21 +836,24 @@ async def create_collection_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/collections")
     form = await _form(request)
     name = _value(form, "name")
     try:
-        collection_id = create_collection(conn, user.workspace_id, name)
+        collection_id = create_collection(conn, user.workspace_id, name, lang=lang)
     except ValueError as exc:
         rows = list_collections(conn, user.workspace_id)
         return HTMLResponse(
-            render_collections_page(user, rows, error=str(exc), new_name=name.strip()),
+            render_collections_page(
+                user, rows, error=str(exc), new_name=name.strip(), lang=lang
+            ),
             status_code=400,
             headers={"Cache-Control": "no-store"},
         )
@@ -785,21 +881,26 @@ def collection_detail_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("view_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, f"/dashboard/collections/{collection_id}")
     collection = get_collection(conn, user.workspace_id, collection_id)
     if collection is None:
-        return _render_not_found("کالکشن پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "کالکشن پیدا نشد.", "Collection not found."),
+            lang,
+            "/dashboard/collections",
+        )
     notice_parts = []
     if request.query_params.get("created") == "1":
-        notice_parts.append("کالکشن ساخته شد.")
+        notice_parts.append(tr(lang, "کالکشن ساخته شد.", "Collection created."))
     if request.query_params.get("fields_saved") == "1":
-        notice_parts.append("نگاشت فیلدها ذخیره شد.")
+        notice_parts.append(tr(lang, "نگاشت فیلدها ذخیره شد.", "Field mapping saved."))
     imported = request.query_params.get("imported")
     if imported:
         try:
@@ -808,11 +909,17 @@ def collection_detail_page(
             pass
         else:
             notice_parts.append(
-                "ورود داده انجام شد: "
-                f"{_fa_digits(inserted)} آیتم جدید، "
-                f"{_fa_digits(updated)} به‌روزرسانی، "
-                f"{_fa_digits(unchanged)} بدون تغییر. "
-                "کارهای نمایه‌سازی در صف قرار گرفتند."
+                tr(
+                    lang,
+                    "ورود داده انجام شد: "
+                    f"{digits(lang, inserted)} آیتم جدید، "
+                    f"{digits(lang, updated)} به‌روزرسانی، "
+                    f"{digits(lang, unchanged)} بدون تغییر. "
+                    "کارهای نمایه‌سازی در صف قرار گرفتند.",
+                    "Import complete: "
+                    f"{inserted} new items, {updated} updated, "
+                    f"{unchanged} unchanged. Indexing jobs were queued.",
+                )
             )
     fields = list_fields(conn, collection.id)
     counts = job_counts(conn, collection.id)
@@ -824,6 +931,7 @@ def collection_detail_page(
         counts,
         jobs,
         notice=" ".join(notice_parts) or None,
+        lang=lang,
     )
 
 
@@ -838,16 +946,21 @@ async def update_collection_fields_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, f"/dashboard/collections/{collection_id}")
     collection = get_collection(conn, user.workspace_id, collection_id)
     if collection is None:
-        return _render_not_found("کالکشن پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "کالکشن پیدا نشد.", "Collection not found."),
+            lang,
+            "/dashboard/collections",
+        )
     fields = list_fields(conn, collection_id)
     form = await _form(request)
     updates: list[FieldUpdate] = []
@@ -855,19 +968,29 @@ async def update_collection_fields_page(
         try:
             count = int(_value(form, "field_count") or "0")
         except ValueError as exc:
-            raise ValueError("نگاشت فیلدها نامعتبر است.") from exc
+            raise ValueError(
+                tr(lang, "نگاشت فیلدها نامعتبر است.", "Field mapping is invalid.")
+            ) from exc
         if count != len(fields):
             raise ValueError(
-                "نگاشت فیلدها با وضعیت فعلی هم‌خوان نیست؛ دوباره تلاش کنید."
+                tr(
+                    lang,
+                    "نگاشت فیلدها با وضعیت فعلی هم‌خوان نیست؛ دوباره تلاش کنید.",
+                    "Field mapping does not match the current state; try again.",
+                )
             )
         known = {field.name for field in fields}
         for index in range(count):
             name = _value(form, f"fname_{index}")
             if name not in known:
-                raise ValueError("فیلد ناشناخته در نگاشت.")
+                raise ValueError(
+                    tr(lang, "فیلد ناشناخته در نگاشت.", "Unknown field in mapping.")
+                )
             field_type = _value(form, f"ftype_{index}")
             if field_type not in FIELD_TYPES:
-                raise ValueError("نوع فیلد نامعتبر است.")
+                raise ValueError(
+                    tr(lang, "نوع فیلد نامعتبر است.", "Invalid field type.")
+                )
             updates.append(
                 FieldUpdate(
                     name=name,
@@ -888,6 +1011,7 @@ async def update_collection_fields_page(
             recent_jobs(conn, collection_id=collection_id),
             error=str(exc),
             status_code=400,
+            lang=lang,
         )
     logger.info(
         "dashboard fields updated collection_id=%s user_id=%s fields=%s",
@@ -914,16 +1038,21 @@ async def upload_collection_file(
     file: Annotated[UploadFile, File()],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, f"/dashboard/collections/{collection_id}")
     collection = get_collection(conn, user.workspace_id, collection_id)
     if collection is None:
-        return _render_not_found("کالکشن پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "کالکشن پیدا نشد.", "Collection not found."),
+            lang,
+            "/dashboard/collections",
+        )
 
     def detail(**kwargs: Any) -> HTMLResponse:
         return _render_collection_detail(
@@ -932,16 +1061,31 @@ async def upload_collection_file(
             list_fields(conn, collection_id),
             job_counts(conn, collection_id),
             recent_jobs(conn, collection_id=collection_id),
+            lang=lang,
             **kwargs,
         )
 
     filename = Path(file.filename or "").name
     suffix = Path(filename).suffix.lower()
     if suffix not in (".csv", ".xlsx"):
-        return detail(error="فقط فایل‌های CSV یا XLSX پذیرفته می‌شوند.", status_code=400)
+        return detail(
+            error=tr(
+                lang,
+                "فقط فایل‌های CSV یا XLSX پذیرفته می‌شوند.",
+                "Only CSV or XLSX files are accepted.",
+            ),
+            status_code=400,
+        )
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        return detail(error="حجم فایل بیش از ۲۰ مگابایت است.", status_code=413)
+        return detail(
+            error=tr(
+                lang,
+                "حجم فایل بیش از ۲۰ مگابایت است.",
+                "File size exceeds 20 MB.",
+            ),
+            status_code=413,
+        )
     IMPORT_DIR.mkdir(parents=True, exist_ok=True)
     upload_id = uuid4().hex
     path = IMPORT_DIR / f"{upload_id}{suffix}"
@@ -956,7 +1100,11 @@ async def upload_collection_file(
             user.id,
         )
         return detail(
-            error="خواندن فایل ممکن نشد؛ ساختار CSV/XLSX را بررسی کنید.",
+            error=tr(
+                lang,
+                "خواندن فایل ممکن نشد؛ ساختار CSV/XLSX را بررسی کنید.",
+                "Could not read the file; check the CSV/XLSX structure.",
+            ),
             status_code=400,
         )
     preview = ImportPreview(
@@ -979,16 +1127,21 @@ async def import_collection_file(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, f"/dashboard/collections/{collection_id}")
     collection = get_collection(conn, user.workspace_id, collection_id)
     if collection is None:
-        return _render_not_found("کالکشن پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "کالکشن پیدا نشد.", "Collection not found."),
+            lang,
+            "/dashboard/collections",
+        )
 
     def detail(error: str, status_code: int = 400) -> HTMLResponse:
         return _render_collection_detail(
@@ -999,21 +1152,40 @@ async def import_collection_file(
             recent_jobs(conn, collection_id=collection_id),
             error=error,
             status_code=status_code,
+            lang=lang,
         )
 
     form = await _form(request)
     upload_id = _value(form, "upload_id").strip()
     if not re.fullmatch(r"[0-9a-f]{32}", upload_id):
-        return detail("شناسه فایل بارگذاری نامعتبر است؛ دوباره فایل را بارگذاری کنید.")
+        return detail(
+            tr(
+                lang,
+                "شناسه فایل بارگذاری نامعتبر است؛ دوباره فایل را بارگذاری کنید.",
+                "Upload ID is invalid; upload the file again.",
+            )
+        )
     files = sorted(IMPORT_DIR.glob(f"{upload_id}.*")) if IMPORT_DIR.exists() else []
     if len(files) != 1:
-        return detail("فایل بارگذاری پیدا نشد؛ دوباره فایل را بارگذاری کنید.")
+        return detail(
+            tr(
+                lang,
+                "فایل بارگذاری پیدا نشد؛ دوباره فایل را بارگذاری کنید.",
+                "Uploaded file not found; upload the file again.",
+            )
+        )
     path = files[0]
     try:
         headers, _ = read_table(path)
         external_id = _value(form, "external_id")
         if external_id not in headers:
-            raise ValueError("ستون شناسه بیرونی را از میان ستون‌های فایل انتخاب کنید.")
+            raise ValueError(
+                tr(
+                    lang,
+                    "ستون شناسه بیرونی را از میان ستون‌های فایل انتخاب کنید.",
+                    "Choose the external ID column from the file headers.",
+                )
+            )
         columns: dict[str, dict[str, Any]] = {}
         for index, header in enumerate(headers):
             if f"include_{index}" not in form:
@@ -1021,7 +1193,9 @@ async def import_collection_file(
             field_name = _value(form, f"field_{index}").strip() or header
             field_type = _value(form, f"ftype_{index}") or "text"
             if field_type not in FIELD_TYPES:
-                raise ValueError("نوع فیلد نامعتبر است.")
+                raise ValueError(
+                    tr(lang, "نوع فیلد نامعتبر است.", "Invalid field type.")
+                )
             columns[header] = {
                 "name": field_name,
                 "type": field_type,
@@ -1031,14 +1205,20 @@ async def import_collection_file(
                 "restricted": f"restricted_{index}" in form,
             }
         if not columns:
-            raise ValueError("حداقل یک ستون را برای ورود داده علامت بزنید.")
+            raise ValueError(
+                tr(
+                    lang,
+                    "حداقل یک ستون را برای ورود داده علامت بزنید.",
+                    "Mark at least one column for import.",
+                )
+            )
         mapping = ColumnMapping.model_validate(
             {"external_id": external_id, "columns": columns}
         )
         result = import_table(conn, collection_id, path, mapping)
     except (ValueError, ValidationError) as exc:
         path.unlink(missing_ok=True)
-        return detail(f"ورود داده انجام نشد: {exc}")
+        return detail(tr(lang, "ورود داده انجام نشد:", "Import failed:") + f" {exc}")
     except Exception:
         path.unlink(missing_ok=True)
         logger.exception(
@@ -1046,7 +1226,10 @@ async def import_collection_file(
             collection_id,
             user.id,
         )
-        return detail("ورود داده با خطا مواجه شد.", status_code=500)
+        return detail(
+            tr(lang, "ورود داده با خطا مواجه شد.", "Import failed."),
+            status_code=500,
+        )
     path.unlink(missing_ok=True)
     logger.info(
         "dashboard import collection_id=%s user_id=%s inserted=%s updated=%s"
@@ -1076,13 +1259,14 @@ def jobs_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("view_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/jobs")
     counts_rows = conn.execute(
         "SELECT status, count(*) FROM jobs WHERE workspace_id = %s GROUP BY status",
         (user.workspace_id,),
@@ -1091,13 +1275,19 @@ def jobs_page(
     for status, count in counts_rows:
         counts[status] = count
     jobs = recent_jobs(conn, workspace_id=user.workspace_id, limit=50)
+    title = tr(lang, "وضعیت کارها", "Job status")
     body = (
-        _header(user, "وضعیت کارها", f"فضای کاری: {esc(user.workspace_name)}")
-        + f'<div class="card"><h2>خلاصه وضعیت</h2><p>{_job_badges(counts)}</p>'
-        f"{_jobs_table(jobs, show_collection=True)}</div>"
+        _header(
+            user,
+            title,
+            f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}",
+            lang,
+        )
+        + f'<div class="card"><h2>{tr(lang, "خلاصه وضعیت", "Status summary")}</h2><p>{_job_badges(counts, lang)}</p>'
+        f"{_jobs_table(jobs, show_collection=True, lang=lang)}</div>"
     )
     return HTMLResponse(
-        page_shell("وضعیت کارها", body),
+        page_shell(title, body, lang=lang, next_path="/dashboard/jobs"),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -1133,16 +1323,22 @@ def _provider_key_section(
     has_key: bool,
     base_placeholder: str,
     model_placeholder: str,
+    lang: str = "fa",
 ) -> str:
     key_note = (
-        "کلید ذخیره شده است (رمزنگاری‌شده)؛ برای تغییر، کلید تازه وارد کنید."
-        " کلید ذخیره‌شده هرگز نمایش داده نمی‌شود."
+        tr(
+            lang,
+            "کلید ذخیره شده است (رمزنگاری‌شده)؛ برای تغییر، کلید تازه وارد کنید."
+            " کلید ذخیره‌شده هرگز نمایش داده نمی‌شود.",
+            "A key is stored (encrypted); enter a new key to replace it. "
+            "The stored key is never displayed.",
+        )
         if has_key
-        else "کلید API ثبت نشده است."
+        else tr(lang, "کلید API ثبت نشده است.", "No API key is stored yet.")
     )
     clear = (
         '<label class="check"><input type="checkbox"'
-        f' name="{kind}_clear_key"> پاک کردن کلید ذخیره‌شده</label>'
+        f' name="{kind}_clear_key"> {tr(lang, "پاک کردن کلید ذخیره‌شده", "Clear stored key")}</label>'
         if has_key
         else ""
     )
@@ -1151,14 +1347,14 @@ def _provider_key_section(
   <h2>{esc(label)}</h2>
   <p class="small">{esc(help_text)}</p>
   <label class="check"><input type="checkbox" name="{kind}_enabled"{checked}>
-    فعال باشد</label>
-  <label for="{kind}_base_url">نشانی سرویس (base_url)</label>
+    {tr(lang, "فعال باشد", "Enabled")}</label>
+  <label for="{kind}_base_url">{tr(lang, "نشانی سرویس (base_url)", "Service URL (base_url)")}</label>
   <input id="{kind}_base_url" name="{kind}_base_url" dir="ltr"
     value="{esc(base_url)}" placeholder="{esc(base_placeholder)}">
-  <label for="{kind}_model">نام مدل</label>
+  <label for="{kind}_model">{tr(lang, "نام مدل", "Model name")}</label>
   <input id="{kind}_model" name="{kind}_model" dir="ltr"
     value="{esc(model)}" placeholder="{esc(model_placeholder)}">
-  <label for="{kind}_api_key">کلید API</label>
+  <label for="{kind}_api_key">{tr(lang, "کلید API", "API key")}</label>
   <input id="{kind}_api_key" name="{kind}_api_key" type="password" dir="ltr"
     autocomplete="new-password" value="">
   <p class="small">{esc(key_note)}</p>
@@ -1174,67 +1370,100 @@ def render_providers_page(
     encryption_configured: bool,
     notice: str | None = None,
     error: str | None = None,
+    lang: str = "fa",
 ) -> str:
     order_options = "".join(
         f'<option value="{key}"{" selected" if key == state.order else ""}>'
-        f"{esc(label)}</option>"
-        for key, label in PROVIDER_ORDER_OPTIONS_FA.items()
+        f"{esc(tr(lang, PROVIDER_ORDER_OPTIONS_FA[key], PROVIDER_ORDER_OPTIONS_EN[key]))}</option>"
+        for key in PROVIDER_ORDER_OPTIONS_FA
     )
     source_note = (
-        "تنظیمات ذخیره‌شده این فضای کاری برای پاسخ‌های تولیدی استفاده می‌شود."
+        tr(
+            lang,
+            "تنظیمات ذخیره‌شده این فضای کاری برای پاسخ‌های تولیدی استفاده می‌شود.",
+            "Saved settings for this workspace are used for generated answers.",
+        )
         if configured
-        else "تنظیمات این فضای کاری هنوز ذخیره نشده است؛ تنظیمات محیطی "
-        "(BEHYAAB_CLOUD_LLM_* و BEHYAAB_LOCAL_LLM_*) استفاده می‌شود."
+        else tr(
+            lang,
+            "تنظیمات این فضای کاری هنوز ذخیره نشده است؛ تنظیمات محیطی "
+            "(BEHYAAB_CLOUD_LLM_* و BEHYAAB_LOCAL_LLM_*) استفاده می‌شود.",
+            "This workspace has no saved settings yet; environment settings "
+            "(BEHYAAB_CLOUD_LLM_* and BEHYAAB_LOCAL_LLM_*) are used.",
+        )
     )
     encryption_note = (
-        '<div class="error">برای ذخیره کلید API، متغیر محیطی '
-        "BEHYAAB_PROVIDER_ENCRYPTION_KEY را روی سرور تنظیم کنید.</div>"
+        '<div class="error">'
+        + tr(
+            lang,
+            "برای ذخیره کلید API، متغیر محیطی BEHYAAB_PROVIDER_ENCRYPTION_KEY را روی سرور تنظیم کنید.",
+            "To store an API key, set the BEHYAAB_PROVIDER_ENCRYPTION_KEY environment variable on the server.",
+        )
+        + "</div>"
         if not encryption_configured
         else ""
     )
     cloud = _provider_key_section(
         "cloud",
-        "مدل ابری (OpenAI-compatible)",
-        "اگر فعال باشد، پرسش کاربر و متن منابع بازیابی‌شده برای تولید پاسخ به"
-        " سرویس ابری ارسال می‌شود. برای جلوگیری از ارسال داده به ابر، آن را"
-        " غیرفعال کنید.",
+        tr(lang, "مدل ابری (OpenAI-compatible)", "Cloud model (OpenAI-compatible)"),
+        tr(
+            lang,
+            "اگر فعال باشد، پرسش کاربر و متن منابع بازیابی‌شده برای تولید پاسخ به"
+            " سرویس ابری ارسال می‌شود. برای جلوگیری از ارسال داده به ابر، آن را"
+            " غیرفعال کنید.",
+            "When enabled, the user query and retrieved source text are sent to "
+            "the cloud service to generate answers. Disable it to stop sending "
+            "data to the cloud.",
+        ),
         state.cloud_enabled,
         state.cloud_base_url,
         state.cloud_model,
         state.cloud_has_key,
         "https://api.openai.com/v1",
         "gpt-4o-mini",
+        lang,
     )
     local = _provider_key_section(
         "local",
-        "مدل محلی (Ollama / llama.cpp)",
-        "مدل محلی از پروتکل OpenAI-compatible روی نشانی محلی استفاده می‌کند؛"
-        " مثلاً Ollama روی http://localhost:11434/v1.",
+        tr(lang, "مدل محلی (Ollama / llama.cpp)", "Local model (Ollama / llama.cpp)"),
+        tr(
+            lang,
+            "مدل محلی از پروتکل OpenAI-compatible روی نشانی محلی استفاده می‌کند؛"
+            " مثلاً Ollama روی http://localhost:11434/v1.",
+            "The local model uses the OpenAI-compatible protocol on a local "
+            "address, e.g. Ollama at http://localhost:11434/v1.",
+        ),
         state.local_enabled,
         state.local_base_url,
         state.local_model,
         state.local_has_key,
         "http://localhost:11434/v1",
         "qwen2.5:1.5b",
+        lang,
     )
+    title = tr(lang, "مدل‌های زبانی", "Language models")
     body = (
-        _header(user, "مدل‌های زبانی", f"فضای کاری: {esc(user.workspace_name)}")
+        _header(
+            user,
+            title,
+            f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}",
+            lang,
+        )
         + _banners(notice=notice, error=error)
         + encryption_note
         + f'<p class="small">{esc(source_note)}</p>'
         + f"""<form method="post" action="/dashboard/providers">
 <div class="card section">
-  <h2>ترتیب جایگزینی</h2>
-  <label for="order">اگر مدل اول در دسترس نباشد یا خطا بدهد، مدل بعدی امتحان
-    می‌شود و در نهایت نتایج جست‌وجو بدون پاسخ تولیدی نمایش داده می‌شوند.</label>
+  <h2>{tr(lang, "ترتیب جایگزینی", "Fallback order")}</h2>
+  <label for="order">{tr(lang, "اگر مدل اول در دسترس نباشد یا خطا بدهد، مدل بعدی امتحان می‌شود و در نهایت نتایج جست‌وجو بدون پاسخ تولیدی نمایش داده می‌شوند.", "If the first model is unavailable or fails, the next model is tried; if all fail, search results are shown without a generated answer.")}</label>
   <select id="order" name="order">{order_options}</select>
 </div>
 {cloud}
 {local}
-<button type="submit">ذخیره تنظیمات مدل‌ها</button>
+<button type="submit">{tr(lang, "ذخیره تنظیمات مدل‌ها", "Save model settings")}</button>
 </form>"""
     )
-    return page_shell("مدل‌های زبانی", body)
+    return page_shell(title, body, lang=lang, next_path="/dashboard/providers")
 
 
 def _submitted_provider_state(
@@ -1288,13 +1517,14 @@ def providers_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_providers"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/providers")
     rows = load_provider_settings(conn, user.workspace_id)
     saved = request.query_params.get("saved") == "1"
     return HTMLResponse(
@@ -1303,7 +1533,12 @@ def providers_page(
             _provider_state(rows),
             configured=bool(rows),
             encryption_configured=encryption_key_configured(),
-            notice="تنظیمات مدل‌ها ذخیره شد." if saved else None,
+            notice=(
+                tr(lang, "تنظیمات مدل‌ها ذخیره شد.", "Model settings saved.")
+                if saved
+                else None
+            ),
+            lang=lang,
         ),
         headers={"Cache-Control": "no-store"},
     )
@@ -1319,20 +1554,21 @@ async def save_providers_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_providers"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/providers")
     rows = load_provider_settings(conn, user.workspace_id)
     existing = {row.kind: row for row in rows}
     form = await _form(request)
     order_key = _value(form, "order")
     state = _submitted_provider_state(form, rows)
     if order_key not in PROVIDER_ORDER_MAP:
-        error = "ترتیب جایگزینی نامعتبر است."
+        error = tr(lang, "ترتیب جایگزینی نامعتبر است.", "Fallback order is invalid.")
     else:
         inputs = {
             kind: _provider_input(form, kind, existing.get(kind))
@@ -1344,6 +1580,7 @@ async def save_providers_page(
                 user.workspace_id,
                 inputs,
                 PROVIDER_ORDER_MAP[order_key],
+                lang=lang,
             )
         except ProviderConfigError as exc:
             error = str(exc)
@@ -1367,6 +1604,7 @@ async def save_providers_page(
             configured=bool(rows),
             encryption_configured=encryption_key_configured(),
             error=error,
+            lang=lang,
         ),
         status_code=400,
         headers={"Cache-Control": "no-store"},
@@ -1377,10 +1615,19 @@ PLAYGROUND_MODES_FA = {
     "search": "جست‌وجو",
     "chat": "پرسش و پاسخ استناددار",
 }
+PLAYGROUND_MODES_EN = {
+    "search": "Search",
+    "chat": "Cited question & answer",
+}
 PLAYGROUND_STATUS_FA = {
     "ok": "پاسخ استناددار",
     "i_dont_know": "پاسخی پیدا نشد",
     "results_only": "فقط نتایج",
+}
+PLAYGROUND_STATUS_EN = {
+    "ok": "Cited answer",
+    "i_dont_know": "No answer found",
+    "results_only": "Results only",
 }
 
 
@@ -1399,15 +1646,16 @@ def _fields_html(fields: dict[str, Any]) -> str:
     )
 
 
-def _search_results_html(results: list[Any]) -> str:
+def _search_results_html(results: list[Any], lang: str = "fa") -> str:
+    heading = tr(lang, "نتایج جست‌وجو", "Search results")
     if not results:
         return (
-            '<div class="card section"><h2>نتایج جست‌وجو</h2>'
-            '<p class="small">نتیجه‌ای پیدا نشد.</p></div>'
+            f'<div class="card section"><h2>{heading}</h2>'
+            f'<p class="small">{tr(lang, "نتیجه‌ای پیدا نشد.", "No results found.")}</p></div>'
         )
     rows = "".join(
         "<tr>"
-        f"<td>{_fa_digits(index)}</td>"
+        f"<td>{digits(lang, index)}</td>"
         f'<td><span class="mono">{esc(result.external_id)}</span></td>'
         f"<td>{_fields_html(result.fields)}</td>"
         f'<td class="mono">{esc(f"{result.score:.4f}")}</td>'
@@ -1415,19 +1663,23 @@ def _search_results_html(results: list[Any]) -> str:
         for index, result in enumerate(results, start=1)
     )
     return (
-        '<div class="card section"><h2>نتایج جست‌وجو</h2>'
-        f'<p class="small">{_fa_digits(len(results))} نتیجه</p>'
-        '<table class="dash"><thead><tr><th>#</th><th>شناسه بیرونی</th>'
-        "<th>فیلدها</th><th>امتیاز</th></tr></thead>"
+        f'<div class="card section"><h2>{heading}</h2>'
+        f'<p class="small">{digits(lang, len(results))} {tr(lang, "نتیجه", "results")}</p>'
+        f'<table class="dash"><thead><tr><th>#</th>'
+        f"<th>{tr(lang, 'شناسه بیرونی', 'External ID')}</th>"
+        f"<th>{tr(lang, 'فیلدها', 'Fields')}</th>"
+        f"<th>{tr(lang, 'امتیاز', 'Score')}</th></tr></thead>"
         f"<tbody>{rows}</tbody></table></div>"
     )
 
 
-def _answer_html(answer: AnswerPayload, *, rewritten_query: str | None) -> str:
+def _answer_html(
+    answer: AnswerPayload, *, rewritten_query: str | None, lang: str = "fa"
+) -> str:
     cited_ids = {citation.id for citation in answer.citations}
     rows = "".join(
         "<tr>"
-        f"<td>[{_fa_digits(source.index)}]</td>"
+        f"<td>[{digits(lang, source.index)}]</td>"
         f'<td><span class="mono">{esc(source.external_id)}</span></td>'
         f"<td>{_fields_html(source.fields)}</td>"
         f"<td>{'✓' if source.id in cited_ids else '—'}</td>"
@@ -1435,26 +1687,33 @@ def _answer_html(answer: AnswerPayload, *, rewritten_query: str | None) -> str:
         for source in answer.sources
     )
     sources = (
-        '<table class="dash"><thead><tr><th>منبع</th><th>شناسه بیرونی</th>'
-        "<th>فیلدها</th><th>استناد</th></tr></thead>"
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'منبع', 'Source')}</th>"
+        f"<th>{tr(lang, 'شناسه بیرونی', 'External ID')}</th>"
+        f"<th>{tr(lang, 'فیلدها', 'Fields')}</th>"
+        f"<th>{tr(lang, 'استناد', 'Cited')}</th></tr></thead>"
         f"<tbody>{rows}</tbody></table>"
         if rows
-        else '<p class="small">منبعی برای این پرسش پیدا نشد.</p>'
+        else f'<p class="small">{tr(lang, "منبعی برای این پرسش پیدا نشد.", "No sources found for this question.")}</p>'
     )
     rewritten = (
-        f'<p class="small">پرسش بازنویسی‌شده: {esc(rewritten_query)}</p>'
+        f'<p class="small">{tr(lang, "پرسش بازنویسی‌شده", "Rewritten question")}: {esc(rewritten_query)}</p>'
         if rewritten_query
         else ""
     )
-    status = PLAYGROUND_STATUS_FA.get(answer.status, answer.status)
+    status = tr(
+        lang,
+        PLAYGROUND_STATUS_FA.get(answer.status, answer.status),
+        PLAYGROUND_STATUS_EN.get(answer.status, answer.status),
+    )
     return (
         '<div class="card section">'
         f"<h2>{esc(status)}</h2>"
-        f'<p class="small">تولیدکننده: {esc(answer.provider)}</p>'
+        f'<p class="small">{tr(lang, "تولیدکننده", "Provider")}: {esc(answer.provider)}</p>'
         f"{rewritten}"
         '<p style="white-space: pre-wrap; font-size: 14px; color: var(--text)">'
         f"{esc(answer.answer)}</p></div>"
-        f'<div class="card section"><h2>منابع</h2>{sources}</div>'
+        f'<div class="card section"><h2>{tr(lang, "منابع", "Sources")}</h2>{sources}</div>'
     )
 
 
@@ -1470,11 +1729,12 @@ def render_playground_page(
     results: list[Any] | None = None,
     answer: AnswerPayload | None = None,
     rewritten_query: str | None = None,
+    lang: str = "fa",
 ) -> str:
     if not collections:
         form = (
-            '<p class="small">هنوز کالکشنی وجود ندارد. '
-            '<a href="/dashboard/collections">ابتدا کالکشن بسازید و داده وارد کنید</a>.</p>'
+            f'<p class="small">{tr(lang, "هنوز کالکشنی وجود ندارد.", "No collections yet.")} '
+            f'<a href="/dashboard/collections">{tr(lang, "ابتدا کالکشن بسازید و داده وارد کنید", "Create a collection and import data first")}</a>.</p>'
         )
     else:
         selected_collection = collection_id or str(collections[0].info.id)
@@ -1486,8 +1746,8 @@ def render_playground_page(
         )
         mode_options = "".join(
             f'<option value="{key}"{" selected" if key == mode else ""}>'
-            f"{esc(label)}</option>"
-            for key, label in PLAYGROUND_MODES_FA.items()
+            f"{esc(tr(lang, PLAYGROUND_MODES_FA[key], PLAYGROUND_MODES_EN[key]))}</option>"
+            for key in PLAYGROUND_MODES_FA
         )
         hidden = (
             '<input type="hidden" name="conversation_id"'
@@ -1497,31 +1757,32 @@ def render_playground_page(
         )
         form = f"""<form method="post" action="/dashboard/playground">
   {hidden}
-  <label for="collection_id">کالکشن</label>
+  <label for="collection_id">{tr(lang, "کالکشن", "Collection")}</label>
   <select id="collection_id" name="collection_id">{options}</select>
-  <label for="mode">حالت</label>
+  <label for="mode">{tr(lang, "حالت", "Mode")}</label>
   <select id="mode" name="mode">{mode_options}</select>
-  <label for="query">پرسش</label>
+  <label for="query">{tr(lang, "پرسش", "Question")}</label>
   <input id="query" name="query" maxlength="2000" required value="{esc(query)}"
-    placeholder="مثلاً رگولاتور پنج ولت">
-  <button type="submit">اجرا</button>
-  <p class="small">پاسخ‌ها با تنظیمات «مدل‌های زبانی» این فضای کاری تولید می‌شوند.
-  فیلدهای محرمانه در نتایج و منابع نمایش داده نمی‌شوند.</p>
+    placeholder="{tr(lang, "مثلاً رگولاتور پنج ولت", "e.g. 5V voltage regulator")}">
+  <button type="submit">{tr(lang, "اجرا", "Run")}</button>
+  <p class="small">{tr(lang, "پاسخ‌ها با تنظیمات «مدل‌های زبانی» این فضای کاری تولید می‌شوند. فیلدهای محرمانه در نتایج و منابع نمایش داده نمی‌شوند.", "Answers use this workspace's Language models settings. Restricted fields are not shown in results or sources.")}</p>
 </form>"""
+    title = tr(lang, "آزمایشگاه جست‌وجو و پرسش", "Search & chat playground")
     body = (
         _header(
             user,
-            "آزمایشگاه جست‌وجو و پرسش",
-            f"فضای کاری: {esc(user.workspace_name)}",
+            title,
+            f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}",
+            lang,
         )
         + _banners(error=error)
-        + f'<div class="card section"><h2>اجرای آزمایش</h2>{form}</div>'
+        + f'<div class="card section"><h2>{tr(lang, "اجرای آزمایش", "Run a test")}</h2>{form}</div>'
     )
     if results is not None:
-        body += _search_results_html(results)
+        body += _search_results_html(results, lang)
     if answer is not None:
-        body += _answer_html(answer, rewritten_query=rewritten_query)
-    return page_shell("آزمایشگاه جست‌وجو و پرسش", body)
+        body += _answer_html(answer, rewritten_query=rewritten_query, lang=lang)
+    return page_shell(title, body, lang=lang, next_path="/dashboard/playground")
 
 
 @router.get(
@@ -1534,15 +1795,18 @@ def playground_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("view_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/playground")
     return HTMLResponse(
-        render_playground_page(user, list_collections(conn, user.workspace_id)),
+        render_playground_page(
+            user, list_collections(conn, user.workspace_id), lang=lang
+        ),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -1557,13 +1821,14 @@ async def playground_submit(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("view_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/playground")
     form = await _form(request)
     collections = list_collections(conn, user.workspace_id)
     collection_raw = _value(form, "collection_id").strip()
@@ -1580,6 +1845,7 @@ async def playground_submit(
                 collection_id=collection_raw,
                 query=query,
                 mode=mode,
+                lang=lang,
                 **kwargs,
             ),
             status_code=status_code,
@@ -1587,19 +1853,38 @@ async def playground_submit(
         )
 
     if mode not in PLAYGROUND_MODES_FA:
-        return page(error="حالت اجرا نامعتبر است.", status_code=400)
+        return page(
+            error=tr(lang, "حالت اجرا نامعتبر است.", "Invalid run mode."),
+            status_code=400,
+        )
     try:
         collection_uuid = UUID(collection_raw)
     except ValueError:
-        return page(error="کالکشن انتخاب‌شده پیدا نشد.", status_code=400)
+        return page(
+            error=tr(
+                lang, "کالکشن انتخاب‌شده پیدا نشد.", "Selected collection not found."
+            ),
+            status_code=400,
+        )
     collection = get_collection(conn, user.workspace_id, collection_uuid)
     if collection is None:
-        return page(error="کالکشن انتخاب‌شده پیدا نشد.", status_code=400)
+        return page(
+            error=tr(
+                lang, "کالکشن انتخاب‌شده پیدا نشد.", "Selected collection not found."
+            ),
+            status_code=400,
+        )
     if not query:
-        return page(error="پرسش را وارد کنید.", status_code=400)
+        return page(
+            error=tr(lang, "پرسش را وارد کنید.", "Enter a question."), status_code=400
+        )
     if len(query) > 2000:
         return page(
-            error="پرسش بیش از حد طولانی است (حداکثر ۲۰۰۰ نویسه).",
+            error=tr(
+                lang,
+                "پرسش بیش از حد طولانی است (حداکثر ۲۰۰۰ نویسه).",
+                "Question is too long (maximum 2000 characters).",
+            ),
             status_code=400,
         )
     if mode == "search":
@@ -1626,19 +1911,37 @@ async def playground_submit(
     except SpendLimitExceeded as exc:
         logger.warning("dashboard playground answer blocked by spend limit: %s", exc)
         return page(
-            error="سقف مصرف روزانه یا ماهانه این فضای کاری پر شده است.",
+            error=tr(
+                lang,
+                "سقف مصرف روزانه یا ماهانه این فضای کاری پر شده است.",
+                "This workspace reached its daily or monthly spend limit.",
+            ),
             status_code=429,
         )
     if conversation_raw:
         try:
             conversation_uuid = UUID(conversation_raw)
         except ValueError:
-            return page(error="گفت‌وگوی انتخاب‌شده پیدا نشد.", status_code=400)
+            return page(
+                error=tr(
+                    lang,
+                    "گفت‌وگوی انتخاب‌شده پیدا نشد.",
+                    "Selected conversation not found.",
+                ),
+                status_code=400,
+            )
         conversation = get_conversation(
             conn, conversation_uuid, user.workspace_id, collection.id
         )
         if conversation is None:
-            return page(error="گفت‌وگوی انتخاب‌شده پیدا نشد.", status_code=400)
+            return page(
+                error=tr(
+                    lang,
+                    "گفت‌وگوی انتخاب‌شده پیدا نشد.",
+                    "Selected conversation not found.",
+                ),
+                status_code=400,
+            )
         conversation_id = conversation.id
     else:
         conversation_id = create_conversation(conn, user.workspace_id, collection.id)
@@ -1708,6 +2011,7 @@ async def playground_submit(
 
 
 CRAWLER_STATUS_FA = {"ok": "موفق", "failed": "ناموفق"}
+CRAWLER_STATUS_EN = {"ok": "OK", "failed": "Failed"}
 CRAWLER_NOTICES_FA = {
     "created": "منبع خزنده ساخته شد و کراول اولیه در صف قرار می‌گیرد.",
     "ran": "کراول فوری در صف قرار گرفت.",
@@ -1715,15 +2019,26 @@ CRAWLER_NOTICES_FA = {
     "toggled": "وضعیت فعال بودن منبع تغییر کرد.",
     "deleted": "منبع خزنده حذف شد.",
 }
+CRAWLER_NOTICES_EN = {
+    "created": "Crawler source created; the first crawl is queued.",
+    "ran": "Immediate crawl queued.",
+    "active": "A crawl for this source is already queued or running.",
+    "toggled": "Source enabled state changed.",
+    "deleted": "Crawler source deleted.",
+}
 
 
-def _crawler_sources_table(sources: list[CrawlSource], *, can_manage: bool) -> str:
+def _crawler_sources_table(
+    sources: list[CrawlSource], *, can_manage: bool, lang: str = "fa"
+) -> str:
     if not sources:
-        return '<p class="small">هنوز منبع خزنده‌ای تعریف نشده است.</p>'
+        return f'<p class="small">{tr(lang, "هنوز منبع خزنده‌ای تعریف نشده است.", "No crawler sources yet.")}</p>'
     rows = []
     for source in sources:
-        status = CRAWLER_STATUS_FA.get(
-            source.last_status or "", source.last_status or "—"
+        status = tr(
+            lang,
+            CRAWLER_STATUS_FA.get(source.last_status or "", source.last_status or "—"),
+            CRAWLER_STATUS_EN.get(source.last_status or "", source.last_status or "—"),
         )
         status_class = (
             "ok"
@@ -1733,27 +2048,32 @@ def _crawler_sources_table(sources: list[CrawlSource], *, can_manage: bool) -> s
         actions = ""
         if can_manage:
             actions = f"""<form method="post" action="/dashboard/crawler/{source.id}/run" class="inline">
-  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px">اجرای فوری</button>
+  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px">{tr(lang, "اجرای فوری", "Run now")}</button>
 </form>
 <form method="post" action="/dashboard/crawler/{source.id}/toggle" class="inline">
   <button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#64748b">
-    {"غیرفعال‌سازی" if source.enabled else "فعال‌سازی"}
+    {tr(lang, "غیرفعال‌سازی", "Disable") if source.enabled else tr(lang, "فعال‌سازی", "Enable")}
   </button>
 </form>
 <form method="post" action="/dashboard/crawler/{source.id}/delete" class="inline">
-  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#b91c1c">حذف</button>
+  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#b91c1c">{tr(lang, "حذف", "Delete")}</button>
 </form>"""
         rows.append(
             "<tr>"
             f"<td>{esc(source.collection_name)}</td>"
             f'<td><span class="mono" dir="ltr">{esc(source.start_url)}</span></td>'
-            f"<td>{_fa_digits(source.schedule_minutes)} دقیقه</td>"
-            f"<td>{'فعال' if source.enabled else 'غیرفعال'}</td>"
-            f"<td>{_dt(source.next_run_at)}</td>"
-            f"<td>{_dt(source.last_run_at)}</td>"
+            f"<td>{digits(lang, source.schedule_minutes)} {tr(lang, 'دقیقه', 'min')}</td>"
+            f"<td>{tr(lang, 'فعال', 'Enabled') if source.enabled else tr(lang, 'غیرفعال', 'Disabled')}</td>"
+            f"<td>{_dt(source.next_run_at, lang)}</td>"
+            f"<td>{_dt(source.last_run_at, lang)}</td>"
             f'<td class="{status_class}">{esc(status)}'
             + (
-                f" · {_fa_digits(source.last_pages)} صفحه"
+                f" · {digits(lang, source.last_pages)} "
+                + tr(
+                    lang,
+                    "صفحه",
+                    "page" if source.last_pages == 1 else "pages",
+                )
                 if source.last_pages is not None
                 else ""
             )
@@ -1764,9 +2084,16 @@ def _crawler_sources_table(sources: list[CrawlSource], *, can_manage: bool) -> s
         )
     return (
         '<table class="dash"><thead><tr>'
-        "<th>کالکشن</th><th>نشانی شروع</th><th>بازه</th><th>فعال</th>"
-        "<th>اجرای بعدی</th><th>آخرین اجرا</th><th>وضعیت</th><th>خطا</th>"
-        f"<th>عملیات</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        f"<th>{tr(lang, 'کالکشن', 'Collection')}</th>"
+        f"<th>{tr(lang, 'نشانی شروع', 'Start URL')}</th>"
+        f"<th>{tr(lang, 'بازه', 'Interval')}</th>"
+        f"<th>{tr(lang, 'فعال', 'Enabled')}</th>"
+        f"<th>{tr(lang, 'اجرای بعدی', 'Next run')}</th>"
+        f"<th>{tr(lang, 'آخرین اجرا', 'Last run')}</th>"
+        f"<th>{tr(lang, 'وضعیت', 'Status')}</th>"
+        f"<th>{tr(lang, 'خطا', 'Error')}</th>"
+        f"<th>{tr(lang, 'عملیات', 'Actions')}</th></tr></thead>"
+        f"<tbody>{''.join(rows)}</tbody></table>"
     )
 
 
@@ -1777,9 +2104,11 @@ def render_crawler_page(
     *,
     notice: str | None = None,
     error: str | None = None,
+    lang: str = "fa",
 ) -> str:
     can_manage = user.can("manage_collections")
     form = ""
+    sep = tr(lang, "، ", ", ")
     if can_manage:
         if collections:
             options = "".join(
@@ -1788,44 +2117,44 @@ def render_crawler_page(
             )
             form = f"""<form method="post" action="/dashboard/crawler/sources" class="row">
   <div style="flex:1;min-width:170px">
-    <label for="collection_id">کالکشن</label>
+    <label for="collection_id">{tr(lang, "کالکشن", "Collection")}</label>
     <select id="collection_id" name="collection_id">{options}</select>
   </div>
   <div style="flex:2;min-width:230px">
-    <label for="start_url">نشانی شروع سایت</label>
+    <label for="start_url">{tr(lang, "نشانی شروع سایت", "Site start URL")}</label>
     <input id="start_url" name="start_url" type="url" required
       placeholder="https://example.com" dir="ltr">
   </div>
   <div style="flex:0 0 150px">
-    <label for="schedule_minutes">بازهٔ همگام‌سازی (دقیقه)</label>
+    <label for="schedule_minutes">{tr(lang, "بازهٔ همگام‌سازی (دقیقه)", "Sync interval (minutes)")}</label>
     <input id="schedule_minutes" name="schedule_minutes" type="number"
       min="1" max="10080" value="60" required>
   </div>
-  <button type="submit" style="margin-top:28px">افزودن منبع</button>
+  <button type="submit" style="margin-top:28px">{tr(lang, "افزودن منبع", "Add source")}</button>
 </form>
-<p class="small">فیلدهای <span class="mono">url</span>، <span class="mono">title</span> و
-<span class="mono">content</span> به‌طور خودکار در کالکشن ساخته می‌شوند. نشانی‌های
-غیرعمومی (localhost، شبکه‌های داخلی و لینک‌های محلی) مسدود هستند.</p>"""
+<p class="small">{tr(lang, "فیلدهای", "Fields")} <span class="mono">url</span>{sep}<span class="mono">title</span> {tr(lang, "و", "and")}
+<span class="mono">content</span> {tr(lang, "به‌طور خودکار در کالکشن ساخته می‌شوند. نشانی‌های غیرعمومی (localhost، شبکه‌های داخلی و لینک‌های محلی) مسدود هستند.", "are created automatically in the collection. Non-public addresses (localhost, internal networks and local links) are blocked.")}</p>"""
         else:
             form = (
-                '<p class="small">ابتدا یک <a href="/dashboard/collections">کالکشن</a> '
-                "بسازید.</p>"
+                f'<p class="small">{tr(lang, "ابتدا یک", "First create a")} '
+                f'<a href="/dashboard/collections">{tr(lang, "کالکشن", "collection")}</a> '
+                f"{tr(lang, 'بسازید.', '.')}</p>"
             )
+    title = tr(lang, "خزنده وب", "Website crawler")
     body = (
         _header(
             user,
-            "خزنده وب",
-            f"فضای کاری: {esc(user.workspace_name)}",
+            title,
+            f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}",
+            lang,
         )
         + _banners(notice=notice, error=error)
-        + f'<div class="card section"><h2>افزودن منبع خزنده</h2>{form}</div>'
-        + '<div class="card section"><h2>منابع خزنده</h2>'
-        + _crawler_sources_table(sources, can_manage=can_manage)
-        + '<p class="small">کراول‌ها از sitemap (یا robots.txt) استفاده می‌کنند و در نبود '
-        "آن پیوندهای داخلی همان میزبان را دنبال می‌کنند. تغییر نکردن صفحه باعث "
-        "نمایه‌سازی دوباره نمی‌شود.</p></div>"
+        + f'<div class="card section"><h2>{tr(lang, "افزودن منبع خزنده", "Add crawler source")}</h2>{form}</div>'
+        + f'<div class="card section"><h2>{tr(lang, "منابع خزنده", "Crawler sources")}</h2>'
+        + _crawler_sources_table(sources, can_manage=can_manage, lang=lang)
+        + f'<p class="small">{tr(lang, "کراول‌ها از sitemap (یا robots.txt) استفاده می‌کنند و در نبود آن پیوندهای داخلی همان میزبان را دنبال می‌کنند. تغییر نکردن صفحه باعث نمایه‌سازی دوباره نمی‌شود.", "Crawls use the sitemap (or robots.txt) and fall back to internal links on the same host. Unchanged pages are not re-indexed.")}</p></div>'
     )
-    return page_shell("خزنده وب", body)
+    return page_shell(title, body, lang=lang, next_path="/dashboard/crawler")
 
 
 @router.get(
@@ -1838,22 +2167,28 @@ def crawler_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("view_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/crawler")
     notice_keys = [
         key for key in CRAWLER_NOTICES_FA if request.query_params.get(key) == "1"
     ]
+    notice = None
+    if notice_keys:
+        key = notice_keys[0]
+        notice = tr(lang, CRAWLER_NOTICES_FA[key], CRAWLER_NOTICES_EN[key])
     return HTMLResponse(
         render_crawler_page(
             user,
             list_collections(conn, user.workspace_id),
             list_crawl_sources(conn, user.workspace_id),
-            notice=CRAWLER_NOTICES_FA[notice_keys[0]] if notice_keys else None,
+            notice=notice,
+            lang=lang,
         ),
         headers={"Cache-Control": "no-store"},
     )
@@ -1869,13 +2204,14 @@ async def create_crawler_source_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/crawler")
     form = await _form(request)
     collection_raw = _value(form, "collection_id").strip()
     start_url = _value(form, "start_url").strip()
@@ -1888,6 +2224,7 @@ async def create_crawler_source_page(
                 list_collections(conn, user.workspace_id),
                 list_crawl_sources(conn, user.workspace_id),
                 error=error,
+                lang=lang,
             ),
             status_code=400,
             headers={"Cache-Control": "no-store"},
@@ -1896,21 +2233,43 @@ async def create_crawler_source_page(
     try:
         collection_id = UUID(collection_raw)
     except ValueError:
-        return page("کالکشن انتخاب‌شده پیدا نشد.")
+        return page(
+            tr(lang, "کالکشن انتخاب‌شده پیدا نشد.", "Selected collection not found.")
+        )
     try:
         schedule_minutes = int(schedule_raw)
     except ValueError:
-        return page("بازهٔ همگام‌سازی باید یک عدد صحیح بین ۱ تا ۱۰۰۸۰ دقیقه باشد.")
+        return page(
+            tr(
+                lang,
+                "بازهٔ همگام‌سازی باید یک عدد صحیح بین ۱ تا ۱۰۰۸۰ دقیقه باشد.",
+                "Sync interval must be an integer between 1 and 10080 minutes.",
+            )
+        )
     try:
         create_crawl_source(
-            conn, user.workspace_id, collection_id, start_url, schedule_minutes
+            conn,
+            user.workspace_id,
+            collection_id,
+            start_url,
+            schedule_minutes,
+            lang,
         )
     except LookupError:
-        return _render_not_found("کالکشن انتخاب‌شده پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "کالکشن انتخاب‌شده پیدا نشد.", "Selected collection not found."),
+            lang,
+            "/dashboard/crawler",
+        )
     except CrawlError:
         return page(
-            "نشانی سایت باید یک نشانی عمومی http یا https باشد؛ "
-            "نشانی‌های محلی و شبکهٔ داخلی مجاز نیستند."
+            tr(
+                lang,
+                "نشانی سایت باید یک نشانی عمومی http یا https باشد؛ "
+                "نشانی‌های محلی و شبکهٔ داخلی مجاز نیستند.",
+                "The site URL must be a public http or https address; local "
+                "and internal network addresses are not allowed.",
+            )
         )
     except ValueError as exc:
         return page(str(exc))
@@ -1934,17 +2293,22 @@ def run_crawler_source_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/crawler")
     try:
         queued = enqueue_crawl_source_now(conn, user.workspace_id, source_id)
     except LookupError:
-        return _render_not_found("منبع خزنده پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "منبع خزنده پیدا نشد.", "Crawler source not found."),
+            lang,
+            "/dashboard/crawler",
+        )
     return RedirectResponse(
         "/dashboard/crawler?ran=1" if queued else "/dashboard/crawler?active=1",
         status_code=303,
@@ -1962,15 +2326,20 @@ def toggle_crawler_source_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/crawler")
     if toggle_crawl_source(conn, user.workspace_id, source_id) is None:
-        return _render_not_found("منبع خزنده پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "منبع خزنده پیدا نشد.", "Crawler source not found."),
+            lang,
+            "/dashboard/crawler",
+        )
     return RedirectResponse("/dashboard/crawler?toggled=1", status_code=303)
 
 
@@ -1985,13 +2354,18 @@ def delete_crawler_source_page(
     request: Request,
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
     user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
     if user is None:
         return RedirectResponse(
             f"/login?next={quote(request.url.path)}", status_code=303
         )
     if not user.can("manage_collections"):
-        return forbidden_page()
+        return forbidden_page(lang, "/dashboard/crawler")
     if not delete_crawl_source(conn, user.workspace_id, source_id):
-        return _render_not_found("منبع خزنده پیدا نشد.")
+        return _render_not_found(
+            tr(lang, "منبع خزنده پیدا نشد.", "Crawler source not found."),
+            lang,
+            "/dashboard/crawler",
+        )
     return RedirectResponse("/dashboard/crawler?deleted=1", status_code=303)

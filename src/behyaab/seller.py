@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse
 from psycopg.types.json import Jsonb
 
 from behyaab.db import get_db
+from behyaab.i18n import digits, html_dir, html_lang, resolve_lang, tr
 from behyaab.pricing import DEFAULT_ROLE, price_rule, sale_price
 from behyaab.search import SearchRequest, execute_search, get_embedder
 
@@ -24,6 +25,11 @@ ROLE_LABELS_FA = {
     "customer": "مشتری",
     "reseller": "همکار / عمده‌فروش",
 }
+ROLE_LABELS_EN = {
+    "seller": "Seller",
+    "customer": "Customer",
+    "reseller": "Reseller / Wholesale",
+}
 SELLER_COLUMNS = (
     ("name", "نام قطعه"),
     ("part_code", "شماره قطعه"),
@@ -31,6 +37,13 @@ SELLER_COLUMNS = (
     ("purchase_price", "قیمت خرید"),
     ("sale_price", "قیمت فروش"),
 )
+SELLER_COLUMNS_EN = {
+    "name": "Part name",
+    "part_code": "Part number",
+    "shelf": "Shelf",
+    "purchase_price": "Purchase price",
+    "sale_price": "Sale price",
+}
 SAMPLE_QUERIES = ("رگولاتور پنج ولت", "78L05", "خازن الکترولیتی")
 
 
@@ -39,28 +52,28 @@ def _esc(value: object) -> str:
 
 
 def _fa_digits(value: object) -> str:
-    return str(value).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+    return digits("fa", value)
 
 
-def _price(value: object) -> str:
+def _price(value: object, lang: str = "fa") -> str:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return _esc(value) if value is not None else "—"
-    formatted = f"{value:,.0f}".replace(",", "٬")
-    return f"{_fa_digits(formatted)} تومان"
+    formatted = f"{value:,.0f}" if lang == "en" else f"{value:,.0f}".replace(",", "٬")
+    return f"{digits(lang, formatted)} {tr(lang, 'تومان', 'Toman')}"
 
 
-def _cell(field: str, value: object) -> str:
+def _cell(field: str, value: object, lang: str = "fa") -> str:
     if field in {"purchase_price", "sale_price"}:
-        return _price(value)
+        return _price(value, lang)
     if value is None or value == "":
         return "—"
     return _esc(value)
 
 
-def _columns(role: str) -> tuple[tuple[str, str], ...]:
+def _columns(role: str, lang: str = "fa") -> tuple[tuple[str, str], ...]:
     sees_purchase = price_rule(role).sees_purchase_price
     return tuple(
-        (field, label)
+        (field, tr(lang, label, SELLER_COLUMNS_EN[field]))
         for field, label in SELLER_COLUMNS
         if field != "purchase_price" or sees_purchase
     )
@@ -84,19 +97,27 @@ def _priced_results(results: list, role: str) -> list:
     return priced
 
 
-def _render_results(results: list, role: str) -> str:
+def _render_results(results: list, role: str, lang: str = "fa") -> str:
     if not results:
-        return '<p class="empty">نتیجه‌ای پیدا نشد.</p>'
-    columns = _columns(role)
-    header = "".join(f"<th>{label}</th>" for _, label in columns)
+        return (
+            f'<p class="empty">{tr(lang, "نتیجه‌ای پیدا نشد.", "No results found.")}</p>'
+        )
+    columns = _columns(role, lang)
+    header = "".join(f"<th>{_esc(label)}</th>" for _, label in columns)
     rows = []
     for result in results:
         cells = "".join(
-            f"<td>{_cell(field, result.fields.get(field))}</td>" for field, _ in columns
+            f"<td>{_cell(field, result.fields.get(field), lang)}</td>"
+            for field, _ in columns
         )
         rows.append(f"<tr>{cells}</tr>")
+    count_label = tr(
+        lang,
+        "نتیجه",
+        "result" if len(results) == 1 else "results",
+    )
     return (
-        f'<p class="count">{_fa_digits(len(results))} نتیجه</p>'
+        f'<p class="count">{digits(lang, len(results))} {count_label}</p>'
         f'<div class="table-wrap"><table><thead><tr>{header}</tr></thead>'
         f"<tbody>{''.join(rows)}</tbody></table></div>"
     )
@@ -143,9 +164,10 @@ td:nth-child(4), td:nth-child(5) { white-space: nowrap; }
 """
 
 
-def _role_option(role: str, current: str) -> str:
+def _role_option(role: str, current: str, lang: str = "fa") -> str:
     selected = " selected" if role == current else ""
-    return f'<option value="{role}"{selected}>{_esc(ROLE_LABELS_FA[role])}</option>'
+    label = tr(lang, ROLE_LABELS_FA[role], ROLE_LABELS_EN[role])
+    return f'<option value="{role}"{selected}>{_esc(label)}</option>'
 
 
 def render_seller_page(
@@ -153,6 +175,7 @@ def render_seller_page(
     query: str,
     results: list | None = None,
     role: str = DEFAULT_ROLE,
+    lang: str = "fa",
 ) -> str:
     base = f"/seller/{collection_id}"
     samples = " ".join(
@@ -160,27 +183,37 @@ def render_seller_page(
         for sample in SAMPLE_QUERIES
     )
     if results is None:
-        body = '<p class="empty">نام قطعه، شماره قطعه یا مشخصات آن را بنویسید.</p>'
+        body = f'<p class="empty">{tr(lang, "نام قطعه، شماره قطعه یا مشخصات آن را بنویسید.", "Enter a part name, part number or specification.")}</p>'
     else:
-        body = _render_results(_priced_results(results, role), role)
+        body = _render_results(_priced_results(results, role), role, lang)
     rule = price_rule(role)
-    options = "".join(_role_option(name, role) for name in ROLE_LABELS_FA)
+    options = "".join(_role_option(name, role, lang) for name in ROLE_LABELS_FA)
     access_text = (
-        "قیمت خرید نمایش داده می‌شود."
+        tr(lang, "قیمت خرید نمایش داده می‌شود.", "Purchase price is shown.")
         if rule.sees_purchase_price
-        else "قیمت خرید نمایش داده نمی‌شود."
+        else tr(lang, "قیمت خرید نمایش داده نمی‌شود.", "Purchase price is hidden.")
     )
-    rule_text = (
+    rounded = (
+        f"{rule.round_to:,}" if lang == "en" else f"{rule.round_to:,}".replace(",", "٬")
+    )
+    rule_text = tr(
+        lang,
         f"نقش: {_esc(ROLE_LABELS_FA[role])} · سود "
-        f"{_fa_digits(rule.markup_percent)}٪ روی قیمت خرید · رُند به "
-        f"{_fa_digits(f'{rule.round_to:,}'.replace(',', '٬'))} تومان · {access_text}"
+        f"{digits(lang, rule.markup_percent)}٪ روی قیمت خرید · رُند به "
+        f"{digits(lang, rounded)} تومان · {access_text}",
+        f"Role: {_esc(ROLE_LABELS_EN[role])} · {digits(lang, rule.markup_percent)}% "
+        f"markup on purchase price · rounded to {digits(lang, rounded)} Toman · "
+        f"{access_text}",
     )
+    lang_target = "fa" if lang == "en" else "en"
+    lang_label = "فارسی" if lang == "en" else "English"
+    title = tr(lang, "بهیاب · جست‌وجوی فروشنده", "Behyaab · Seller search")
     return f"""<!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="{html_lang(lang)}" dir="{html_dir(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>بهیاب · جست‌وجوی فروشنده</title>
+<title>{_esc(title)}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2316a34a'/%3E%3C/svg%3E">
 <style>{_CSS}</style>
 </head>
@@ -188,20 +221,20 @@ def render_seller_page(
 <div class="wrap">
 <header>
   <div>
-    <h1>فروشگاه قطعات الکترونیک · جست‌وجوی فروشنده</h1>
-    <p class="sub">نام قطعه، شماره قطعه، قفسه، قیمت خرید و قیمت فروش</p>
+    <h1>{tr(lang, "فروشگاه قطعات الکترونیک · جست‌وجوی فروشنده", "Electronics parts shop · Seller search")}</h1>
+    <p class="sub">{tr(lang, "نام قطعه، شماره قطعه، قفسه، قیمت خرید و قیمت فروش", "Part name, part number, shelf, purchase price and sale price")}</p>
   </div>
-  <a href="/roadmap">رودمپ پروژه</a>
+  <span><a href="/lang/{lang_target}?next={quote(base, safe="/")}">{lang_label}</a> · <a href="/roadmap">{tr(lang, "رودمپ پروژه", "Project roadmap")}</a></span>
 </header>
 <form class="search" method="get" action="{base}">
   <input type="search" name="q" value="{_esc(query)}" maxlength="2000"
-    placeholder="مثلاً رگولاتور پنج ولت یا 78L05" aria-label="جست‌وجو">
-  <select name="role" aria-label="نقش">{options}</select>
-  <button type="submit">جست‌وجو</button>
+    placeholder="{tr(lang, "مثلاً رگولاتور پنج ولت یا 78L05", "e.g. 5V voltage regulator or 78L05")}" aria-label="{tr(lang, "جست‌وجو", "Search")}">
+  <select name="role" aria-label="{tr(lang, "نقش", "Role")}">{options}</select>
+  <button type="submit">{tr(lang, "جست‌وجو", "Search")}</button>
 </form>
-<div class="samples"><span>نمونه:</span> {samples}</div>
+<div class="samples"><span>{tr(lang, "نمونه:", "Examples:")}</span> {samples}</div>
 <section class="panel">{body}</section>
-<p class="status">{rule_text}<br>قیمت خرید مستقیم از پایگاه داده می‌آید و قیمت فروش با قاعده نقش در کد حساب می‌شود.</p>
+<p class="status">{rule_text}<br>{tr(lang, "قیمت خرید مستقیم از پایگاه داده می‌آید و قیمت فروش با قاعده نقش در کد حساب می‌شود.", "Purchase price comes directly from the database and sale price is computed by role rules in code.")}</p>
 </div>
 </body>
 </html>"""
@@ -250,4 +283,6 @@ def seller_search(
             allow_restricted=True,
             on_lexical_miss=record_failed_query,
         )
-    return HTMLResponse(render_seller_page(collection_id, query, results, role))
+    return HTMLResponse(
+        render_seller_page(collection_id, query, results, role, resolve_lang(request))
+    )
