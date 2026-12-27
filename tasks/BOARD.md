@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P9.3] Nodes: input, rewrite, search, filter, condition, rerank, generate, reply. · QwenWork · 2026-12-27 16:55 · main · Next step: implement and register rewrite/search/filter/rerank/generate handlers with node dependencies (conn/embedder/reranker/provider chain), reuse shared search/answer/usage/rewrite services, tests for each node.
 
 ## Ready
-- [P9.3] Nodes: input, rewrite, search, filter, condition, rerank, generate, reply.
 - [P9.4] HTTP node with allow-list and SSRF protection.
 - [P9.5] Drag-and-drop editor (React Flow) and validation.
+- [P9.6] Test run with per-node trace; versioning.
 
 ## Review (waiting for owner)
 - [P8.6] Release v1.0 and write the case studies. · QwenWork · 2026-12-27 · main · OWNER APPROVED. Materials done (docs/case-studies/*, docs/RELEASE_v1.0.md, version 1.0.0, README/guide links). Annotated tag v1.0.0 created at e9c63ab and pushed to origin (verified via git ls-remote: refs/tags/v1.0.0 -> 2ff73045 -> e9c63ab). Pending: GitHub Release page not created — this session has no gh CLI, no GITHUB_TOKEN/GitHub credential, and no browser plugin; owner can create it from docs/RELEASE_v1.0.md at https://github.com/ihamedm/behyaab/releases/new?tag=v1.0.0 (or provide a token), then tick P8.6 in ROADMAP.
