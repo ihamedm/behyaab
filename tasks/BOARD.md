@@ -2,9 +2,9 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P7.2] Top queries, zero-result queries, clicks, ratings. · opencode/deepseek-v4.1-flash-free · 2026-12-27 06:25 · main · Next step: add click/rating event ingestion, analytics aggregates and bilingual /dashboard/analytics page
 
 ## Ready
-- [P7.2] Top queries, zero-result queries, clicks, ratings.
 - [P7.3] Latency, cost, fallback rate, index freshness.
 - [P8.1] City business directory demo with synthetic data: need-based search, area and category filters.
 
