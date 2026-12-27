@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P9.1] ADR: workflow JSON schema and node contract. · QwenWork · 2026-12-27 15:05 · main · Next step: write docs/adr/0005-workflow-schema.md defining the versioned JSON workflow schema, node configs/ports/data envelopes, expression safety, execution/limits/error/trace contract and validation rules for P9.2-P9.7.
 
 ## Ready
-- [P9.1] ADR: workflow JSON schema and node contract.
 - [P9.2] Executor without cycles, with timeouts and limits.
 - [P9.3] Nodes: input, rewrite, search, filter, condition, rerank, generate, reply.
+- [P9.4] HTTP node with allow-list and SSRF protection.
 
 ## Review (waiting for owner)
 - [P8.6] Release v1.0 and write the case studies. · QwenWork · 2026-12-27 · main · RELEASE MATERIALS READY; needs owner approval to publish v1.0.0. Done: docs/case-studies/README.md, electronics-parts-shop.md, city-business-directory.md (sourced from P4/P5/P8 benchmarks and live checks); docs/RELEASE_v1.0.md (new since v0.2, upgrade steps incl. migrations 0005-0010 and new write/admin keys, quick start, verification, known limitations); version 1.0.0 in pyproject.toml/uv.lock/main.py; README en/fa v1.0 status + case-study/release links; docs/GUIDE.md docs map. Pending owner: approve and run `git tag -a v1.0.0 -m "Behyaab v1.0.0" && git push origin v1.0.0`, then create the GitHub release from docs/RELEASE_v1.0.md and tick P8.6 in ROADMAP.
