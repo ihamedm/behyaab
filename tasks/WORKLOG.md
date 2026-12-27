@@ -427,3 +427,10 @@ Not finished: nothing for P8.4.
 Next step: P8.5 Guides (en, fa), CONTRIBUTING, demo site.
 Problems: rate limiter is per-process (resets on restart and not shared across replicas; documented shortcut), allowed-domain list is browser frame protection only (public search key still visible in embed page), widget domains default to wildcard until owner sets a list; customer-electronics existing API keys lack write/admin so future pushes need a new write-scoped key created via CLI/API; demo-directory Avalai key 403 remains an owner-side provider/key issue. No real customer data was printed or committed.
 Commits: feat(security): add key scopes, rate limits, widget domains and ops guide [P8.4]; this commit.
+
+
+## 2026-12-27 14:40 · QwenWork · P8.5
+Did: added English/Persian user guides (docs/GUIDE.md, docs/GUIDE.fa.md), CONTRIBUTING.md, .env.example, and a public bilingual demo landing site GET /demo (src/behyaab/demo.py wired in main.py) linking live seller/customer parts demos (collection IDs resolved from DB), city directory, widget loader/docs, dashboard, roadmap, health, with language switch, no-store and HTML escaping. Linked guides, CONTRIBUTING and demo from README en/fa. Added tests/test_demo.py 2 tests (render function bilingual links/escaping/no seller links without collections; DB endpoint with seeded demo collections returns links and no-store). Targeted tests 2 passed; full suite 289 passed against pgvector; ruff check/format clean. Live Docker api: copied demo.py/main.py into container, restarted, /demo?lang=en returned 200 with title and live /seller links. Dropped behyaab_test and removed temp test container.
+Not finished: nothing for P8.5; browser visual check of /demo in owner Chrome not run (curl markup verified). Next Ready P8.6 release v1.0/case studies, P9.1 workflow ADR, P9.2 executor.
+Problems: host load high (~135) slowed tests; live API container patched via docker cp (source is in repo; rebuild/commit image as usual on next deploy).
+Commits: chore(board): start P8.5 (641dfd4); this commit (docs(guide): add user guides, contributing guide and demo site [P8.5]).

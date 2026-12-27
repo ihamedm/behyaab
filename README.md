@@ -33,7 +33,7 @@ v0.2 released: data core, search API, seller demo, and cited streaming answers w
 
 This repository is developed with AI agents under a kanban protocol defined in `AGENTS.md`. Task board: `tasks/BOARD.md`, history: `tasks/WORKLOG.md`.
 
-API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`, `examples/push_items.py`. Generation providers: `docs/GENERATION.md`. Embeddable widget: `docs/WIDGET.md`. Backup, restore and upgrade: `docs/OPERATIONS.md`. Interactive Swagger UI: `http://localhost:8000/docs`.
+User guide: `docs/GUIDE.md` · Contributing: `CONTRIBUTING.md` · Demo site: `http://localhost:8000/demo` · API reference and runnable examples: `docs/API.md`, `examples/search.py`, `examples/search.js`, `examples/push_items.py`. Generation providers: `docs/GENERATION.md`. Embeddable widget: `docs/WIDGET.md`. Backup, restore and upgrade: `docs/OPERATIONS.md`. Interactive Swagger UI: `http://localhost:8000/docs`.
 
 ## License
 
@@ -61,7 +61,7 @@ Apache-2.0 for code (see `LICENSE`). Benchmark data: CC BY 4.0.
 
 نسخه ۰٫۲ منتشر شد: هستهٔ داده، API جست‌وجو، دموی فروشنده، و پاسخ‌های استناددار جریانی با تولید متن ابری/محلی، حافظهٔ گفت‌وگو، ارزیابی پاسخ‌گویی و امتناع، ثبت مصرف و سقف هزینه. یادداشت انتشار: `docs/RELEASE_v0.2.md`؛ نسخهٔ ۰٫۱: `docs/RELEASE_v0.1.md` · کیفیت بازیابی فاز ۴: گزارش فنی `docs/TECHNICAL_REPORT.md` و بنچمارک‌ها `benchmarks/README.md` · نقشه راه: `tasks/ROADMAP.md` · معماری: `docs/ARCHITECTURE.md` · پروپوزال کامل: `docs/PROPOSAL.md` · قوانین توسعه: `docs/DEVELOPMENT.md`.
 
-مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`، `examples/push_items.py`. ارائه‌دهندگان تولید متن: `docs/GENERATION.md`. ویجت قابل جاسازی: `docs/WIDGET.md`. پشتیبان‌گیری، بازیابی و ارتقا: `docs/OPERATIONS.md`. رابط Swagger: `http://localhost:8000/docs`.
+راهنمای کاربر (فارسی): `docs/GUIDE.fa.md` · راهنمای کاربر (انگلیسی): `docs/GUIDE.md` · مشارکت: `CONTRIBUTING.md` · سایت دمو: `http://localhost:8000/demo` · مستندات API و نمونه‌های اجرایی: `docs/API.md`، `examples/search.py`، `examples/search.js`، `examples/push_items.py`. ارائه‌دهندگان تولید متن: `docs/GENERATION.md`. ویجت قابل جاسازی: `docs/WIDGET.md`. پشتیبان‌گیری، بازیابی و ارتقا: `docs/OPERATIONS.md`. رابط Swagger: `http://localhost:8000/docs`.
 
 ## مجوز
 
