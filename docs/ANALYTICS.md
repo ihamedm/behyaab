@@ -10,7 +10,7 @@ workspace (`workspace_id`, optional `collection_id`, `event_type`, `payload`,
 
 | Event type | Payload (masked before insert) |
 | --- | --- |
-| `search` | `query`, `result_count`, `zero_results`, `mode` (recorded by `POST /collections/{id}/search`) |
+| `search` | `query`, `result_count`, `zero_results`, `mode`, `latency_ms` (recorded by `POST /collections/{id}/search`) |
 | `search_failed` | `query`, `role`, `reason` (seller demo lexical miss; `reason` is `no_lexical_matches`) |
 | `click` | `external_id`, optional `query` (recorded by `POST /collections/{id}/events`) |
 | `rating` | `rating` 1–5, optional `query` / `external_id` (recorded by `POST /collections/{id}/events`) |
@@ -47,6 +47,35 @@ All queries are workspace-scoped and parameterized; user-entered query text is
 HTML-escaped. The page is bilingual Persian/English like the rest of the
 dashboard (`docs/DASHBOARD.md`), uses the P7.1 masking/retention model, and is
 read-only. Owners also see the retention form on `/dashboard`.
+
+## Operational metrics (P7.3)
+
+`src/behyaab/metrics.py` computes workspace-scoped operational metrics for the
+same 30-day window (`ANALYTICS_WINDOW_DAYS`) on `/dashboard/analytics`:
+
+- **Latency** — answer samples, average, P50 and P95 from
+  `llm_usage.latency_ms`; search samples, average, P50 and P95 from `search`
+  events with `payload.latency_ms`. Search events created before P7.3 have no
+  `latency_ms` and are ignored. `search.py` measures the search pipeline in
+  milliseconds around `execute_search` (analytics write time is excluded).
+- **Cost and fallback rate** — answer count, total tokens and
+  `SUM(llm_usage.cost_usd)` from `llm_usage`. `migrations/0009_usage_attempts.sql`
+  adds `llm_usage.attempts text[]` (populated by `record_usage` from the
+  fallback outcome). A row counts as a fallback when more than one provider was
+  attempted (`cardinality(attempts) > 1`) or when `results_only` was reached
+  after trying at least one provider (`status = 'results_only' AND
+  cardinality(attempts) > 0`). Rows with empty attempts (for example pre-P7.3
+  history or no configured provider) are not counted as fallbacks. The page
+  shows fallback count and percentage of answer requests.
+- **Index freshness** — per collection: last successful `index_item` job
+  `finished_at`, item count, unindexed items (`items.content_hash IS NULL`),
+  and queued/running/failed `index_item` job counts. The value is live state,
+  not limited to the 30-day window; `crawl_source` jobs are excluded.
+
+Empty windows show bilingual empty states; costs render as USD with four
+decimals, latency in ms with one decimal, and numbers follow the page language
+(Persian digits on `fa`, Latin on `en`). All labels are localized and output is
+HTML-escaped.
 
 ## Personal data masking
 
@@ -88,4 +117,7 @@ masked query, and dashboard retention permissions in Persian and English.
 `tests/test_analytics.py` covers click/rating ingestion validation, workspace
 scoping and masking, 30-day aggregate ordering/window/rating summary, and the
 bilingual analytics dashboard with `403` without `view_usage` and HTML
-escaping.
+escaping. `tests/test_metrics.py` covers persisted `attempts`, answer/search
+latency percentiles and 30-day filtering, cost/token/fallback-count math,
+per-collection freshness counts and last-indexed time, and the bilingual
+operational metrics sections on the dashboard.

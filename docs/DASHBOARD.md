@@ -23,7 +23,9 @@ providers follow.
   days analytics events are kept; see `docs/ANALYTICS.md` (P7.1).
 - Users with `view_usage` get an **Analytics / آمار و تحلیل** card and nav link
   to `GET /dashboard/analytics`: last 30 days of top queries, zero-result
-  queries, clicks and ratings for the workspace, read-only and bilingual (P7.2).
+  queries, clicks and ratings for the workspace, plus latency, cost,
+  fallback-rate and per-collection index-freshness cards (P7.2/P7.3),
+  read-only and bilingual.
 - The widget loader accepts `data-lang="en"` and the widget itself accepts
   `?lang=en` or the shared cookie, so embeds do not depend on the dashboard
   session. The iframe switch preserves the API key fragment.

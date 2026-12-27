@@ -65,6 +65,15 @@ from behyaab.events import (
 from behyaab.i18n import digits, resolve_lang, tr
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
+from behyaab.metrics import (
+    CollectionFreshness,
+    LatencyStats,
+    UsageSummary,
+    answer_latency,
+    collection_freshness,
+    search_latency,
+    usage_summary,
+)
 from behyaab.provider_config import (
     DEFAULT_BASE_URLS,
     DEFAULT_TIMEOUTS,
@@ -1378,6 +1387,86 @@ def _analytics_ratings_html(
     )
 
 
+def _latency_html(answer: LatencyStats, search: LatencyStats, *, lang: str) -> str:
+    if answer.samples == 0 and search.samples == 0:
+        return f'<p class="small">{tr(lang, "هنوز درخواست پاسخ یا جست‌وجویی ثبت نشده است.", "No answer or search requests recorded yet.")}</p>'
+
+    def value(number: float | None) -> str:
+        return "—" if number is None else digits(lang, f"{number:.1f}")
+
+    body = (
+        "<tr>"
+        f"<td>{tr(lang, 'پاسخ', 'Answer')}</td>"
+        f"<td>{digits(lang, answer.samples)}</td>"
+        f"<td>{value(answer.average_ms)}</td>"
+        f"<td>{value(answer.p50_ms)}</td>"
+        f"<td>{value(answer.p95_ms)}</td>"
+        "</tr>"
+        "<tr>"
+        f"<td>{tr(lang, 'جست‌وجو', 'Search')}</td>"
+        f"<td>{digits(lang, search.samples)}</td>"
+        f"<td>{value(search.average_ms)}</td>"
+        f"<td>{value(search.p50_ms)}</td>"
+        f"<td>{value(search.p95_ms)}</td>"
+        "</tr>"
+    )
+    return (
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'نوع', 'Type')}</th>"
+        f"<th>{tr(lang, 'نمونه', 'Samples')}</th>"
+        f"<th>{tr(lang, 'میانگین (ms)', 'Average (ms)')}</th>"
+        f"<th>{tr(lang, 'میانه (ms)', 'P50 (ms)')}</th>"
+        f"<th>{tr(lang, 'P95 (ms)', 'P95 (ms)')}</th>"
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
+def _usage_html(usage: UsageSummary, *, lang: str) -> str:
+    if usage.answer_count == 0:
+        return f'<p class="small">{tr(lang, "هنوز پاسخی ثبت نشده است.", "No answers recorded yet.")}</p>'
+    rate = (
+        "—"
+        if usage.fallback_rate is None
+        else f"{digits(lang, f'{usage.fallback_rate:.1f}')}٪"
+        if lang == "fa"
+        else f"{digits(lang, f'{usage.fallback_rate:.1f}')}%"
+    )
+    return f"""<dl>
+  <dt>{tr(lang, "تعداد پاسخ‌ها", "Answer requests")}</dt><dd>{digits(lang, usage.answer_count)}</dd>
+  <dt>{tr(lang, "جایگزینی", "Fallbacks")}</dt><dd>{digits(lang, usage.fallback_count)} ({esc(rate)})</dd>
+  <dt>{tr(lang, "هزینه (USD)", "Cost (USD)")}</dt><dd>${digits(lang, f"{usage.cost_usd:.4f}")}</dd>
+  <dt>{tr(lang, "کل توکن‌ها", "Total tokens")}</dt><dd>{digits(lang, usage.total_tokens)}</dd>
+</dl>"""
+
+
+def _freshness_html(rows: list[CollectionFreshness], *, lang: str) -> str:
+    if not rows:
+        return f'<p class="small">{tr(lang, "هنوز کالکشنی وجود ندارد.", "No collections yet.")}</p>'
+    body = "".join(
+        "<tr>"
+        f"<td>{esc(row.collection_name)}</td>"
+        f"<td>{_dt(row.last_indexed_at, lang) if row.last_indexed_at else tr(lang, 'هرگز', 'Never')}</td>"
+        f"<td>{digits(lang, row.item_count)}</td>"
+        f"<td>{digits(lang, row.unindexed_items)}</td>"
+        f"<td>{digits(lang, row.queued_jobs)}</td>"
+        f"<td>{digits(lang, row.running_jobs)}</td>"
+        f"<td>{digits(lang, row.failed_jobs)}</td>"
+        "</tr>"
+        for row in rows
+    )
+    return (
+        '<table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'کالکشن', 'Collection')}</th>"
+        f"<th>{tr(lang, 'آخرین نمایه‌سازی', 'Last indexed')}</th>"
+        f"<th>{tr(lang, 'آیتم‌ها', 'Items')}</th>"
+        f"<th>{tr(lang, 'نمایه‌نشده', 'Unindexed')}</th>"
+        f"<th>{tr(lang, 'در صف', 'Queued')}</th>"
+        f"<th>{tr(lang, 'در حال اجرا', 'Running')}</th>"
+        f"<th>{tr(lang, 'ناموفق', 'Failed')}</th>"
+        f"</tr></thead><tbody>{body}</tbody></table>"
+    )
+
+
 def render_analytics_page(
     user: DashboardUser,
     *,
@@ -1386,6 +1475,10 @@ def render_analytics_page(
     clicks: list[ClickCount],
     ratings: RatingSummary,
     recent: list[RatingRow],
+    answer: LatencyStats,
+    search: LatencyStats,
+    usage: UsageSummary,
+    freshness: list[CollectionFreshness],
     window_days: int = ANALYTICS_WINDOW_DAYS,
     lang: str = "fa",
 ) -> str:
@@ -1403,6 +1496,18 @@ def render_analytics_page(
             lang,
         )
         + f'<div class="card section"><p class="small">{esc(note)}</p></div>'
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'تأخیر', 'Latency')}</h2>"
+        + _latency_html(answer, search, lang=lang)
+        + "</div>"
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'هزینه و نرخ جایگزینی', 'Cost & fallback rate')}</h2>"
+        + _usage_html(usage, lang=lang)
+        + "</div>"
+        + '<div class="card section">'
+        + f"<h2>{tr(lang, 'تازگی نمایه‌سازی', 'Index freshness')}</h2>"
+        + _freshness_html(freshness, lang=lang)
+        + "</div>"
         + '<div class="card section">'
         + f"<h2>{tr(lang, 'پرس‌وجوهای پرتکرار', 'Top queries')}</h2>"
         + _analytics_queries_table(
@@ -1466,6 +1571,10 @@ def analytics_page(
             clicks=top_clicks(conn, workspace_id),
             ratings=rating_summary(conn, workspace_id),
             recent=recent_ratings(conn, workspace_id),
+            answer=answer_latency(conn, workspace_id),
+            search=search_latency(conn, workspace_id),
+            usage=usage_summary(conn, workspace_id),
+            freshness=collection_freshness(conn, workspace_id),
             lang=lang,
         ),
         headers={"Cache-Control": "no-store"},

@@ -211,8 +211,8 @@ def record_usage(
         "INSERT INTO llm_usage"
         " (workspace_id, collection_id, provider, model, prompt_tokens,"
         "  completion_tokens, total_tokens, cost_usd, latency_ms, status,"
-        "  estimated)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        "  estimated, attempts)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
         (
             workspace_id,
             collection_id,
@@ -225,6 +225,7 @@ def record_usage(
             usage.latency_ms,
             status,
             usage.estimated,
+            list(usage.attempts),
         ),
     )
     logged = usage.as_dict(

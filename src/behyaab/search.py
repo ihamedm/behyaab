@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -461,6 +462,7 @@ def search_collection(
     key: Annotated[ApiKeyContext, Depends(require_search_key)],
     conn: Annotated[psycopg.Connection, Depends(get_db)],
 ) -> list[SearchResult]:
+    started = time.perf_counter()
     results = execute_search(
         conn,
         collection_id,
@@ -470,6 +472,7 @@ def search_collection(
         workspace_id=key.workspace_id,
         reranker=get_reranker(request) if body.rerank else None,
     )
+    latency_ms = max(0, round((time.perf_counter() - started) * 1000))
     try:
         record_event(
             conn,
@@ -480,6 +483,7 @@ def search_collection(
                 "result_count": len(results),
                 "zero_results": len(results) == 0,
                 "mode": body.mode,
+                "latency_ms": latency_ms,
             },
             collection_id=collection_id,
         )

@@ -234,16 +234,15 @@ class TestEvents:
             " WHERE workspace_id = %s",
             (workspace,),
         ).fetchone()
-        assert event == (
-            "search",
-            {
-                "query": "mail [email] [phone]",
-                "result_count": 0,
-                "zero_results": True,
-                "mode": "lexical",
-            },
-            collection,
-        )
+        assert event[0] == "search"
+        assert event[2] == collection
+        payload = event[1]
+        assert payload["query"] == "mail [email] [phone]"
+        assert payload["result_count"] == 0
+        assert payload["zero_results"] is True
+        assert payload["mode"] == "lexical"
+        assert isinstance(payload["latency_ms"], int)
+        assert payload["latency_ms"] >= 0
 
     def test_dashboard_retention_setting_and_permissions(self, client, conn, workspace):
         owner = create_user(
