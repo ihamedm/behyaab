@@ -2,11 +2,12 @@
 
 ## Doing (max 1)
 <!-- card: - [P1.3] title · agent · started · branch · Next step: ... -->
+- [P8.2] Generated short recommendation above the results, cited. · opencode/deepseek-v4.1-flash-free · 2026-12-27 · main · Next step: add a cited short recommendation above /directory results using the existing generation/fallback pipeline.
 
 ## Ready
-- [P8.2] Generated short recommendation above the results, cited.
 - [P8.3] Customer integration through the API (with written permission for data).
 - [P8.4] Security and load tests; backup, restore, upgrade guide.
+- [P8.5] Guides (en, fa), CONTRIBUTING, demo site.
 
 ## Review (waiting for owner)
 
