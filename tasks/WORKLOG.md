@@ -474,3 +474,11 @@ Not finished: nothing for P9.3; http node remains P9.4.
 Next step: P9.4 HTTP node with allow-list and SSRF protection.
 Problems: none.
 Commits: chore(board): start P9.3 (699045e); this commit (feat(workflows): implement workflow node handlers [P9.3]).
+
+
+## 2026-12-27 18:26 · QwenWork · P8.6 removed (owner decision)
+Did: owner decided completely no release process is needed. Removed P8.6 Release v1.0 task/card from tasks/ROADMAP.md (Phase 8 heading now "Demo 2" only) and tasks/BOARD.md Review, removed its Persian title mapping from src/behyaab/roadmap.py, and added an explicit rule to AGENTS.md and docs/DEVELOPMENT.md: never create release tasks, release tags or GitHub releases; version/release notes in docs/ are optional documentation not gated on publication. Case studies (docs/case-studies/*), docs/RELEASE_v1.0.md and version 1.0.0 remain as documentation only. The earlier pushed tag v1.0.0 was left untouched (deleting a public tag is a destructive external action; owner can remove it if desired); no GitHub Release page is needed. No code logic changed except removing an unused translation entry.
+Not finished: nothing — release task removed; next Ready P9.4, P9.5, P9.6, P9.7.
+Next step: P9.4 HTTP node with allow-list and SSRF protection.
+Problems: none.
+Commits: this entry (chore(board): remove release task and add no-release rule).

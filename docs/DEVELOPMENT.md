@@ -44,6 +44,7 @@ hand. Therefore:
 ## Working rules (summary; AGENTS.md has the full protocol)
 
 - Conventional Commits with `[P*.task]` tag; push after every working step.
+- No release process: do not add release tasks, release tags or GitHub releases; docs version notes are optional and not gated on publication.
 - `main` stays green: CI (lint, tests, build, gitleaks) must pass.
 - CPU only. Never commit secrets or real customer data.
 - Prices/stock/shelf codes come from the database, never from a model.

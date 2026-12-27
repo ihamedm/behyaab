@@ -51,6 +51,7 @@ If push fails, stop and write the reason on the card.
 - Always reply to the owner in English in conversations.
 - Never commit secrets or real customer data. Use synthetic sample data. Never paste real business data into an agent session.
 - Never force-push or rewrite published history.
+- Releases are not part of the task workflow: never create release tasks, release tags or GitHub releases. Version/release notes in `docs/` are optional documentation and are never gated on publication.
 - Prices, stock and shelf codes come from the database. A language model never generates or calculates them.
 - Restricted fields (e.g. purchase price) are filtered on the server before results reach a model or a client.
 - Must run on CPU only.

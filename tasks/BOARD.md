@@ -10,7 +10,6 @@
 - [P9.7] Templates for the two demos; per-workflow statistics.
 
 ## Review (waiting for owner)
-- [P8.6] Release v1.0 and write the case studies. · QwenWork · 2026-12-27 · main · OWNER APPROVED. Materials done (docs/case-studies/*, docs/RELEASE_v1.0.md, version 1.0.0, README/guide links). Annotated tag v1.0.0 created at e9c63ab and pushed to origin (verified via git ls-remote: refs/tags/v1.0.0 -> 2ff73045 -> e9c63ab). Pending: GitHub Release page not created — this session has no gh CLI, no GITHUB_TOKEN/GitHub credential, and no browser plugin; owner can create it from docs/RELEASE_v1.0.md at https://github.com/ihamedm/behyaab/releases/new?tag=v1.0.0 (or provide a token), then tick P8.6 in ROADMAP.
 
 ## Blocked
 - [P5.2] Local model adapter and benchmark on the reference machine. · QwenWork · 2026-12-26 · main · ADAPTER DONE, BENCHMARK BLOCKED ON HARDWARE: src/behyaab/generation.py LocalGenerator (provider=local, OpenAI-compatible for Ollama/llama.cpp) + env BEHYAAB_LOCAL_LLM_* + create_local_generator/local_generation_configured, docs/GENERATION.md local section, benchmarks/benchmark_local_generation.py (timing/chars-per-second/token report + offline --smoke), tests/test_generation.py and test_benchmark_local_generation.py 17 passed, ruff clean. No ollama/llama.cpp/local model installed on this 2-core machine; benchmark on the reference machine still needed with a local model on a stronger machine, then tick P5.2.
