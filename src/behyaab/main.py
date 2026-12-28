@@ -2,9 +2,11 @@
 
 import logging
 import time
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from behyaab.analytics import router as analytics_router
 from behyaab.answers import router as answers_router
@@ -25,6 +27,7 @@ from behyaab.widget import router as widget_router
 
 logger = logging.getLogger(__name__)
 started_at = time.time()
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 def create_app(embedder: Embedder | None = None) -> FastAPI:
@@ -35,6 +38,7 @@ def create_app(embedder: Embedder | None = None) -> FastAPI:
         debug=settings.debug,
     )
     app.state.embedder = embedder
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(analytics_router)
     app.include_router(answers_router)
     app.include_router(api_keys_router)

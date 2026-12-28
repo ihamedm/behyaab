@@ -100,17 +100,24 @@ def _priced_results(results: list, role: str) -> list:
 def _render_results(results: list, role: str, lang: str = "fa") -> str:
     if not results:
         return (
-            f'<p class="empty">{tr(lang, "نتیجه‌ای پیدا نشد.", "No results found.")}</p>'
+            '<div class="seller-empty">'
+            '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            'stroke-width="1.75" stroke-linecap="round" aria-hidden="true">'
+            '<path d="M 11 4 a 7 7 0 1 0 0.01 0 M 20 20 L 16.5 16.5"/></svg>'
+            f'<div class="title">{tr(lang, "نتیجه‌ای پیدا نشد.", "No results found.")}</div>'
+            "</div>"
         )
     columns = _columns(role, lang)
     header = "".join(f"<th>{_esc(label)}</th>" for _, label in columns)
     rows = []
     for result in results:
-        cells = "".join(
-            f"<td>{_cell(field, result.fields.get(field), lang)}</td>"
-            for field, _ in columns
-        )
-        rows.append(f"<tr>{cells}</tr>")
+        cells = []
+        for field, _ in columns:
+            cell_class = ' class="ltr"' if field in {"part_code", "shelf"} else ""
+            cells.append(
+                f"<td{cell_class}>{_cell(field, result.fields.get(field), lang)}</td>"
+            )
+        rows.append(f"<tr>{''.join(cells)}</tr>")
     count_label = tr(
         lang,
         "نتیجه",
@@ -118,50 +125,9 @@ def _render_results(results: list, role: str, lang: str = "fa") -> str:
     )
     return (
         f'<p class="count">{digits(lang, len(results))} {count_label}</p>'
-        f'<div class="table-wrap"><table><thead><tr>{header}</tr></thead>'
+        f'<div class="table-wrap"><table class="data"><thead><tr>{header}</tr></thead>'
         f"<tbody>{''.join(rows)}</tbody></table></div>"
     )
-
-
-_CSS = """
-:root { color-scheme: light; --bg:#f3f5f8; --card:#ffffff; --line:#dde2e8; --text:#1b2430;
-  --muted:#687586; --green:#16a34a; --blue:#2563eb; }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
-  background: var(--bg); color: var(--text); line-height: 1.8; padding: 28px 16px 48px; }
-.wrap { max-width: 1080px; margin: 0 auto; }
-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
-  flex-wrap: wrap; margin-bottom: 18px; }
-h1 { font-size: 24px; font-weight: 800; }
-.sub { color: var(--muted); font-size: 13px; }
-a { color: var(--blue); text-decoration: none; }
-a:hover { text-decoration: underline; }
-.search { display: flex; gap: 8px; background: var(--card); border: 1px solid var(--line);
-  border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-.search input { flex: 1; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px;
-  font: inherit; }
-.search button { border: 0; border-radius: 9px; background: var(--green); color: #fff;
-  padding: 0 22px; font: inherit; font-weight: 700; cursor: pointer; }
-.search select { border: 1px solid var(--line); border-radius: 9px; padding: 10px 8px;
-  font: inherit; background: #fff; }
-.samples { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; font-size: 12.5px; }
-.samples span { color: var(--muted); }
-.samples a { background: #e8eef9; border-radius: 999px; padding: 2px 10px; color: #1d4ed8; }
-.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  padding: 16px 18px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
-.empty { color: var(--muted); font-size: 13px; }
-.count { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; }
-th { color: #475569; font-size: 12px; background: #f8fafc; white-space: nowrap; }
-tbody tr:last-child td { border-bottom: 0; }
-td:nth-child(2), td:nth-child(3) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  direction: ltr; text-align: right; unicode-bidi: isolate; }
-td:nth-child(4), td:nth-child(5) { white-space: nowrap; }
-.status { color: var(--muted); font-size: 12px; margin-top: 16px; }
-@media (max-width: 640px) { .search { flex-direction: column; } .search button { padding: 10px; } }
-"""
 
 
 def _role_option(role: str, current: str, lang: str = "fa") -> str:
@@ -179,11 +145,18 @@ def render_seller_page(
 ) -> str:
     base = f"/seller/{collection_id}"
     samples = " ".join(
-        f'<a href="{base}?q={quote(sample)}&amp;role={role}">{_esc(sample)}</a>'
+        f'<a class="chip" href="{base}?q={quote(sample)}&amp;role={role}">{_esc(sample)}</a>'
         for sample in SAMPLE_QUERIES
     )
     if results is None:
-        body = f'<p class="empty">{tr(lang, "نام قطعه، شماره قطعه یا مشخصات آن را بنویسید.", "Enter a part name, part number or specification.")}</p>'
+        body = (
+            '<div class="seller-empty">'
+            '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            'stroke-width="1.75" stroke-linecap="round" aria-hidden="true">'
+            '<path d="M 11 4 a 7 7 0 1 0 0.01 0 M 20 20 L 16.5 16.5"/></svg>'
+            f'<div class="title">{tr(lang, "نام قطعه، شماره قطعه یا مشخصات آن را بنویسید.", "Enter a part name, part number or specification.")}</div>'
+            "</div>"
+        )
     else:
         body = _render_results(_priced_results(results, role), role, lang)
     rule = price_rule(role)
@@ -208,34 +181,58 @@ def render_seller_page(
     lang_target = "fa" if lang == "en" else "en"
     lang_label = "فارسی" if lang == "en" else "English"
     title = tr(lang, "بهیاب · جست‌وجوی فروشنده", "Behyaab · Seller search")
+    role_label = tr(lang, ROLE_LABELS_FA[role], ROLE_LABELS_EN[role])
+    theme_label = tr(lang, "پوسته", "Theme")
     return f"""<!doctype html>
 <html lang="{html_lang(lang)}" dir="{html_dir(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_esc(title)}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2316a34a'/%3E%3C/svg%3E">
-<style>{_CSS}</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/shared.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <div>
-    <h1>{tr(lang, "فروشگاه قطعات الکترونیک · جست‌وجوی فروشنده", "Electronics parts shop · Seller search")}</h1>
-    <p class="sub">{tr(lang, "نام قطعه، شماره قطعه، قفسه، قیمت خرید و قیمت فروش", "Part name, part number, shelf, purchase price and sale price")}</p>
-  </div>
-  <span><a href="/lang/{lang_target}?next={quote(base, safe="/")}">{lang_label}</a> · <a href="/roadmap">{tr(lang, "رودمپ پروژه", "Project roadmap")}</a></span>
+<header class="topbar seller-topbar">
+  <a class="brand" href="/roadmap">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    {tr(lang, "بهیاب · جست‌وجوی فروشنده", "Behyaab · Seller search")}
+  </a>
+  <nav>
+    <a href="/roadmap">{tr(lang, "رودمپ پروژه", "Project roadmap")}</a>
+    <a href="{base}" aria-current="page">{tr(lang, "جست‌وجوی فروشنده", "Seller search")}</a>
+    <a href="/dashboard">{tr(lang, "میزکار", "Dashboard")}</a>
+    <a href="/demo">{tr(lang, "دمو", "Demo")}</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="badge badge-info">{_esc(role_label)}</span>
+  <a class="btn btn-ghost btn-sm" style="margin-top:0" href="/lang/{lang_target}?next={quote(base, safe="/")}">{lang_label}</a>
+  <button type="button" class="btn btn-ghost btn-sm theme-toggle" style="margin-top:0" data-toggle-theme aria-label="{_esc(theme_label)}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>{_esc(theme_label)}</span>
+  </button>
 </header>
-<form class="search" method="get" action="{base}">
-  <input type="search" name="q" value="{_esc(query)}" maxlength="2000"
-    placeholder="{tr(lang, "مثلاً رگولاتور پنج ولت یا 78L05", "e.g. 5V voltage regulator or 78L05")}" aria-label="{tr(lang, "جست‌وجو", "Search")}">
-  <select name="role" aria-label="{tr(lang, "نقش", "Role")}">{options}</select>
-  <button type="submit">{tr(lang, "جست‌وجو", "Search")}</button>
-</form>
-<div class="samples"><span>{tr(lang, "نمونه:", "Examples:")}</span> {samples}</div>
-<section class="panel">{body}</section>
-<p class="status">{rule_text}<br>{tr(lang, "قیمت خرید مستقیم از پایگاه داده می‌آید و قیمت فروش با قاعده نقش در کد حساب می‌شود.", "Purchase price comes directly from the database and sale price is computed by role rules in code.")}</p>
+<main class="page">
+<div class="container">
+  <div class="page-head">
+    <h1>{tr(lang, "جست‌وجوی قطعات", "Parts search")}</h1>
+    <span class="sub">{tr(lang, "فروشگاه قطعات الکترونیک · جست‌وجوی فروشنده · نام قطعه، شماره قطعه، قفسه، قیمت خرید و قیمت فروش", "Electronics parts shop · Seller search · part name, part number, shelf, purchase price and sale price")}</span>
+  </div>
+  <form class="search search-lg seller-search-row" method="get" action="{base}" role="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M 11 4 a 7 7 0 1 0 0.01 0 M 20 20 L 16.5 16.5"/></svg>
+    <input type="search" name="q" value="{_esc(query)}" maxlength="2000"
+      placeholder="{tr(lang, "مثلاً رگولاتور پنج ولت یا 78L05", "e.g. 5V voltage regulator or 78L05")}" aria-label="{tr(lang, "جست‌وجو", "Search")}">
+    <select name="role" aria-label="{tr(lang, "نقش", "Role")}" style="width:auto">{options}</select>
+    <button type="submit" class="btn btn-primary" style="margin-top:0">{tr(lang, "جست‌وجو", "Search")}</button>
+  </form>
+  <div class="samples seller-meta-row"><span>{tr(lang, "نمونه:", "Examples:")}</span> {samples}</div>
+  <section class="card seller-panel">{body}</section>
+  <p class="seller-status">{rule_text}<br>{tr(lang, "قیمت خرید مستقیم از پایگاه داده می‌آید و قیمت فروش با قاعده نقش در کد حساب می‌شود.", "Purchase price comes directly from the database and sale price is computed by role rules in code.")}</p>
 </div>
+</main>
 </body>
 </html>"""
 

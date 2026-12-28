@@ -261,13 +261,6 @@ def _render_roadmap_task(done: bool, raw: str) -> str:
 
 
 def _render_board_card(name: str, item: str) -> str:
-    style = {
-        "Done": "done",
-        "Doing": "doing",
-        "Blocked": "blocked",
-        "Review": "review",
-        "Ready": "todo",
-    }.get(name, "todo")
     parts = [part.strip() for part in item.split(" · ") if part.strip()]
     first = parts[0] if parts else item
     task_id = ""
@@ -285,7 +278,9 @@ def _render_board_card(name: str, item: str) -> str:
     meta: list[str] = []
     for part in parts[1:]:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", part):
-            meta.append(f"تاریخ: {_fa_digits(part)}")
+            meta.append(
+                f'تاریخ: <span class="ltr" style="font-family:inherit">{_fa_digits(part)}</span>'
+            )
         elif part in ("main", "Doing", "Ready", "Review", "Blocked", "Done"):
             meta.append(f"شاخه: {_esc(part)}")
         elif part.startswith("Next step:"):
@@ -293,8 +288,8 @@ def _render_board_card(name: str, item: str) -> str:
         elif re.match(r"^[A-Za-z0-9_./-]+$", part) and len(meta) == 0:
             meta.append(f"ایجنت: {_esc(part)}")
     id_html = f'<span class="tid">{_esc(task_id)}</span> ' if task_id else ""
-    meta_html = f'<div class="meta">{" · ".join(meta)}</div>' if meta else ""
-    return f'<div class="card {style}"><div class="card-title">{id_html}{_esc(title)}</div>{meta_html}</div>'
+    meta_html = f'<div class="m">{" · ".join(meta)}</div>' if meta else ""
+    return f'<article class="kcard"><div class="t">{id_html}{_esc(title)}</div>{meta_html}</article>'
 
 
 def _render_done_chips(items: list[str]) -> str:
@@ -314,6 +309,15 @@ def _render_done_chips(items: list[str]) -> str:
     )
 
 
+COLUMN_BADGES = {
+    "Doing": "badge-doing",
+    "Ready": "badge-info",
+    "Review": "badge-wait",
+    "Blocked": "badge-blocked",
+    "Done": "badge-done",
+}
+
+
 def _render_column(name: str, items: list[str]) -> str:
     if name == "Done":
         cards = _render_done_chips(items)
@@ -321,11 +325,12 @@ def _render_column(name: str, items: list[str]) -> str:
         cards = "".join(_render_board_card(name, item) for item in items)
         if not cards:
             cards = '<p class="empty">—</p>'
+    badge = COLUMN_BADGES.get(name, "badge-info")
     return (
-        f'<section class="col col-{name.lower()}">'
-        f'<div class="col-head"><h3>{_esc(COLUMN_LABELS[name])}</h3>'
-        f'<span class="count">{_fa_digits(len(items))}</span></div>'
-        f'<div class="cards">{cards}</div></section>'
+        f'<section class="kcol kcol-{name.lower()}" aria-label="{_esc(COLUMN_LABELS[name])}">'
+        f'<header class="kcol-head"><span class="badge {badge}">{_esc(COLUMN_LABELS[name])}</span>'
+        f'<span class="count num">{_fa_digits(len(items))}</span></header>'
+        f'<div class="kcol-body">{cards}</div></section>'
     )
 
 
@@ -337,84 +342,20 @@ def _phase_title_fa(phase: dict) -> str:
     return title
 
 
-_CSS = """
-:root { color-scheme: light; --bg:#f3f5f8; --card:#ffffff; --line:#dde2e8; --text:#1b2430; --muted:#687586;
-  --blue:#2563eb; --green:#16a34a; --amber:#c98a12; --red:#c2412d; --violet:#7c3aed; }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
-  background: var(--bg); color: var(--text); line-height: 1.8; padding: 28px 16px 48px; }
-.wrap { max-width: 1240px; margin: 0 auto; }
-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-  gap: 16px; margin-bottom: 20px; }
-h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.2px; }
-.sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.brand-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--green); margin-inline-end: 8px; vertical-align: middle; }
-.summary { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  padding: 16px 20px; margin-bottom: 28px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
-.summary-top { display: flex; justify-content: space-between; align-items: baseline;
-  gap: 12px; font-size: 13px; margin-bottom: 10px; }
-.summary-top strong { font-size: 15px; }
-.progress { height: 10px; background: #e7ebf0; border-radius: 999px; overflow: hidden; }
-.progress > span { display: block; height: 100%; background: var(--green); border-radius: 999px; }
-h2 { font-size: 18px; margin: 30px 0 14px; display: flex; align-items: center; gap: 8px; }
-h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--blue); }
-.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.col { background: #e9edf2; border-radius: 12px; padding: 10px; border-top: 3px solid #94a3b8; }
-.col-doing { border-top-color: var(--blue); }
-.col-ready { border-top-color: var(--amber); }
-.col-review { border-top-color: var(--violet); }
-.col-blocked { border-top-color: var(--red); }
-.col-done { border-top-color: var(--green); }
-.col-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 8px; }
-.col-head h3 { font-size: 13px; font-weight: 700; color: #334155; }
-.count { font-size: 11px; background: #ffffffaa; border-radius: 999px; padding: 1px 8px; color: #475569; }
-.cards { display: flex; flex-direction: column; gap: 8px; }
-.card { background: var(--card); border-radius: 9px; padding: 9px 11px; font-size: 12.5px;
-  box-shadow: 0 1px 2px rgba(15,23,42,.08); border-inline-start: 3px solid #cbd5e1; }
-.card.done { border-inline-start-color: var(--green); }
-.card.doing { border-inline-start-color: var(--blue); }
-.card.review { border-inline-start-color: var(--violet); }
-.card.blocked { border-inline-start-color: var(--red); }
-.card-title { line-height: 1.7; }
-.meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
-.phase-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.phase-chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
-  color: #166534; background: #dcfce7; border: 1px solid #bbf7d0; border-radius: 999px;
-  padding: 2px 9px; direction: ltr; unicode-bidi: isolate; }
-.tid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
-  color: #475569; background: #eef2f7; border-radius: 4px; padding: 1px 5px; direction: ltr;
-  display: inline-block; unicode-bidi: isolate; }
-.empty { color: #94a3b8; font-size: 12px; padding: 4px 6px; }
-.phases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.phase { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.phase-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.phase-head h3 { font-size: 14px; }
-.phase-stat { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
-.phase .progress { height: 6px; margin: 8px 0 10px; }
-.task-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
-.task-list li { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; line-height: 1.75; }
-.task-list .mark { flex: none; width: 16px; text-align: center; font-size: 11px; margin-top: 3px; }
-li.done .mark { color: var(--green); }
-li.done .task-text { color: #64748b; }
-li.todo .mark { color: #94a3b8; }
-.backlog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.backlog-col { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.backlog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.backlog-head h3 { font-size: 14px; }
-.backlog-col ul { list-style: none; display: flex; flex-direction: column; gap: 5px; }
-.backlog-col li { font-size: 12.5px; display: flex; gap: 8px; align-items: flex-start; line-height: 1.7; }
-.backlog-col li::before { content: "•"; color: var(--amber); flex: none; }
-footer { margin-top: 34px; text-align: center; color: #8a97a6; font-size: 11.5px; }
-@media (max-width: 980px) {
-  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .phases, .backlog { grid-template-columns: 1fr; }
-}
-@media (max-width: 560px) {
-  .board { grid-template-columns: 1fr; }
-  body { padding: 18px 10px 36px; }
-}
-"""
+def _phase_badge(done_count: int, count: int) -> str:
+    if count and done_count == count:
+        return '<span class="badge badge-done">تمام‌شده</span>'
+    if done_count:
+        return '<span class="badge badge-doing">در حال انجام</span>'
+    return '<span class="badge badge-info">آماده</span>'
+
+
+def _brand_svg() -> str:
+    return (
+        '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+        '<path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>'
+    )
 
 
 def render_page(board_text: str, roadmap_text: str, backlog_text: str = "") -> str:
@@ -432,6 +373,19 @@ def render_page(board_text: str, roadmap_text: str, backlog_text: str = "") -> s
     board_html = "".join(
         _render_column(name, board.get(name, [])) for name in COLUMN_ORDER
     )
+    column_counts = {name: len(board.get(name, [])) for name in COLUMN_ORDER}
+    stats = [
+        (f"{_fa_digits(percent)}٪", progress_text),
+        (_fa_digits(column_counts["Doing"]), "در حال انجام"),
+        (_fa_digits(column_counts["Ready"]), "آماده"),
+        (_fa_digits(column_counts["Review"]), "در انتظار بررسی مالک"),
+        (_fa_digits(column_counts["Blocked"]), "مسدود"),
+        (_fa_digits(column_counts["Done"]), "انجام‌شده"),
+    ]
+    stats_html = "".join(
+        f'<div class="stat"><span class="v num">{value}</span><span class="k">{label}</span></div>'
+        for value, label in stats
+    )
 
     phase_html = []
     for phase in phases:
@@ -440,12 +394,20 @@ def render_page(board_text: str, roadmap_text: str, backlog_text: str = "") -> s
         count = len(tasks)
         pct = round(100 * done_count / count) if count else 0
         items = "".join(_render_roadmap_task(done, raw) for done, raw in tasks)
+        fill_class = "fill fill-success" if count and done_count == count else "fill"
         phase_html.append(
-            '<div class="phase">'
-            f'<div class="phase-head"><h3>{_esc(_phase_title_fa(phase))}</h3>'
-            f'<span class="phase-stat">{_fa_digits(done_count)} از {_fa_digits(count)} · {_fa_digits(pct)}٪</span></div>'
-            f'<div class="progress"><span style="width:{pct}%"></span></div>'
-            f'<ul class="task-list">{items}</ul></div>'
+            '<div class="card phase-card">'
+            '<div class="card-head">'
+            f"<h2>{_esc(_phase_title_fa(phase))}</h2>"
+            f"{_phase_badge(done_count, count)}"
+            "</div>"
+            '<div class="card-body">'
+            f'<div class="progress" role="progressbar" aria-valuenow="{pct}" aria-valuemin="0" aria-valuemax="100">'
+            f'<div class="track"><div class="{fill_class}" style="width:{pct}%"></div></div>'
+            f'<span class="label num">{_fa_digits(pct)}٪</span></div>'
+            f'<p class="small" style="margin:var(--sp-2) 0">{_fa_digits(done_count)} از {_fa_digits(count)} · {_fa_digits(pct)}٪</p>'
+            f'<ul class="task-list">{items}</ul>'
+            "</div></div>"
         )
 
     backlog_html = []
@@ -455,10 +417,12 @@ def render_page(board_text: str, roadmap_text: str, backlog_text: str = "") -> s
             f"<li>{_esc(BACKLOG_ITEMS_FA.get(item, item))}</li>" for item in items
         )
         backlog_html.append(
-            '<div class="backlog-col">'
-            f'<div class="backlog-head"><h3>{_esc(label)}</h3>'
-            f'<span class="count">{_fa_digits(len(items))}</span></div>'
-            f"<ul>{list_items}</ul></div>"
+            '<div class="card">'
+            '<div class="card-head">'
+            f"<h2>{_esc(label)}</h2>"
+            f'<span class="badge num">{_fa_digits(len(items))}</span>'
+            "</div>"
+            f'<div class="card-body"><ul class="backlog-list">{list_items}</ul></div></div>'
         )
 
     return f"""<!doctype html>
@@ -467,34 +431,55 @@ def render_page(board_text: str, roadmap_text: str, backlog_text: str = "") -> s
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>بهیاب · رودمپ</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2316a34a'/%3E%3C/svg%3E">
-<style>{_CSS}</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/shared.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
 </head>
 <body>
-<div class="wrap">
-<header>
-  <div>
-    <h1><span class="brand-dot"></span>رودمپ بهیاب</h1>
-    <p class="sub">جست‌وجوی مفهومی روی داده‌های وب‌سایت شما، همیشه به‌روز — نمای زنده وضعیت پروژه</p>
-  </div>
+<header class="topbar">
+  <a class="brand" href="/roadmap">{_brand_svg()}بهیاب</a>
+  <nav>
+    <a href="/roadmap" aria-current="page">نقشه‌راه</a>
+    <a href="/demo">دمو</a>
+    <a href="/dashboard">میزکار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="muted" style="font-size:var(--fs-caption)">به‌روزرسانی خودکار از <span class="ltr">tasks/BOARD.md</span></span>
+  <button type="button" class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme aria-label="تغییر پوسته">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
 </header>
+<main class="page roadmap">
+<div class="container">
+  <div class="page-head">
+    <h1>نقشه‌راه بهیاب</h1>
+    <span class="sub">رودمپ بهیاب · جست‌وجوی مفهومی روی داده‌های وب‌سایت شما، همیشه به‌روز</span>
+  </div>
 
-<div class="summary">
-  <div class="summary-top"><strong>پیشرفت کل نقشه راه</strong><span>{progress_text}</span></div>
-  <div class="progress"><span style="width:{percent}%"></span></div>
+  <div class="card card-pad" style="margin-bottom:var(--sp-6)">
+    <div class="row" style="flex-wrap:wrap; gap:var(--sp-5)">{stats_html}</div>
+    <hr class="sep">
+    <div class="progress" role="progressbar" aria-valuenow="{percent}" aria-valuemin="0" aria-valuemax="100">
+      <div class="track"><div class="fill fill-success" style="width:{percent}%"></div></div>
+      <span class="label num">{progress_text}</span>
+    </div>
+  </div>
+
+  <h2 style="margin-bottom:var(--sp-3)">وضعیت کارها</h2>
+  <div class="kanban" style="margin-bottom:var(--sp-8);grid-auto-columns:minmax(200px,1fr)">{board_html}</div>
+
+  <h2 style="margin-bottom:var(--sp-3)">فازها</h2>
+  <div class="grid phases-grid" style="margin-bottom:var(--sp-8)">{"".join(phase_html)}</div>
+
+  <h2 style="margin-bottom:var(--sp-3)">بک-لاگ</h2>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">{"".join(backlog_html)}</div>
+
+  <footer class="roadmap-footer">این صفحه به‌صورت خودکار از فایل‌های <span class="ltr">tasks/BOARD.md</span>، <span class="ltr">tasks/ROADMAP.md</span> و <span class="ltr">tasks/BACKLOG.md</span> ساخته می‌شود و فقط خواندنی است.</footer>
 </div>
-
-<h2>برد تسک‌ها</h2>
-<div class="board">{board_html}</div>
-
-<h2>فازها</h2>
-<div class="phases">{"".join(phase_html)}</div>
-
-<h2>بک‌لاگ</h2>
-<div class="backlog">{"".join(backlog_html)}</div>
-
-<footer>این صفحه به‌صورت خودکار از فایل‌های tasks/BOARD.md، tasks/ROADMAP.md و tasks/BACKLOG.md ساخته می‌شود و فقط خواندنی است.</footer>
-</div>
+</main>
 </body>
 </html>"""
 

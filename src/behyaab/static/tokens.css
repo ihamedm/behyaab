@@ -1,0 +1,95 @@
+/* Behyaab design tokens — generated from tokens.json (single source of truth).
+   Light is default under :root; dark applies with [data-theme="dark"].
+   The React app and server-rendered pages consume this file unchanged;
+   the chat widget scopes the same tokens inside its Shadow DOM host. */
+
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-SemiBold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-ExtraBold.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-Black.woff2") format("woff2"); font-weight: 900; font-display: swap; }
+
+:root {
+  /* font */
+  --font-family: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  --font-family-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --lh-tight: 1.4; --lh-body: 1.7; --lh-loose: 1.85;
+
+  /* typography — product scale */
+  --fs-caption: 11px; --fs-body-sm: 13px; --fs-body: 14px; --fs-body-lg: 16px;
+  --fs-heading-sm: 16px; --fs-heading: 18px; --fs-heading-lg: 22px; --fs-display-sm: 26px;
+  /* display scale — landing only */
+  --fs-display: 48px; --fs-lead: 20px;
+
+  /* space (4px grid) */
+  --sp-0: 0px; --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px; --sp-24: 96px;
+
+  /* radius + elevation + z-index */
+  --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-pill: 999px;
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.08);
+  --z-raised: 10; --z-sticky: 100; --z-dropdown: 200; --z-overlay: 300; --z-modal: 400; --z-toast: 500;
+
+  /* motion */
+  --duration-instant: 80ms; --duration-fast: 120ms; --duration-base: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* light theme — base colors */
+  --bg-canvas: #F7F8FA; --bg-surface: #FFFFFF; --bg-raised: #FFFFFF; --bg-sunken: #EFF1F4;
+  --bg-overlay: rgba(15, 23, 42, 0.40);
+  --border-subtle: #E4E7EC; --border-default: #D5DAE1; --border-strong: #B9C0CA;
+  --text-primary: #1A2233; --text-secondary: #4A5568; --text-muted: #6B7686;
+  --text-inverted: #FFFFFF; --text-on-accent: #FFFFFF;
+
+  /* light theme — accent */
+  --accent-solid: #0F62FE; --accent-solid-hover: #0A4FCC; --accent-solid-active: #0844AD;
+  --accent-soft-bg: #E0ECFF; --accent-soft-border: #B4CCF5; --accent-soft-text: #0A4A9E;
+
+  /* light theme — status */
+  --status-done-bg: #E6F6ED;  --status-done-border: #AEE6C3;  --status-done-text: #0B5D33;
+  --status-doing-bg: #E0ECFF; --status-doing-border: #B4CCF5; --status-doing-text: #0A4A9E;
+  --status-wait-bg: #FFF4E0;  --status-wait-border: #F5D0A4;  --status-wait-text: #8A5300;
+  --status-blocked-bg: #FDE8E8; --status-blocked-border: #F5B4B4; --status-blocked-text: #A11212;
+  --status-info-bg: #E8F4FD;  --status-info-border: #B7DBF5;  --status-info-text: #07477A;
+
+  /* light theme — semantic */
+  --success: #0E8345; --warning: #B9770E; --danger: #C81E1E; --danger-hover: #A51616;
+  --success-bg: #E6F6ED; --warning-bg: #FFF4E0; --danger-bg: #FDE8E8;
+
+  /* light theme — chart */
+  --chart-1: #0F62FE; --chart-2: #0E8345; --chart-3: #B9770E; --chart-4: #8256D8; --chart-5: #0F766E;
+  --chart-grid: #E4E7EC; --chart-axis: #7A8494;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0D1117; --bg-surface: #151A21; --bg-raised: #1B222C; --bg-sunken: #0A0E13;
+  --bg-overlay: rgba(0, 0, 0, 0.60);
+  --border-subtle: #242C37; --border-default: #2E3846; --border-strong: #3E4A5C;
+  --text-primary: #E8EDF4; --text-secondary: #B4BDCB; --text-muted: #8A94A6;
+  --text-inverted: #0D1117; --text-on-accent: #FFFFFF;
+
+  --accent-solid: #2E6FE8; --accent-solid-hover: #60A5FA; --accent-solid-active: #2563EB;
+  --accent-soft-bg: #12233F; --accent-soft-border: #1E3A6E; --accent-soft-text: #9CC4FF;
+
+  --status-done-bg: #0D2818;  --status-done-border: #1E4A2E;  --status-done-text: #57C88A;
+  --status-doing-bg: #12233F; --status-doing-border: #1E3A6E; --status-doing-text: #9CC4FF;
+  --status-wait-bg: #2A1E0A;  --status-wait-border: #4A3512;  --status-wait-text: #E5B45F;
+  --status-blocked-bg: #2E1111; --status-blocked-border: #5C1F1F; --status-blocked-text: #F08484;
+  --status-info-bg: #0E2233;  --status-info-border: #1D4356;  --status-info-text: #7FC3E8;
+
+  --success: #57C88A; --warning: #E5B45F; --danger: #F08484; --danger-hover: #F5A5A5;
+  --success-bg: #0D2818; --warning-bg: #2A1E0A; --danger-bg: #2E1111;
+
+  --chart-1: #3B82F6; --chart-2: #57C88A; --chart-3: #E5B45F; --chart-4: #A78BFA; --chart-5: #2DD4BF;
+  --chart-grid: #242C37; --chart-axis: #8A94A6;
+
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.40), 0 4px 12px rgba(0, 0, 0, 0.30);
+}
+
+/* Latin islands inside RTL text (part codes, IDs, monospace values) */
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: var(--font-family-mono); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

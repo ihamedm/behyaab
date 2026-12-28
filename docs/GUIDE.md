@@ -267,4 +267,5 @@ Events are masked for personal data and pruned by the retention setting
 - `CONTRIBUTING.md` — development workflow and pull requests
 - `docs/adr/0005-workflow-schema.md` — workflow JSON schema and node contract (Phase 9)
 - `docs/WORKFLOWS.md` — workflow runtime and HTTP node allowlist/secrets (P9.4)
+- `docs/design/README.md` — UI design system and screen mockups (`tokens.css`, fonts, icons)
 - `tasks/ROADMAP.md` — phases, tasks and status

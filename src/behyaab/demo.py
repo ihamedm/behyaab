@@ -47,7 +47,7 @@ def _card(
     title: str, body: str, links: list[tuple[str, str]], primary: bool = False
 ) -> str:
     anchors = "".join(
-        f'<a class="button{" primary" if primary and index == 0 else ""}" '
+        f'<a class="btn {"btn-primary" if primary and index == 0 else "btn-secondary"} button" '
         f'href="{_esc(href)}">{_esc(label)}</a>'
         for index, (href, label) in enumerate(links)
     )
@@ -186,28 +186,26 @@ def render_demo_page(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_esc(title)}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230f766e'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/shared.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
 <style>
-:root {{ --ink:#0f172a; --muted:#475569; --line:#dbe7e4; --brand:#0f766e; --bg:#f4faf8; --card:#ffffff; }}
-* {{ box-sizing:border-box; }}
-body {{ margin:0; background:var(--bg); color:var(--ink); font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif; line-height:1.8; }}
-.wrap {{ max-width:1080px; margin:0 auto; padding:28px 20px 56px; }}
-.top {{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:26px; }}
-h1 {{ margin:0 0 6px; font-size:clamp(1.6rem, 3vw, 2.2rem); }}
-.sub {{ margin:0; color:var(--muted); max-width:760px; }}
-.lang {{ white-space:nowrap; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 14px; }}
-.lang a {{ color:var(--brand); text-decoration:none; font-weight:600; }}
-.grid {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; }}
-.card {{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 18px 14px; display:flex; flex-direction:column; }}
-.card h2 {{ margin:0 0 8px; font-size:1.12rem; }}
-.card p {{ margin:0 0 14px; color:var(--muted); flex:1; }}
-.actions {{ display:flex; flex-wrap:wrap; gap:8px; }}
-.button {{ display:inline-block; padding:8px 14px; border-radius:10px; border:1px solid var(--line); color:var(--ink); text-decoration:none; font-weight:600; background:#fff; }}
-.button.primary {{ background:var(--brand); border-color:var(--brand); color:#fff; }}
-.footer {{ margin-top:26px; color:var(--muted); font-size:.9rem; }}
-.footer a {{ color:var(--brand); }}
-</style>
-</head>
+body {{ padding: 0; }}
+.wrap {{ max-width: 1120px; margin-inline: auto; padding: var(--sp-6) var(--sp-4) var(--sp-12); }}
+.top {{ display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-4); margin-bottom: var(--sp-6); }}
+h1 {{ margin: 0 0 var(--sp-1); font-size: var(--fs-display-sm); font-weight: 800; }}
+.sub {{ margin: 0; color: var(--text-muted); max-width: 760px; }}
+.lang {{ white-space: nowrap; }}
+.grid {{ margin-top: 0; }}
+.card {{ display: flex; flex-direction: column; overflow: visible; }}
+.card h2 {{ margin: 0 0 var(--sp-2); }}
+.card p {{ margin: 0 0 var(--sp-4); flex: 1; }}
+.actions {{ display: flex; flex-wrap: wrap; gap: var(--sp-2); }}
+.button {{ text-decoration: none; margin-top: 0; }}
+.footer {{ margin-top: var(--sp-6); color: var(--text-muted); font-size: var(--fs-body-sm); }}
+</style></head>
 <body>
 <div class="wrap">
 <header class="top">

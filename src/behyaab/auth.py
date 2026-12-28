@@ -411,89 +411,22 @@ def page_shell(
     lang: str = "fa",
     next_path: str = "/dashboard",
 ) -> str:
+    theme_label = tr(lang, "پوسته", "Theme")
     return f"""<!doctype html>
 <html lang="{html_lang(lang)}" dir="{html_dir(lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
-<style>
-:root {{ color-scheme: light; --bg:#f3f5f8; --card:#fff; --line:#dde2e8;
-  --text:#1b2430; --muted:#687586; --green:#16a34a; --blue:#2563eb; --red:#b91c1c; }}
-* {{ box-sizing: border-box; margin: 0; padding: 0; }}
-body {{ font-family: "Vazirmatn", "IRANSans", "Segoe UI", Tahoma, sans-serif;
-  background: var(--bg); color: var(--text); line-height: 1.8; padding: 28px 16px 48px; }}
-a {{ color: var(--blue); text-decoration: none; }}
-a:hover {{ text-decoration: underline; }}
-.wrap {{ max-width: 1060px; margin: 0 auto; }}
-.lang-switch {{ text-align: end; font-size: 12px; margin-bottom: 6px; }}
-.card {{ background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-  padding: 20px 22px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }}
-.login {{ max-width: 420px; margin: 48px auto 0; }}
-h1 {{ font-size: 22px; font-weight: 800; margin-bottom: 4px; }}
-.sub {{ color: var(--muted); font-size: 13px; margin-bottom: 18px; }}
-label {{ display: block; font-size: 13px; color: #475569; margin: 12px 0 4px; }}
-input {{ width: 100%; border: 1px solid var(--line); border-radius: 9px;
-  padding: 10px 12px; font: inherit; background: #fff; }}
-input[type=email], input[type=password] {{ direction: ltr; text-align: left; }}
-button {{ border: 0; border-radius: 9px; background: var(--green); color: #fff;
-  padding: 10px 22px; font: inherit; font-weight: 700; cursor: pointer; margin-top: 18px; }}
-button.logout {{ background: #64748b; margin: 0; padding: 7px 14px; font-size: 13px; }}
-.error {{ background: #fef2f2; color: var(--red); border: 1px solid #fecaca;
-  border-radius: 9px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }}
-header {{ display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  flex-wrap: wrap; margin-bottom: 18px; }}
-.meta {{ color: var(--muted); font-size: 13px; }}
-.grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px; margin-top: 16px; }}
-.card h2 {{ font-size: 15px; margin-bottom: 6px; }}
-.card p {{ color: var(--muted); font-size: 13px; }}
-.badge {{ display: inline-block; background: #e8eef9; color: #1d4ed8;
-  border-radius: 999px; padding: 2px 10px; font-size: 12px; margin: 2px 0 2px 4px; }}
-.soon {{ color: var(--muted); font-size: 12px; }}
-dl {{ display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 14px; }}
-dt {{ color: var(--muted); }}
-dd {{ overflow-wrap: anywhere; }}
-td {{ text-align: start; padding: 8px; border-bottom: 1px solid var(--line); }}
-tbody tr:last-child td {{ border-bottom: 0; }}
-.success {{ background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0;
-  border-radius: 9px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }}
-select {{ border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
-  font: inherit; background: #fff; width: 100%; }}
-table.dash {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
-table.dash th {{ color: #475569; font-size: 12px; background: #f8fafc;
-  padding: 8px; border-bottom: 1px solid var(--line); text-align: start;
-  white-space: nowrap; }}
-table.dash td {{ padding: 8px; border-bottom: 1px solid var(--line);
-  text-align: start; vertical-align: top; }}
-table.dash tbody tr:last-child td {{ border-bottom: 0; }}
-.section + .section {{ margin-top: 16px; }}
-.row {{ display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }}
-.row > input {{ flex: 1; min-width: 180px; }}
-.row button {{ margin-top: 0; }}
-.check {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
-  color: #475569; margin: 0; white-space: nowrap; }}
-.check input {{ width: auto; }}
-.inline {{ display: inline; }}
-.small {{ font-size: 12px; color: var(--muted); }}
-.mono {{ font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  direction: ltr; unicode-bidi: isolate; font-size: 12px; }}
-.ok {{ color: var(--green); }}
-.bad {{ color: var(--red); }}
-.import-row {{ display: grid; grid-template-columns: 1.2fr 1.4fr 0.9fr;
-  gap: 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }}
-.import-row .flags {{ grid-column: 1 / -1; display: flex; gap: 12px; flex-wrap: wrap; }}
-.import-head {{ display: grid; grid-template-columns: 1.2fr 1.4fr 0.9fr; gap: 8px;
-  color: #475569; font-size: 12px; padding-bottom: 4px; }}
-@media (max-width: 700px) {{
-  .import-head {{ display: none; }}
-  .import-row {{ grid-template-columns: 1fr; }}
-}}
-</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/shared.css">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
 </head>
 <body>
 <div class="wrap">
-{lang_switch_html(lang, next_path)}
+<div class="utility-bar">{lang_switch_html(lang, next_path)}<button type="button" class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme aria-label="{esc(theme_label)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg><span>{esc(theme_label)}</span></button></div>
 {body}
 </div>
 </body>
@@ -510,6 +443,9 @@ def render_login_page(
     error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
     title = tr(lang, "ورود به داشبورد بهیاب", "Sign in to Behyaab")
     body = f"""<div class="card login">
+<div style="text-align:center;margin-bottom:var(--sp-3)">
+  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-solid)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+</div>
 <h1>{esc(title)}</h1>
 <p class="sub">{tr(lang, "برای مدیریت داده‌ها، مدل‌ها و مصرف وارد شوید.", "Sign in to manage data, models and usage.")}</p>
 {error_html}
@@ -735,9 +671,9 @@ def render_users_page(
 <div class="card">
   <table style="width:100%;border-collapse:collapse;font-size:14px">
     <thead><tr>
-      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--line)">{tr(lang, "کاربر", "User")}</th>
-      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--line)">{tr(lang, "ایمیل", "Email")}</th>
-      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--line)">{tr(lang, "نقش", "Role")}</th>
+      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--border-subtle)">{tr(lang, "کاربر", "User")}</th>
+      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--border-subtle)">{tr(lang, "ایمیل", "Email")}</th>
+      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--border-subtle)">{tr(lang, "نقش", "Role")}</th>
     </tr></thead>
     <tbody>{rows}</tbody>
   </table>

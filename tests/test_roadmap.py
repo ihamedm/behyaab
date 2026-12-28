@@ -90,7 +90,8 @@ def test_render_page_counts_and_phase_titles():
     assert "۱ از ۵ تسک · ۲۰٪" in page
     assert "۱ از ۲ · ۵۰٪" in page
     assert "ایجنت: AgentX" in page
-    assert "تاریخ: ۲۰۲۶-۰۱-۰۲" in page
+    assert "تاریخ:" in page
+    assert ">۲۰۲۶-۰۱-۰۲</span>" in page
     assert "شاخه: main" in page
     assert "مالک: نمونه ستون‌های اکسل فروشگاه (مقادیر ساختگی)، لازم برای P3.1" in page
     assert "مالک: sample" not in page
@@ -110,16 +111,17 @@ def test_render_page_counts_and_phase_titles():
 
 def test_done_column_shows_phase_chips_only():
     page = render_page(SAMPLE_BOARD, SAMPLE_ROADMAP, SAMPLE_BACKLOG)
-    done_col = page.split('<section class="col col-done">')[1].split("</section>")[0]
+    assert '<section class="kcol kcol-done"' in page
+    done_col = page.split('<section class="kcol kcol-done"')[1].split("</section>")[0]
     assert '<span class="phase-chip" title="P0">P0 · ۱</span>' in done_col
     assert '<span class="phase-chip" title="P1">P1 · ۱</span>' in done_col
     assert '<span class="phase-chip" title="P3">P3 · ۲</span>' in done_col
-    assert "card-title" not in done_col
+    assert "kcard" not in done_col
     assert "Backend skeleton" not in done_col
     assert "evidence" not in done_col
 
     empty_done = render_page("## Done\n", SAMPLE_ROADMAP, SAMPLE_BACKLOG)
-    empty_col = empty_done.split('<section class="col col-done">')[1].split(
+    empty_col = empty_done.split('<section class="kcol kcol-done"')[1].split(
         "</section>"
     )[0]
     assert '<p class="empty">—</p>' in empty_col

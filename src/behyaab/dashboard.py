@@ -2000,7 +2000,7 @@ def _answer_html(
         f"<h2>{esc(status)}</h2>"
         f'<p class="small">{tr(lang, "تولیدکننده", "Provider")}: {esc(answer.provider)}</p>'
         f"{rewritten}"
-        '<p style="white-space: pre-wrap; font-size: 14px; color: var(--text)">'
+        '<p style="white-space: pre-wrap; font-size: 14px; color: var(--text-primary)">'
         f"{esc(answer.answer)}</p></div>"
         f'<div class="card section"><h2>{tr(lang, "منابع", "Sources")}</h2>{sources}</div>'
     )
