@@ -1,8 +1,8 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P9.7] Templates for the two demos; per-workflow statistics. · opencode/deepseek-v4.1-flash-free · 2026-12-28 · main · first step: inspect workflow runtime/editor and demo collections, then add the parts-fallback and directory-recommendation templates plus per-workflow run statistics.
 ## Ready
-- [P9.7] Templates for the two demos; per-workflow statistics.
 
 ## Review (waiting for owner)
 
