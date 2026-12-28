@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحلیل‌ها · میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب · میزکار
+  </a>
+  <nav>
+    <a href="dashboard-collections.html">مجموعه‌ها</a>
+    <a href="dashboard-imports.html">درون‌ریزی‌ها</a>
+    <a href="dashboard-providers.html">عرضه‌دهنده‌ها</a>
+    <a href="dashboard-playground.html">زمین‌بازی</a>
+    <a href="#" aria-current="page">تحلیل‌ها</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span><span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span><span class="badge badge-info">مدیر کل</span>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>تحلیل‌ها</h1>
+      <span class="sub">۷ روز اخیر · مخزن «فروشگاه الکترونیک» · نمودارها <span class="ltr">SVG</span> سبک، بدون کتابخانه‌ی سنگین</span>
+      <span class="spacer"></span>
+      <button class="btn btn-secondary btn-sm">خروجی گزارش</button>
+    </div>
+
+    <!-- KPI row -->
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); margin-bottom:var(--sp-5)">
+      <div class="card card-pad"><div class="stat"><span class="v num">۳٬۴۸۲</span><span class="k">کل پرس‌وجوها</span></div></div>
+      <div class="card card-pad"><div class="stat"><span class="v num">۱۸۶</span><span class="k">پرس‌وجوهای بدون‌نتیجه</span></div></div>
+      <div class="card card-pad"><div class="stat"><span class="v num">۴۲٪</span><span class="k">نرخ کلیک روی نتیجه‌ی اول</span></div></div>
+      <div class="card card-pad"><div class="stat"><span class="v num">۴۱ms</span><span class="k">میانگین تأخیر <span class="ltr">p50</span></span></div></div>
+      <div class="card card-pad"><div class="stat"><span class="v num">۲٫۱٪</span><span class="k">نرخ جانشینی عرضه‌دهنده</span></div></div>
+      <div class="card card-pad"><div class="stat"><span class="v num">۴۲ ثانیه</span><span class="k">تازگی ایندکس</span></div></div>
+    </div>
+
+    <!-- charts row -->
+    <div class="cols" style="margin-bottom:var(--sp-5)">
+
+      <!-- latency + volume line chart -->
+      <div class="card" style="flex:1.4; min-width:0">
+        <div class="card-head"><h2>حجم پرس‌وجو و تأخیر روزانه</h2></div>
+        <div class="card-body">
+          <svg viewBox="0 0 520 200" width="100%" role="img" aria-label="نمودار حجم پرس‌وجو و تأخیر، ۷ روز اخیر">
+            <!-- grid -->
+            <g stroke="var(--chart-grid)" stroke-width="1">
+              <line x1="40" y1="20" x2="500" y2="20"/><line x1="40" y1="60" x2="500" y2="60"/>
+              <line x1="40" y1="100" x2="500" y2="100"/><line x1="40" y1="140" x2="500" y2="140"/><line x1="40" y1="180" x2="500" y2="180"/>
+            </g>
+            <g font-size="10" fill="var(--chart-axis)" font-family="Vazirmatn, Tahoma, sans-serif">
+              <text x="32" y="24" text-anchor="end">۶۰۰</text><text x="32" y="64" text-anchor="end">۴۰۰</text>
+              <text x="32" y="104" text-anchor="end">۲۰۰</text><text x="32" y="144" text-anchor="end">۱۰۰</text><text x="32" y="184" text-anchor="end">۰</text>
+              <text x="46" y="196">د</text><text x="115" y="196">س</text><text x="185" y="196">چ</text><text x="255" y="196">پ</text><text x="325" y="196">ج</text><text x="395" y="196">ش</text><text x="465" y="196">ی</text>
+            </g>
+            <!-- queries line -->
+            <polyline fill="none" stroke="var(--chart-1)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+              points="50,120 120,100 190,110 260,80 330,70 400,50 470,40"/>
+            <!-- latency line -->
+            <polyline fill="none" stroke="var(--chart-3)" stroke-width="2" stroke-dasharray="5 4"
+              points="50,150 120,140 190,145 260,130 330,135 400,120 470,125"/>
+            <g fill="var(--chart-1)">
+              <circle cx="50" cy="120" r="3.5"/><circle cx="120" cy="100" r="3.5"/><circle cx="190" cy="110" r="3.5"/>
+              <circle cx="260" cy="80" r="3.5"/><circle cx="330" cy="70" r="3.5"/><circle cx="400" cy="50" r="3.5"/><circle cx="470" cy="40" r="3.5"/>
+            </g>
+          </svg>
+          <div class="legend" style="margin-top:var(--sp-2)">
+            <span><i style="background:var(--chart-1)"></i>پرس‌وجوها در روز</span>
+            <span><i style="background:var(--chart-3)"></i>تأخیر <span class="ltr">p95</span> (میلی‌ثانیه ÷ ۵)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- zero-result queries -->
+      <div class="card" style="flex:1; min-width:0">
+        <div class="card-head"><h2>پرس‌وجوهای بدون‌نتیجه</h2><span class="badge badge-wait num">۱۸۶</span></div>
+        <div class="table-wrap" style="border:none; border-radius:0">
+          <table class="data">
+            <thead><tr><th>پرس‌وجو</th><th class="num">تعداد</th><th></th></tr></thead>
+            <tbody>
+              <tr><td class="cell-strong">شارژر وایرلس</td><td class="num">۳۴</td><td><button class="btn btn-ghost btn-sm">افزودن هم‌ارز</button></td></tr>
+              <tr><td class="cell-strong">سیم لخت <span class="ltr">AWG22</span></td><td class="num">۲۱</td><td><button class="btn btn-ghost btn-sm">افزودن هم‌ارز</button></td></tr>
+              <tr><td class="cell-strong">باتری قلمی شارژی</td><td class="num">۱۸</td><td><button class="btn btn-ghost btn-sm">افزودن هم‌ارز</button></td></tr>
+              <tr><td class="cell-strong">ردپ داده</td><td class="num">۱۲</td><td><button class="btn btn-ghost btn-sm">افزودن هم‌ارز</button></td></tr>
+              <tr><td class="cell-strong">سنسور دما waterproof</td><td class="num">۹</td><td><button class="btn btn-ghost btn-sm">افزودن هم‌ارز</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- top queries + cost bars -->
+    <div class="cols">
+      <div class="card" style="flex:1; min-width:0">
+        <div class="card-head"><h2>پرس‌وجوهای پربازدید</h2></div>
+        <div class="table-wrap" style="border:none; border-radius:0">
+          <table class="data">
+            <thead><tr><th>پرس‌وجو</th><th class="num">تعداد</th><th class="num">CTR</th><th class="num">میانگین تأخیر</th></tr></thead>
+            <tbody>
+              <tr><td class="cell-strong">رگولاتور ۵ ولت</td><td class="num">۴۱۲</td><td class="num">۴۸٪</td><td class="num">۳۹ms</td></tr>
+              <tr><td class="cell-strong">مولتی متر ارزون</td><td class="num">۲۰۷</td><td class="num">۳۱٪</td><td class="num">۴۴ms</td></tr>
+              <tr><td class="cell-strong"><span class="ltr">7805</span> چقدره؟</td><td class="num">۱۶۶</td><td class="num">۵۲٪</td><td class="num">۳۷ms</td></tr>
+              <tr><td class="cell-strong">برد <span class="ltr">ESP32</span></td><td class="num">۱۴۴</td><td class="num">۲۹٪</td><td class="num">۴۶ms</td></tr>
+              <tr><td class="cell-strong">سیم تفلون</td><td class="num">۹۸</td><td class="num">۳۳٪</td><td class="num">۴۰ms</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1; min-width:0">
+        <div class="card-head"><h2>هزینه و جانشینی عرضه‌دهنده‌ها</h2></div>
+        <div class="card-body stack" style="gap:var(--sp-4)">
+          <div>
+            <div class="row" style="justify-content:space-between; font-size:var(--fs-body-sm); margin-bottom:var(--sp-1)"><span>ارائه‌دهنده‌ی الف</span><span class="num muted">۸۴٬۰۰۰ تومان</span></div>
+            <div class="progress"><div class="track" style="height:8px"><div class="fill" style="width:82%"></div></div></div>
+          </div>
+          <div>
+            <div class="row" style="justify-content:space-between; font-size:var(--fs-body-sm); margin-bottom:var(--sp-1)"><span>ارائه‌دهنده‌ی ب</span><span class="num muted">۱۲٬۵۰۰ تومان</span></div>
+            <div class="progress"><div class="track" style="height:8px"><div class="fill fill-success" style="width:14%"></div></div></div>
+          </div>
+          <div>
+            <div class="row" style="justify-content:space-between; font-size:var(--fs-body-sm); margin-bottom:var(--sp-1)"><span>مدل محلی</span><span class="num muted">۰ تومان</span></div>
+            <div class="progress"><div class="track" style="height:8px"><div class="fill fill-success" style="width:2%"></div></div></div>
+          </div>
+          <hr class="sep">
+          <div class="row" style="justify-content:space-between; font-size:var(--fs-body-sm)">
+            <span class="muted">نرخ جانشینی کل (خطا → عرضه‌دهنده‌ی بعدی)</span>
+            <span class="cell-strong num">۲٫۱٪</span>
+          </div>
+          <div class="row" style="justify-content:space-between; font-size:var(--fs-body-sm)">
+            <span class="muted">تازگی ایندکس (قدیمی‌ترین رکورد)</span>
+            <span class="cell-strong num">۴۲ ثانیه</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ویرایشگر گردش‌کار · میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+<style>
+/* workflow canvas specifics (not shared components) */
+.wf-shell { display:flex; gap:var(--sp-4); align-items:stretch; height:calc(100vh - 130px); min-height:560px; }
+.palette { width:200px; flex:none; display:flex; flex-direction:column; }
+.palette .p-item { display:flex; align-items:center; gap:var(--sp-2); padding:var(--sp-2) var(--sp-3); border:1px dashed var(--border-default); border-radius:var(--radius-sm); font-size:var(--fs-body-sm); color:var(--text-secondary); margin-bottom:var(--sp-2); background:var(--bg-surface); }
+.palette .p-item:hover { border-color:var(--accent-solid); color:var(--text-primary); }
+.canvas-wrap { flex:1; min-width:0; position:relative; background:var(--bg-canvas); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); overflow:hidden;
+  background-image:radial-gradient(var(--border-subtle) 1px, transparent 1px); background-size:24px 24px; }
+.trace { width:320px; flex:none; }
+.n-grid { display:grid; grid-auto-flow:column; grid-auto-columns:220px; gap:48px; padding:48px; height:100%; overflow:auto; }
+.wire { stroke:var(--border-strong); stroke-width:2; fill:none; }
+.wire-hot { stroke:var(--accent-solid); }
+.mini-toolbar { position:absolute; top:var(--sp-3); inset-inline-start:var(--sp-3); display:flex; gap:var(--sp-1); background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:4px; box-shadow:var(--shadow-soft); }
+.mini-toolbar button { border:none; background:transparent; padding:6px 8px; border-radius:4px; cursor:pointer; color:var(--text-secondary); font-family:inherit; font-size:11px; }
+.mini-toolbar button:hover { background:var(--bg-sunken); color:var(--text-primary); }
+@media (max-width:1100px){ .wf-shell{ flex-direction:column; height:auto; } .palette{width:100%;} .trace{width:100%;} .n-grid{grid-auto-flow:row; grid-auto-columns:auto; overflow:visible;} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب · میزکار
+  </a>
+  <nav>
+    <a href="dashboard-collections.html">مجموعه‌ها</a>
+    <a href="dashboard-imports.html">درون‌ریزی‌ها</a>
+    <a href="dashboard-providers.html">عرضه‌دهنده‌ها</a>
+    <a href="dashboard-playground.html">زمین‌بازی</a>
+    <a href="dashboard-analytics.html">تحلیل‌ها</a>
+    <a href="#" aria-current="page">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span><span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span><span class="badge badge-info">مدیر کل</span>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>ویرایشگر گردش‌کار · «جست‌وجوی فروشگاه»</h1>
+      <span class="sub"><span class="ltr">v1.1 · Phase 9</span> · <span class="ltr">React Flow</span> · نسخه‌ی <span class="ltr">draft-3</span></span>
+      <span class="spacer"></span>
+      <span class="row" style="gap:var(--sp-2)">
+        <button class="btn btn-ghost btn-sm">تاریخچه</button>
+        <button class="btn btn-secondary btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 7 5 L 19 12 L 7 19 V 5 Z"/></svg>
+          اجرای آزمایشی
+        </button>
+        <button class="btn btn-primary btn-sm">انتشار</button>
+      </span>
+    </div>
+
+    <div class="wf-shell">
+
+      <!-- node palette -->
+      <aside class="palette card card-pad" aria-label="جعبه‌ی گره‌ها">
+        <h2 style="font-size:var(--fs-heading-sm); font-weight:600; margin-bottom:var(--sp-3)">جعبه‌ی گره‌ها</h2>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 12 2 C 7.5 2 4 3.3 4 5 V 19 C 4 20.7 7.5 22 12 22 C 16.5 22 20 20.7 20 19 V 5 C 20 3.3 16.5 2 12 2 Z"/></svg> ورودی <span class="ltr" style="margin-inline-start:auto; font-size:10px">input</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 20 12 C 20 7.6 16.4 4 12 4 M 4 12 C 4 16.4 7.6 20 12 20"/></svg> بازنویسی پرس‌وجو <span class="ltr" style="margin-inline-start:auto; font-size:10px">rewrite</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="M 20 20 L 16.5 16.5"/></svg> جست‌وجو <span class="ltr" style="margin-inline-start:auto; font-size:10px">search</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 6 H 20 L 14 13 V 20 L 10 17.5 V 13 L 4 6 Z"/></svg> فیلتر <span class="ltr" style="margin-inline-start:auto; font-size:10px">filter</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 9 5 H 15 M 7 3 H 17 M 8 5 V 21 H 16 V 5"/></svg> شرط <span class="ltr" style="margin-inline-start:auto; font-size:10px">condition</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 7 V 5 C 4 4.4 4.4 4 5 4 H 10 C 11 4 12 5 12 6 C 12 5 13 4 14 4 H 19 C 19.6 4 20 4.4 20 5 V 7 H 20 V 20 H 4 V 7 Z"/></svg> ریرَنک <span class="ltr" style="margin-inline-start:auto; font-size:10px">rerank</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 12 2 V 22 M 2 12 H 22"/></svg> تولید پاسخ <span class="ltr" style="margin-inline-start:auto; font-size:10px">generate</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 6 C 4 4.9 4.9 4 6 4 H 18 C 19.1 4 20 4.9 20 6 V 15 C 20 16.1 19.1 17 18 17 H 9 L 4 21 V 6 Z"/></svg> پاسخ نهایی <span class="ltr" style="margin-inline-start:auto; font-size:10px">reply</span></div>
+        <div class="p-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 14 4 H 20 V 10 M 20 4 L 12 12 M 19 14 V 18 C 19 19.1 18.1 20 17 20 H 6 C 4.9 20 4 19.1 4 18 V 7 C 4 5.9 4.9 5 6 5 H 10"/></svg> درخواست <span class="ltr" style="margin-inline-start:auto; font-size:10px">HTTP</span></div>
+      </aside>
+
+      <!-- canvas -->
+      <div class="canvas-wrap" aria-label="بوم گردش‌کار">
+        <div class="mini-toolbar">
+          <button>zoom −</button><button>۱۰۰٪</button><button>zoom +</button><button>چیدمان خودکار</button><button>لغو</button><button>بازانجام</button>
+        </div>
+
+        <div class="n-grid">
+          <!-- column 1 -->
+          <div class="stack" style="gap:56px; justify-content:center">
+            <div class="node node-selected" style="position:relative">
+              <span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 12 2 C 7.5 2 4 3.3 4 5 V 19 C 4 20.7 7.5 22 12 22 C 16.5 22 20 20.7 20 19 V 5 C 20 3.3 16.5 2 12 2 Z"/></svg>
+                ورودی پرس‌وجو
+              </div>
+              <div class="node-body">کانال: ویجت + <span class="ltr">API</span></div>
+            </div>
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span><span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 20 12 C 20 7.6 16.4 4 12 4 M 4 12 C 4 16.4 7.6 20 12 20"/></svg>
+                بازنویسی فارسی
+              </div>
+              <div class="node-body">نرمال‌سازی + هم‌ارز محاوره‌ای</div>
+            </div>
+          </div>
+
+          <!-- column 2 -->
+          <div class="stack" style="gap:56px; justify-content:center">
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span><span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><path d="M 20 20 L 16.5 16.5"/></svg>
+                جست‌وجوی هایبرید
+              </div>
+              <div class="node-body">معنایی ۶۰٪ · واژگانی ۳۰٪ · کد ۱۰٪</div>
+            </div>
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span><span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 6 H 20 L 14 13 V 20 L 10 17.5 V 13 L 4 6 Z"/></svg>
+                فیلتر نقش
+              </div>
+              <div class="node-body">پاک‌کردن «قیمت خرید» برای فروشنده</div>
+            </div>
+          </div>
+
+          <!-- column 3 -->
+          <div class="stack" style="gap:56px; justify-content:center">
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span><span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 7 V 5 C 4 4.4 4.4 4 5 4 H 10 C 11 4 12 5 12 6 C 12 5 13 4 14 4 H 19 C 19.6 4 20 4.4 20 5 V 7 H 20 V 20 H 4 V 7 Z"/></svg>
+                شرط: نتیجه هست؟
+              </div>
+              <div class="node-body">خیر ← مسیر «نمی‌دانم»</div>
+            </div>
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span><span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 12.5 L 9 17.5 L 20 6.5"/></svg>
+                پاسخ «نمی‌دانم»
+              </div>
+              <div class="node-body">بدون حدس · با پیشنهاد جست‌وجوی دیگر</div>
+            </div>
+          </div>
+
+          <!-- column 4 -->
+          <div class="stack" style="gap:56px; justify-content:center">
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span><span class="port port-out"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 12 2 V 22 M 2 12 H 22"/></svg>
+                تولید پاسخ
+              </div>
+              <div class="node-body">مدل: ارائه‌دهنده‌ی الف · با ارجاع</div>
+            </div>
+            <div class="node" style="position:relative">
+              <span class="port port-in"></span>
+              <div class="node-head">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 4 6 C 4 4.9 4.9 4 6 4 H 18 C 19.1 4 20 4.9 20 6 V 15 C 20 16.1 19.1 17 18 17 H 9 L 4 21 V 6 Z"/></svg>
+                پاسخ نهایی
+              </div>
+              <div class="node-body">استریم به ویجت + ثبت تحلیل</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- wires (SVG overlay) -->
+        <svg style="position:absolute; inset:0; pointer-events:none" width="100%" height="100%" aria-hidden="true">
+          <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--border-strong)" stroke-width="1.4"/></marker></defs>
+          <path class="wire wire-hot" d="M 190 120 C 260 120 260 180 330 180" marker-end="url(#arr)"/>
+          <path class="wire" d="M 190 300 C 260 300 260 360 330 360" marker-end="url(#arr)"/>
+          <path class="wire" d="M 450 180 C 520 180 520 300 590 300" marker-end="url(#arr)"/>
+          <path class="wire" d="M 450 360 C 520 360 520 420 590 420" marker-end="url(#arr)"/>
+          <path class="wire" d="M 710 300 C 780 300 780 180 850 180" marker-end="url(#arr)"/>
+          <path class="wire" d="M 710 420 C 780 420 780 220 850 220" marker-end="url(#arr)"/>
+          <path class="wire" d="M 970 180 C 1040 180 1040 240 1110 240" marker-end="url(#arr)"/>
+        </svg>
+      </div>
+
+      <!-- trace + config drawer -->
+      <aside class="trace stack" aria-label="رد اجرای آزمایشی">
+        <div class="card" style="max-height:46%">
+          <div class="card-head"><h2>پیکربندی گره: «فیلتر نقش»</h2><button class="btn btn-ghost btn-sm">بستن</button></div>
+          <div class="card-body stack" style="gap:var(--sp-3)">
+            <div class="field"><label>فیلدهای محدود</label>
+              <div class="stack" style="gap:var(--sp-1); font-size:var(--fs-body-sm)">
+                <label class="row" style="gap:var(--sp-2)"><input type="checkbox" checked> <span class="ltr">buy_price</span></label>
+                <label class="row" style="gap:var(--sp-2)"><input type="checkbox"> <span class="ltr">supplier_note</span></label>
+              </div>
+            </div>
+            <div class="field"><label>نقش‌های مجاز</label>
+              <div class="row" style="gap:var(--sp-2); flex-wrap:wrap">
+                <span class="chip">مدیر کل</span><span class="chip">خریدار</span><button class="btn btn-ghost btn-sm">+</button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm" style="align-self:flex-start">اعمال</button>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1; overflow:auto">
+          <div class="card-head"><h2>ردِ اجرای آزمایشی</h2><span class="badge badge-done num">۲۴۰ms</span></div>
+          <div class="card-body stack" style="gap:var(--sp-3)">
+            <div style="font-size:var(--fs-body-sm)">
+              <div class="row" style="gap:var(--sp-2); justify-content:space-between"><span class="cell-strong">۱ · ورودی</span><span class="muted num" style="font-size:var(--fs-caption)">۴ms</span></div>
+              <div class="muted" style="font-size:var(--fs-caption)">«رگولاتور ۵ ولت کوچیک داریم؟»</div>
+            </div>
+            <div style="font-size:var(--fs-body-sm)">
+              <div class="row" style="gap:var(--sp-2); justify-content:space-between"><span class="cell-strong">۲ · بازنویسی فارسی</span><span class="muted num" style="font-size:var(--fs-caption)">۸ms</span></div>
+              <div class="muted" style="font-size:var(--fs-caption)">→ «رگولاتور ۵ ولت» + هم‌ارز «کوچیک» = بسته‌ی <span class="ltr">TO-92</span>/<span class="ltr">SOT-23</span></div>
+            </div>
+            <div style="font-size:var(--fs-body-sm)">
+              <div class="row" style="gap:var(--sp-2); justify-content:space-between"><span class="cell-strong">۳ · جست‌وجوی هایبرید</span><span class="muted num" style="font-size:var(--fs-caption)">۴۱ms</span></div>
+              <div class="muted" style="font-size:var(--fs-caption)">۱۱ نتیجه · برترین: <span class="ltr">78L05</span> (۰٫۹۲)</div>
+            </div>
+            <div style="font-size:var(--fs-body-sm)">
+              <div class="row" style="gap:var(--sp-2); justify-content:space-between"><span class="cell-strong">۴ · فیلتر نقش</span><span class="muted num" style="font-size:var(--fs-caption)">۲ms</span></div>
+              <div class="muted" style="font-size:var(--fs-caption)">۱ فیلد حذف شد (<span class="ltr">buy_price</span> · فروشنده)</div>
+            </div>
+            <div style="font-size:var(--fs-body-sm)">
+              <div class="row" style="gap:var(--sp-2); justify-content:space-between"><span class="cell-strong">۵ · تولید پاسخ</span><span class="muted num" style="font-size:var(--fs-caption)">۱۸۵ms</span></div>
+              <div class="muted" style="font-size:var(--fs-caption)">۹۸ توکن · ۲ ارجاع</div>
+            </div>
+            <div style="font-size:var(--fs-body-sm)">
+              <div class="row" style="gap:var(--sp-2); justify-content:space-between"><span class="cell-strong">۶ · پاسخ نهایی</span><span class="muted num" style="font-size:var(--fs-caption)">۰ms</span></div>
+              <div class="muted" style="font-size:var(--fs-caption)">تحویل به ویجت · ثبت در تحلیل‌ها</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ویجت گفت‌وگوی بهیاب · همه‌ی حالت‌ها</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+/* ---- mockup page chrome (NOT part of widget) ---- */
+body { margin:0; font-family:"Vazirmatn", Tahoma, sans-serif; background:var(--bg-canvas); color:var(--text-primary); direction:rtl; }
+.page { padding:24px; max-width:1180px; margin-inline:auto; }
+h1 { font-size:22px; margin:0 0 4px; }
+.sub { color:var(--text-muted); font-size:13px; margin-bottom:20px; }
+.gallery { display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start; }
+.slot { width:360px; }
+.slot > h2 { font-size:13px; font-weight:600; color:var(--text-secondary); margin-bottom:10px; }
+.fake-host { background:#eef0f3; border:1px solid #d9dde3; border-radius:10px; height:220px; position:relative; font-size:11px; color:#98a0ad; display:flex; align-items:center; justify-content:center; }
+
+/* ---- widget (as shipped: scoped, themable via CSS custom properties) ---- */
+.widget {
+  --w-accent:#0F62FE; /* brand-accent variable, overridable by host site */
+  direction:rtl;
+  width:320px;
+  font-family:"Vazirmatn", Tahoma, sans-serif;
+  font-size:14px; line-height:1.7;
+  color:#1A2233; background:#FFFFFF;
+  border:1px solid #E4E7EC; border-radius:12px;
+  box-shadow:0 1px 2px rgba(15,23,42,.06), 0 4px 12px rgba(15,23,42,.08);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+[data-theme="dark"] .widget { color:#E8EDF4; background:#151A21; border-color:#242C37; }
+.w-head {
+  display:flex; align-items:center; gap:8px;
+  padding:10px 14px; background:var(--w-accent); color:#fff;
+  font-weight:600; font-size:13px;
+}
+.w-head .dot { width:8px; height:8px; border-radius:50%; background:#7CFC9B; margin-inline-start:auto; }
+.w-body { padding:12px 14px; display:flex; flex-direction:column; gap:10px; max-height:340px; overflow-y:auto; }
+.w-msg { max-width:85%; }
+.w-msg-bot  { align-self:flex-start; background:#F2F4F7; border:1px solid #E4E7EC; border-radius:10px 10px 10px 2px; padding:8px 12px; }
+.w-msg-user { align-self:flex-end; background:var(--w-accent); color:#fff; border-radius:10px 10px 2px 10px; padding:8px 12px; }
+[data-theme="dark"] .w-msg-bot { background:#1B222C; border-color:#2E3846; }
+.w-cites { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.w-cite {
+  display:inline-flex; align-items:center; gap:4px;
+  font-size:11px; font-weight:600; color:#0A4A9E; background:#E0ECFF; border:1px solid #B4CCF5;
+  border-radius:999px; padding:2px 10px; text-decoration:none;
+}
+.w-cite:hover { background:var(--w-accent); color:#fff; }
+[data-theme="dark"] .w-cite { color:#9CC4FF; background:#12233F; border-color:#1E3A6E; }
+.w-sug { display:flex; flex-wrap:wrap; gap:6px; }
+.w-sug button {
+  font-family:inherit; font-size:12px; color:#4A5568; background:#FFFFFF; border:1px solid #D5DAE1;
+  border-radius:999px; padding:4px 10px; cursor:pointer;
+}
+.w-sug button:hover { border-color:#B9C0CA; color:#1A2233; }
+[data-theme="dark"] .w-sug button { background:#1B222C; color:#B4BDCB; border-color:#2E3846; }
+.w-foot { padding:8px 14px; border-top:1px solid #E4E7EC; font-size:10px; color:#7A8494; display:flex; gap:6px; align-items:center; }
+[data-theme="dark"] .w-foot { border-color:#242C37; }
+.w-input { display:flex; gap:8px; padding:10px 12px; border-top:1px solid #E4E7EC; }
+[data-theme="dark"] .w-input { border-color:#242C37; }
+.w-input input {
+  flex:1; font-family:inherit; font-size:13px; direction:rtl;
+  border:1px solid #D5DAE1; border-radius:8px; padding:7px 10px; background:#fff; color:#1A2233;
+}
+.w-input button {
+  font-family:inherit; font-size:13px; font-weight:600; background:var(--w-accent); color:#fff;
+  border:none; border-radius:8px; padding:7px 12px; cursor:pointer;
+}
+[data-theme="dark"] .w-input input { background:#1B222C; border-color:#2E3846; color:#E8EDF4; }
+.ltr { direction:ltr; unicode-bidi:isolate; font-family:ui-monospace, Consolas, monospace; }
+.num { font-variant-numeric:tabular-nums; }
+.w-stream { display:flex; gap:4px; padding:4px 2px; }
+.w-stream i { width:6px; height:6px; border-radius:50%; background:#0F62FE; opacity:.25; }
+.w-stream i:nth-child(2){opacity:.55} .w-stream i:nth-child(3){opacity:.9}
+/* floating launcher bubble */
+.launcher {
+  width:48px; height:48px; border-radius:50%; background:var(--w-accent); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  position:absolute; bottom:16px; inset-inline-start:16px; box-shadow:0 4px 12px rgba(15,23,42,.25);
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>ویجت گفت‌وگو · <span class="ltr">Preact + Shadow DOM</span></h1>
+  <p class="sub">پهنای پایه <span class="ltr">320px</span> · راست‌به‌چپ · رنگ برند با متغیر <span class="ltr">--w-accent</span> از سایت میزبان تغییر می‌کند. پایین هر نمونه، حباب راه‌انداز شناور دیده می‌شود.</p>
+
+  <div class="gallery">
+
+    <div class="slot">
+      <h2>۱ · خوش‌آمد و پیشنهاد پیگیری</h2>
+      <div class="widget">
+        <div class="w-head">پشتیبانی فروشگاه نمونه <span class="dot" title="آنلاین"></span></div>
+        <div class="w-body">
+          <div class="w-msg w-msg-bot">سلام! من دستیار این فروشگاهم. درباره‌ی سیاس‌ها، محصولات و موجودی بپرسید.</div>
+          <div class="w-sug">
+            <button>شرایط مرجوعی چیست؟</button>
+            <button>رگولاتور ۵ ولت دارید؟</button>
+            <button>ساعات ارسال</button>
+          </div>
+        </div>
+        <div class="w-input"><input type="text" placeholder="پیام شما…" aria-label="پیام"><button>ارسال</button></div>
+        <div class="w-foot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 6 11 H 18 V 20 H 6 V 11 Z M 8.5 11 V 8 C 8.5 5.5 10 4 12 4 C 14 4 15.5 5.5 15.5 8 V 11"/></svg>
+          حریم خصوصی: پیام‌ها فقط برای پاسخ‌گویی ذخیره می‌شوند. ساخته‌شده با بهیاب.
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <h2>۲ · پاسخ استریم با ارجاع‌ها</h2>
+      <div class="widget">
+        <div class="w-head">پشتیبانی فروشگاه نمونه <span class="dot"></span></div>
+        <div class="w-body">
+          <div class="w-msg w-msg-user">رگولاتور ۵ ولت کوچیک داریم؟</div>
+          <div class="w-msg w-msg-bot">
+            بله، «رگولاتور ۵ ولت <span class="ltr">78L05</span>» با بسته <span class="ltr">TO-92</span> موجود است: قیمت فروش <span class="num">۴٬۵۰۰</span> تومان، موجودی <span class="num">۱۲۰</span> عدد، قفسه <span class="ltr">B-14</span>.
+            <div class="w-cites">
+              <a class="w-cite" href="#">⑴ رگولاتور <span class="ltr">78L05</span></a>
+              <a class="w-cite" href="#">⑵ قفسه <span class="ltr">B-14</span></a>
+            </div>
+          </div>
+          <div class="w-sug"><button>قیمت خریدش؟</button><button>مشابه <span class="ltr">SOT-223</span></button></div>
+        </div>
+        <div class="w-input"><input type="text" placeholder="پیام شما…"><button>ارسال</button></div>
+        <div class="w-foot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 6 11 H 18 V 20 H 6 V 11 Z M 8.5 11 V 8 C 8.5 5.5 10 4 12 4 C 14 4 15.5 5.5 15.5 8 V 11"/></svg>
+          حریم خصوصی: پیام‌ها فقط برای پاسخ‌گویی ذخیره می‌شوند. ساخته‌شده با بهیاب.
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <h2>۳ · «نمی‌دانم» (وضعیت درجه‌یک)</h2>
+      <div class="widget">
+        <div class="w-head">پشتیبانی فروشگاه نمونه <span class="dot"></span></div>
+        <div class="w-body">
+          <div class="w-msg w-msg-user">وایرلس شارژر هم دارید؟</div>
+          <div class="w-msg w-msg-bot">
+            <div style="display:flex; gap:8px; align-items:flex-start;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9770E" stroke-width="1.75" style="flex:none; margin-top:2px"><path d="M 12 3 L 22 20 H 2 L 12 3 Z M 12 10 V 14.5 M 12 17.4 V 17.5"/></svg>
+              <div>نمی‌دانم؛ در داده‌های این فروشگاه چیزی درباره‌ی «وایرلس شارژر» پیدا نشد. عدد و قیمت را فقط از داده‌های فروشگاه می‌گویم و حدس نمی‌زنم.</div>
+            </div>
+            <div class="w-sug" style="margin-top:8px"><button>سرچ بین محصولات مشابه</button></div>
+          </div>
+        </div>
+        <div class="w-input"><input type="text" placeholder="پیام شما…"><button>ارسال</button></div>
+        <div class="w-foot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 6 11 H 18 V 20 H 6 V 11 Z M 8.5 11 V 8 C 8.5 5.5 10 4 12 4 C 14 4 15.5 5.5 15.5 8 V 11"/></svg>
+          حریم خصوصی: پیام‌ها فقط برای پاسخ‌گویی ذخیره می‌شوند. ساخته‌شده با بهیاب.
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <h2>۴ · فهرست منابع</h2>
+      <div class="widget">
+        <div class="w-head">پشتیبانی فروشگاه نمونه <span class="dot"></span></div>
+        <div class="w-body">
+          <div class="w-msg w-msg-bot" style="padding:0; border:none; background:none; width:100%;">
+            <div style="font-weight:600; font-size:13px; margin-bottom:6px;">منابع این پاسخ</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <a class="w-cite" style="border-radius:8px; padding:6px 10px;" href="#">⑴ رگولاتور <span class="ltr">78L05</span> · قفسه <span class="ltr">B-14</span></a>
+              <a class="w-cite" style="border-radius:8px; padding:6px 10px;" href="#">⑵ رگولاتور <span class="ltr">AMS1117-5.0</span> · قفسه <span class="ltr">C-02</span></a>
+              <a class="w-cite" style="border-radius:8px; padding:6px 10px;" href="#">⑶ صفحه‌ی «شرایط مرجوعی» وب‌سایت</a>
+            </div>
+          </div>
+        </div>
+        <div class="w-input"><input type="text" placeholder="پیام شما…"><button>ارسال</button></div>
+        <div class="w-foot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 6 11 H 18 V 20 H 6 V 11 Z M 8.5 11 V 8 C 8.5 5.5 10 4 12 4 C 14 4 15.5 5.5 15.5 8 V 11"/></svg>
+          حریم خصوصی: پیام‌ها فقط برای پاسخ‌گویی ذخیره می‌شوند. ساخته‌شده با بهیاب.
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <h2>۵ · خطا</h2>
+      <div class="widget">
+        <div class="w-head">پشتیبانی فروشگاه نمونه <span class="dot"></span></div>
+        <div class="w-body">
+          <div class="w-msg w-msg-user">موجودی <span class="ltr">7805</span> چقدره؟</div>
+          <div class="w-msg w-msg-bot" style="border-color:#F5B4B4; background:#FDE8E8;">
+            <div style="display:flex; gap:8px; align-items:flex-start; color:#A11212;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" style="flex:none; margin-top:2px"><path d="M 12 8 V 13 M 12 16.5 V 16.6 M 12 3 a 9 9 0 1 0 0.01 0"/></svg>
+              <div>ارتباط با سرور برقرار نشد. دوباره تلاش کنید.</div>
+            </div>
+            <div class="w-sug" style="margin-top:8px"><button>تلاش دوباره</button></div>
+          </div>
+        </div>
+        <div class="w-input"><input type="text" placeholder="پیام شما…"><button>ارسال</button></div>
+        <div class="w-foot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 6 11 H 18 V 20 H 6 V 11 Z M 8.5 11 V 8 C 8.5 5.5 10 4 12 4 C 14 4 15.5 5.5 15.5 8 V 11"/></svg>
+          حریم خصوصی: پیام‌ها فقط برای پاسخ‌گویی ذخیره می‌شوند. ساخته‌شده با بهیاب.
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <h2>۶ · استریم در حال نوشتن</h2>
+      <div class="widget">
+        <div class="w-head">پشتیبانی فروشگاه نمونه <span class="dot"></span></div>
+        <div class="w-body">
+          <div class="w-msg w-msg-user">قیمت <span class="ltr">78L05</span>؟</div>
+          <div class="w-msg w-msg-bot">
+            <div class="w-stream"><i></i><i></i><i></i></div>
+            <div style="color:#7A8494; font-size:11px; margin-top:4px;">در حال نوشتن پاسخ…</div>
+          </div>
+        </div>
+        <div class="w-input"><input type="text" placeholder="پیام شما…" disabled><button disabled style="opacity:.45">ارسال</button></div>
+        <div class="w-foot">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M 6 11 H 18 V 20 H 6 V 11 Z M 8.5 11 V 8 C 8.5 5.5 10 4 12 4 C 14 4 15.5 5.5 15.5 8 V 11"/></svg>
+          حریم خصوصی: پیام‌ها فقط برای پاسخ‌گویی ذخیره می‌شوند. ساخته‌شده با بهیاب.
+        </div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <h2>۷ · روی سایت میزبان (حباب شناور)</h2>
+      <div class="fake-host">
+        … محتوای داخلی وب‌سایت مشتری …
+        <div class="launcher" title="گفت‌وگو">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.75" stroke-linecap="round"><path d="M 4 6 C 4 4.9 4.9 4 6 4 H 18 C 19.1 4 20 4.9 20 6 V 15 C 20 16.1 19.1 17 18 17 H 9 L 4 21 V 6 Z"/></svg>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:8px">در حالت <span class="ltr">iframe</span> همین پنل داخل قاب میزبان رندر می‌شود؛ توکن‌ها در <span class="ltr">Shadow DOM</span> ایزوله‌اند تا با استایل سایت میزبان تداخل نکنند.</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () { /* theme toggle placeholder — mockup only */ });
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>زمین‌بازی جست‌وجو و گفت‌وگو · میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب · میزکار
+  </a>
+  <nav>
+    <a href="dashboard-collections.html">مجموعه‌ها</a>
+    <a href="dashboard-imports.html">درون‌ریزی‌ها</a>
+    <a href="dashboard-providers.html">عرضه‌دهنده‌ها</a>
+    <a href="#" aria-current="page">زمین‌بازی</a>
+    <a href="dashboard-analytics.html">تحلیل‌ها</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span><span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span><span class="badge badge-info">مدیر کل</span>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>زمین‌بازی جست‌وجو و گفت‌وگو</h1>
+      <span class="sub">پرس‌وجوی واحد → هم‌زمان نتایج خام <span class="ltr">API</span> و پاسخ تولیدی ویجت</span>
+    </div>
+
+    <!-- query bar -->
+    <div class="card card-pad" style="margin-bottom:var(--sp-4)">
+      <div class="cols">
+        <div class="search" style="flex:1">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 11 4 a 7 7 0 1 0 0.01 0 M 20 20 L 16.5 16.5"/></svg>
+          <input type="text" value="رگولاتور ۵ ولت کوچیک داریم؟" aria-label="پرس‌وجو" style="direction:rtl">
+        </div>
+        <select aria-label="مجموعه" style="background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:var(--sp-2) var(--sp-3); font-family:inherit">
+          <option>فروشگاه الکترونیک</option><option>مقالات وب‌سایت</option><option>سیاس‌ها و راهنما</option>
+        </select>
+        <select aria-label="نقش" style="background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:var(--sp-2) var(--sp-3); font-family:inherit">
+          <option>مدیر کل</option><option>فروشنده</option><option>بازدیدکننده</option>
+        </select>
+        <button class="btn btn-primary">اجرای هم‌زمان</button>
+      </div>
+      <div class="row" style="margin-top:var(--sp-3); gap:var(--sp-3)">
+        <span class="chip" style="font-size:var(--fs-caption)">پرس‌وجوی نرمال‌شده: «رگولاتور ۵ ولت»</span>
+        <span class="chip" style="font-size:var(--fs-caption)">زمان کل: <span class="num">۴۱ میلی‌ثانیه</span></span>
+        <span class="chip-citation chip" style="font-size:var(--fs-caption)">هایبرید: معنایی ۶۰٪ · واژگانی ۳۰٪ · کد قطعه ۱۰٪</span>
+      </div>
+    </div>
+
+    <div class="cols">
+      <!-- raw API results -->
+      <div class="card" style="flex:1; min-width:0">
+        <div class="card-head">
+          <h2>نتایج خام <span class="ltr">API</span> (<span class="ltr">/search</span>)</h2>
+          <span class="badge badge-done">۵ نتیجه</span>
+        </div>
+        <div class="table-wrap" style="border:none; border-radius:0">
+          <table class="data">
+            <thead><tr><th>قطعه</th><th>کد</th><th class="num">امتیاز</th><th class="num">موجودی</th><th class="num">قیمت فروش</th></tr></thead>
+            <tbody>
+              <tr><td class="cell-strong">رگولاتور ۵ ولت <span class="ltr">78L05</span> · <span class="ltr">TO-92</span></td><td><span class="chip-code ltr">78L05</span></td><td class="num">۰٫۹۲</td><td class="num">۱۲۰</td><td class="num">۴٬۵۰۰</td></tr>
+              <tr><td class="cell-strong">رگولاتور ۵ ولت <span class="ltr">AMS1117-5.0</span> · <span class="ltr">SOT-223</span></td><td><span class="chip-code ltr">AMS1117-5.0</span></td><td class="num">۰٫۸۷</td><td class="num">۸۵</td><td class="num">۶٬۸۰۰</td></tr>
+              <tr><td class="cell-strong">رگولاتور ۵ ولت <span class="ltr">7805</span> · <span class="ltr">TO-220</span></td><td><span class="chip-code ltr">7805</span></td><td class="num">۰٫۸۴</td><td class="num">۲۴۰</td><td class="num">۹٬۲۰۰</td></tr>
+              <tr><td class="cell-strong">رگولاتور ۳٫۳ ولت <span class="ltr">AMS1117-3.3</span></td><td><span class="chip-code ltr">AMS1117-3.3</span></td><td class="num">۰٫۶۱</td><td class="num">۱۴۰</td><td class="num">۶٬۵۰۰</td></tr>
+              <tr><td class="cell-muted">مبدل <span class="ltr">DC-DC</span> ۵ ولت <span class="ltr">Mini-560</span></td><td><span class="chip-code ltr">Mini-560</span></td><td class="num">۰٫۴۸</td><td class="num">۳۲</td><td class="num">۱۵٬۰۰۰</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card-body" style="border-top:1px solid var(--border-subtle)">
+          <div class="muted" style="font-size:var(--fs-caption); margin-bottom:var(--sp-2)"><span class="ltr">JSON</span> خام:</div>
+          <pre class="ltr" style="background:var(--bg-sunken); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:var(--sp-3); font-size:11px; overflow-x:auto; line-height:1.6">{
+  "query": "رگولاتور ۵ ولت",
+  "took_ms": 41,
+  "results": [
+    {"part": "78L05", "score": 0.92, "stock": 120, "price": 4500}
+  ]
+}</pre>
+        </div>
+      </div>
+
+      <!-- generated answer -->
+      <div class="card" style="flex:1; min-width:0">
+        <div class="card-head">
+          <h2>پاسخ تولیدی ویجت</h2>
+          <span class="row" style="gap:var(--sp-2)">
+            <span class="badge badge-doing">مدل: ارائه‌دهنده‌ی الف</span>
+            <span class="badge">هزینه: ~۳ ریال</span>
+          </span>
+        </div>
+        <div class="card-body">
+          <div style="background:var(--bg-sunken); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:var(--sp-4); font-size:var(--fs-body-lg); line-height:var(--lh-body)">
+            بله، «رگولاتور ۵ ولت <span class="ltr">78L05</span>» با بسته‌ی <span class="ltr">TO-92</span> موجود است: قیمت فروش <span class="num">۴٬۵۰۰</span> تومان، موجودی <span class="num">۱۲۰</span> عدد، قفسه <span class="ltr">B-14</span>.
+            <div class="row" style="gap:var(--sp-2); flex-wrap:wrap; margin-top:var(--sp-3)">
+              <a class="chip chip-citation" href="#">⑴ <span class="ltr">78L05</span></a>
+              <a class="chip chip-citation" href="#">⑵ <span class="ltr">AMS1117-5.0</span></a>
+            </div>
+          </div>
+
+          <hr class="sep">
+          <div class="muted" style="font-size:var(--fs-caption); font-weight:600; margin-bottom:var(--sp-2)">محتوای ویجت در حالت‌های دیگر</div>
+          <div class="stack" style="gap:var(--sp-2)">
+            <div style="background:var(--bg-sunken); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:var(--sp-2) var(--sp-3); font-size:var(--fs-body-sm); color:var(--text-muted)">
+              نمی‌دانم؛ در داده‌های فروشگاه چیزی درباره‌ی «شارژر وایرلس» پیدا نشد.
+            </div>
+            <div class="skel-row"><div class="skel" style="width:70%"></div><div class="skel" style="width:40%"></div></div>
+            <div class="skel-row"><div class="skel" style="width:55%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

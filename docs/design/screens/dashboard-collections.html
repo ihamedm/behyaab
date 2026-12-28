@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مجموعه‌ها و نگاشت فیلدها · میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+<style>
+@media (max-width:768px){
+  .topbar .row .avatar-lg, .topbar .row span[style*="font-size:var(--fs-body-sm)"] { display:none; }
+  .topbar select { max-width:110px; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب · میزکار
+  </a>
+  <nav>
+    <a href="#" aria-current="page">مجموعه‌ها</a>
+    <a href="dashboard-imports.html">درون‌ریزی‌ها</a>
+    <a href="dashboard-providers.html">عرضه‌دهنده‌ها</a>
+    <a href="dashboard-playground.html">زمین‌بازی</a>
+    <a href="dashboard-analytics.html">تحلیل‌ها</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span>
+    <span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span>
+    <select aria-label="نقش" style="background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-sm); padding:var(--sp-1) var(--sp-2); font-family:inherit; font-size:var(--fs-caption)">
+      <option>مدیر کل</option><option>فروشنده</option><option>بازدیدکننده</option>
+    </select>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>مجموعه‌ها</h1>
+      <span class="sub">۳ مخزن فعال · تازه‌سازی خودکار روشن</span>
+      <span class="spacer"></span>
+      <button class="btn btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 5 V 19 M 5 12 H 19"/></svg>
+        مجموعه‌ی جدید
+      </button>
+    </div>
+
+    <div class="table-wrap" style="margin-bottom:var(--sp-6)">
+      <table class="data">
+        <thead><tr>
+          <th>نام</th><th>منبع</th><th class="num">تعداد رکورد</th><th class="num">آخرین به‌روزرسانی</th><th>وضعیت</th><th></th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="cell-strong">فروشگاه الکترونیک</td>
+            <td class="cell-muted"><span class="ltr">Excel</span> + <span class="ltr">API</span></td>
+            <td class="num">۱۲٬۴۸۳</td>
+            <td class="num">۴۲ ثانیه پیش</td>
+            <td><span class="badge badge-done">ایندکس‌شده</span></td>
+            <td><button class="btn btn-ghost btn-sm">نقشه فیلدها</button></td>
+          </tr>
+          <tr>
+            <td class="cell-strong">مقالات وب‌سایت</td>
+            <td class="cell-muted">خزنده‌ی وب</td>
+            <td class="num">۳۴۲</td>
+            <td class="num">۵ دقیقه پیش</td>
+            <td><span class="badge badge-doing">در حال خزیدن</span></td>
+            <td><button class="btn btn-ghost btn-sm" disabled>نقشه فیلدها</button></td>
+          </tr>
+          <tr>
+            <td class="cell-strong">سیاس‌ها و راهنما</td>
+            <td class="cell-muted"><span class="ltr">CSV</span></td>
+            <td class="num">۵۷</td>
+            <td class="num">دیروز</td>
+            <td><span class="badge badge-done">ایندکس‌شده</span></td>
+            <td><button class="btn btn-ghost btn-sm">نقشه فیلدها</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- field-mapping editor -->
+    <div class="card">
+      <div class="card-head">
+        <h2>نقشه‌ی فیلدها · «فروشگاه الکترونیک»</h2>
+        <span class="row" style="gap:var(--sp-2)">
+          <button class="btn btn-ghost btn-sm">لغو</button>
+          <button class="btn btn-primary btn-sm">ذخیره نگاشت</button>
+        </span>
+      </div>
+      <div class="table-wrap" style="border:none; border-radius:0">
+        <table class="data">
+          <thead><tr>
+            <th>ستون منبع</th><th>فیلد مقصد</th><th>قابل جست‌وجو</th><th>قابل فیلتر</th><th>در خروجی</th><th>محدود</th>
+          </tr></thead>
+          <tbody>
+            <tr><td class="cell-strong"><span class="ltr">part_name</span></td><td class="cell-muted">قطعه</td>
+              <td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td></tr>
+            <tr><td class="cell-strong"><span class="ltr">part_code</span></td><td class="cell-muted">شماره قطعه</td>
+              <td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td></tr>
+            <tr><td class="cell-strong"><span class="ltr">package</span></td><td class="cell-muted">بسته</td>
+              <td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td></tr>
+            <tr><td class="cell-strong"><span class="ltr">shelf</span></td><td class="cell-muted">قفسه</td>
+              <td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td></tr>
+            <tr><td class="cell-strong"><span class="ltr">stock_qty</span></td><td class="cell-muted">موجودی</td>
+              <td><span class="badge">خیر</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td></tr>
+            <tr><td class="cell-strong"><span class="ltr">buy_price</span></td><td class="cell-muted">قیمت خرید</td>
+              <td><span class="badge">خیر</span></td><td><span class="badge">خیر</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge badge-wait">محدود · نقش خرید</span></td></tr>
+            <tr><td class="cell-strong"><span class="ltr">sale_price</span></td><td class="cell-muted">قیمت فروش</td>
+              <td><span class="badge">خیر</span></td><td><span class="badge">خیر</span></td><td><span class="badge badge-done">بله</span></td><td><span class="badge">خیر</span></td></tr>
+            <tr><td class="cell-muted"><span class="ltr">supplier_note</span> (ستون جدید ناشناخته)</td>
+              <td><select aria-label="فیلد مقصد" style="background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-sm); font-family:inherit; font-size:var(--fs-body-sm); padding:2px var(--sp-2)"><option>— نگاشت نشده —</option><option>توضیح</option></select></td>
+              <td><span class="badge">خیر</span></td><td><span class="badge">خیر</span></td><td><span class="badge">خیر</span></td><td><span class="badge">خیر</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عرضه‌دهنده‌های مدل · میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب · میزکار
+  </a>
+  <nav>
+    <a href="dashboard-collections.html">مجموعه‌ها</a>
+    <a href="dashboard-imports.html">درون‌ریزی‌ها</a>
+    <a href="#" aria-current="page">عرضه‌دهنده‌ها</a>
+    <a href="dashboard-playground.html">زمین‌بازی</a>
+    <a href="dashboard-analytics.html">تحلیل‌ها</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span><span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span><span class="badge badge-info">مدیر کل</span>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>عرضه‌دهنده‌های مدل</h1>
+      <span class="sub">کلیدها ماسک می‌شوند؛ ترتیب جایگزین با کشیدن تغییر می‌کند</span>
+    </div>
+
+    <div class="cols">
+      <!-- provider list -->
+      <div class="card" style="flex:1.3; min-width:0">
+        <div class="card-head"><h2>فهرست عرضه‌دهنده‌ها</h2><button class="btn btn-primary btn-sm">افزودن عرضه‌دهنده</button></div>
+        <div class="table-wrap" style="border:none; border-radius:0">
+          <table class="data">
+            <thead><tr><th></th><th>عرضه‌دهنده</th><th>کلید API</th><th>مدل‌ها</th><th class="num">هزینه‌ی این ماه</th><th>وضعیت</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="muted" title="بکش و رها کن">⠿</td>
+                <td class="cell-strong">ارائه‌دهنده‌ی الف</td>
+                <td><span class="ltr">sk_live_••••••••4f2a</span> <button class="btn btn-ghost btn-sm">ویرایش</button></td>
+                <td class="cell-muted ltr">embed-fa · chat-fa</td>
+                <td class="num">۸۴٬۰۰۰ تومان</td>
+                <td><span class="badge badge-done">فعال · اولویت ۱</span></td>
+              </tr>
+              <tr>
+                <td class="muted" title="بکش و رها کن">⠿</td>
+                <td class="cell-strong">ارائه‌دهنده‌ی ب</td>
+                <td><span class="ltr">sk_test_••••••••91cd</span> <button class="btn btn-ghost btn-sm">ویرایش</button></td>
+                <td class="cell-muted ltr">embed-multilingual</td>
+                <td class="num">۱۲٬۵۰۰ تومان</td>
+                <td><span class="badge badge-done">فعال · اولویت ۲</span></td>
+              </tr>
+              <tr>
+                <td class="muted" title="بکش و رها کن">⠿</td>
+                <td class="cell-strong">مدل محلی (<span class="ltr">CPU</span>)</td>
+                <td class="cell-muted">— بدون کلید —</td>
+                <td class="cell-muted ltr">bge-micro-fa</td>
+                <td class="num">۰ تومان</td>
+                <td><span class="badge badge-info">جانشین · اولویت ۳</span></td>
+              </tr>
+              <tr>
+                <td class="muted" title="بکش و رها کن">⠿</td>
+                <td class="cell-strong">ارائه‌دهنده‌ی پ</td>
+                <td><span class="ltr">sk_live_••••••••e7b1</span> <button class="btn btn-ghost btn-sm">ویرایش</button></td>
+                <td class="cell-muted ltr">chat-multilingual</td>
+                <td class="num">۰ تومان</td>
+                <td><span class="badge badge-blocked">کلید نامعتبر</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- spend limit + fallback order -->
+      <div class="stack" style="flex:1; min-width:0">
+        <div class="card card-pad">
+          <h2 style="font-size:var(--fs-heading-sm); font-weight:600; margin-bottom:var(--sp-3)">سقف هزینه‌ی ماهانه</h2>
+          <div class="stack" style="gap:var(--sp-4)">
+            <div>
+              <div class="row" style="justify-content:space-between; font-size:var(--fs-body-sm); margin-bottom:var(--sp-2)">
+                <span class="muted">مصرف‌شده</span><span class="cell-strong num">۹۶٬۵۰۰ از ۲۰۰٬۰۰۰ تومان</span>
+              </div>
+              <div class="progress"><div class="track"><div class="fill" style="width:48%"></div></div><span class="label num">۴۸٪</span></div>
+            </div>
+            <div class="field">
+              <label for="cap">سقف (تومان)</label>
+              <div class="input"><input id="cap" type="text" value="۲۰۰٬۰۰۰" inputmode="numeric" style="direction:ltr; text-align:right"></div>
+              <span class="hint">پس از رسیدن به سقف، فقط مدل محلی استفاده می‌شود و اعلان ارسال می‌گردد.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-pad">
+          <h2 style="font-size:var(--fs-heading-sm); font-weight:600; margin-bottom:var(--sp-3)">ترتیب جایگزینی</h2>
+          <ol style="list-style:none; display:flex; flex-direction:column; gap:var(--sp-2); font-size:var(--fs-body-sm)">
+            <li class="row has-tip" style="justify-content:space-between; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:var(--sp-2) var(--sp-3)">
+              <span>۱ · ارائه‌دهنده‌ی الف</span><span class="badge badge-done">سالم</span>
+              <span class="tip">پاسخ میانگین ۲۴۰ms</span>
+            </li>
+            <li class="row" style="justify-content:space-between; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:var(--sp-2) var(--sp-3)">
+              <span>۲ · ارائه‌دهنده‌ی ب</span><span class="badge badge-done">سالم</span>
+            </li>
+            <li class="row" style="justify-content:space-between; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:var(--sp-2) var(--sp-3)">
+              <span>۳ · مدل محلی</span><span class="badge badge-info">آماده</span>
+            </li>
+          </ol>
+          <p class="muted" style="font-size:var(--fs-caption); margin-top:var(--sp-3)">اگر عرضه‌دهنده‌ی بالای فهرست خطا دهد، خودکار به بعدی می‌رود و در تحلیل‌ها ثبت می‌شود (نرخ جانشینی).</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

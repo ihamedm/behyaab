@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>درون‌ریزی‌ها · میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب · میزکار
+  </a>
+  <nav>
+    <a href="dashboard-collections.html">مجموعه‌ها</a>
+    <a href="#" aria-current="page">درون‌ریزی‌ها</a>
+    <a href="dashboard-providers.html">عرضه‌دهنده‌ها</a>
+    <a href="dashboard-playground.html">زمین‌بازی</a>
+    <a href="dashboard-analytics.html">تحلیل‌ها</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span><span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span><span class="badge badge-info">مدیر کل</span>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>درون‌ریزی‌ها</h1>
+      <span class="sub">آپلود فایل، نقشه‌ی ستون‌ها و پیگیری کارها</span>
+    </div>
+
+    <!-- upload dropzone -->
+    <div class="card card-pad" style="margin-bottom:var(--sp-6); border:2px dashed var(--border-strong); text-align:center">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.75" stroke-linecap="round" style="margin-bottom:var(--sp-2)"><path d="M 12 16 V 4 M 7 8 L 12 3 L 17 8 M 4 20 H 20"/></svg>
+      <div style="font-weight:600; margin-bottom:var(--sp-1)">فایل <span class="ltr">Excel / CSV</span> را اینجا رها کنید</div>
+      <div class="muted" style="font-size:var(--fs-body-sm); margin-bottom:var(--sp-4)">حجم حداکثر <span class="num">۵۰</span> مگابایت · <span class="ltr">xlsx, xls, csv</span></div>
+      <button class="btn btn-secondary">انتخاب فایل</button>
+    </div>
+
+    <div class="cols">
+      <!-- column mapping preview -->
+      <div class="card" style="flex:1.4; min-width:0">
+        <div class="card-head">
+          <h2>پیش‌نمایش نگاشت ستون‌ها · <span class="ltr">parts_october.xlsx</span></h2>
+          <span class="badge badge-doing">در انتظار تأیید</span>
+        </div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th>ستون فایل</th><th>نمونه مقدار</th><th>نگاشت پیشنهادی</th></tr></thead>
+              <tbody>
+                <tr><td class="cell-strong"><span class="ltr">name</span></td><td class="cell-muted">رگولاتور ۵ ولت <span class="ltr">78L05</span></td><td><span class="badge badge-done">قطعه</span></td></tr>
+                <tr><td class="cell-strong"><span class="ltr">code</span></td><td class="cell-muted ltr">AMS1117-5.0</td><td><span class="badge badge-done">شماره قطعه</span></td></tr>
+                <tr><td class="cell-strong"><span class="ltr">shelf_loc</span></td><td class="cell-muted ltr">B-14</td><td><span class="badge badge-done">قفسه</span></td></tr>
+                <tr><td class="cell-strong"><span class="ltr">qty</span></td><td class="cell-muted num">۱۲۰</td><td><span class="badge badge-done">موجودی</span></td></tr>
+                <tr><td class="cell-strong"><span class="ltr">buy</span></td><td class="cell-muted num">۳٬۱۰۰</td><td><span class="badge badge-wait">قیمت خرید · محدود</span></td></tr>
+                <tr><td class="cell-strong"><span class="ltr">col_x</span></td><td class="cell-muted">؟</td><td><span class="badge badge-blocked">ناشناخته</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="row" style="margin-top:var(--sp-4)">
+            <button class="btn btn-primary">شروع درون‌ریزی</button>
+            <button class="btn btn-ghost">ویرایش نگاشت</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- job status list -->
+      <div class="card" style="flex:1; min-width:0">
+        <div class="card-head"><h2>کارهای اخیر</h2><button class="btn btn-ghost btn-sm">به‌روزرسانی</button></div>
+        <div class="card-body stack" style="gap:var(--sp-4)">
+
+          <div>
+            <div class="row" style="justify-content:space-between; margin-bottom:var(--sp-1)">
+              <span style="font-size:var(--fs-body-sm); font-weight:600">درون‌ریزی <span class="ltr">parts_october.xlsx</span></span>
+              <span class="badge badge-doing">در حال پردازش</span>
+            </div>
+            <div class="progress"><div class="track"><div class="fill" style="width:64%"></div></div><span class="label num">۶۴٪ · ۸٬۰۱۲ از ۱۲٬۴۸۳</span></div>
+          </div>
+
+          <div>
+            <div class="row" style="justify-content:space-between; margin-bottom:var(--sp-1)">
+              <span style="font-size:var(--fs-body-sm); font-weight:600">خزیدن وب‌سایت — صفحه‌ی محصولات</span>
+              <span class="badge badge-done">موفق</span>
+            </div>
+            <div class="muted" style="font-size:var(--fs-caption)">۳۴۲ صفحه · پایان امروز ۰۹:۴۰</div>
+          </div>
+
+          <div>
+            <div class="row" style="justify-content:space-between; margin-bottom:var(--sp-1)">
+              <span style="font-size:var(--fs-body-sm); font-weight:600">درون‌ریزی <span class="ltr">policies.csv</span></span>
+              <span class="badge badge-blocked">ناموفق</span>
+            </div>
+            <div class="muted" style="font-size:var(--fs-caption); color:var(--danger)">خطا: ردیف ۴۱ — ستون <span class="ltr">stock_qty</span> عدد نیست («ندارد»)</div>
+            <div class="row" style="margin-top:var(--sp-2); gap:var(--sp-2)">
+              <button class="btn btn-secondary btn-sm">تلاش دوباره</button>
+              <button class="btn btn-ghost btn-sm">دیدن خطاها</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- toast mock -->
+    <div class="toast toast-success" style="position:fixed; bottom:24px; inset-inline-start:24px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 4 12.5 L 9 17.5 L 20 6.5"/></svg>
+      <div>درون‌ریزی «مقالات وب‌سایت» کامل شد. <span class="ltr">job-7f3a</span></div>
+    </div>
+
+  </div>
+</main>
+
+</body>
+</html>

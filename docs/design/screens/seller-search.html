@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جست‌وجوی قطعات · فروشگاه بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب
+  </a>
+  <nav>
+    <a href="roadmap.html">نقشه‌راه</a>
+    <a href="#" aria-current="page">جست‌وجوی فروشنده</a>
+    <a href="dashboard-collections.html">میزکار</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="row" style="gap:var(--sp-2)">
+    <span class="avatar">م‌ر</span>
+    <span style="font-size:var(--fs-body-sm); font-weight:600">محمد رضایی</span>
+    <span class="badge badge-info">فروشنده</span>
+  </span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>جست‌وجوی قطعات</h1>
+      <span class="sub">مخزن «فروشگاه الکترونیک» · <span class="num">۱۲٬۴۸۳</span> قطعه ایندکس‌شده</span>
+    </div>
+
+    <!-- search -->
+    <div class="search search-lg" role="search" style="margin-bottom:var(--sp-2)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 11 4 a 7 7 0 1 0 0.01 0 M 20 20 L 16.5 16.5"/></svg>
+      <input type="text" value="رگولاتور ۵ ولت کوچیک داریم؟" aria-label="جست‌وجوی قطعه" style="direction:rtl">
+      <kbd>Ctrl+K</kbd>
+    </div>
+    <div class="row" style="gap:var(--sp-3); flex-wrap:wrap; margin-bottom:var(--sp-4)">
+      <span class="muted" style="font-size:var(--fs-caption)">پرس‌وجوی نرمال‌شده: «رگولاتور ۵ ولت» + بسته <span class="ltr">TO-92</span> · <span class="num">۴</span> هم‌ارز محاوره‌ای اصلاح شد</span>
+      <span class="spacer" style="flex:1"></span>
+      <span class="chip-citation chip" style="font-size:var(--fs-caption)">زمان پاسخ: <span class="num">۳۸ میلی‌ثانیه</span></span>
+      <span class="chip" style="font-size:var(--fs-caption)">آخرین به‌روزرسانی ایندکس: <span class="num">۴۲ ثانیه</span> پیش</span>
+    </div>
+
+    <div class="cols">
+      <!-- facets -->
+      <aside class="card" style="width:min(260px, 100%); flex:none; padding:var(--sp-4)" aria-label="فیلترها">
+        <div class="row" style="justify-content:space-between; margin-bottom:var(--sp-3)">
+          <h2 style="font-size:var(--fs-heading-sm); font-weight:600">فیلترها</h2>
+          <button class="btn btn-ghost btn-sm">پاک‌کردن همه</button>
+        </div>
+        <div class="stack" style="gap:var(--sp-4)">
+          <div>
+            <div class="muted" style="font-size:var(--fs-caption); font-weight:600; margin-bottom:var(--sp-2)">موجودی</div>
+            <div class="stack" style="gap:var(--sp-1)">
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox" checked> فقط موجود <span class="badge badge-info num">۹</span></label>
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox"> ناموجود <span class="badge num" style="background:var(--bg-sunken)">۲</span></label>
+            </div>
+          </div>
+          <div>
+            <div class="muted" style="font-size:var(--fs-caption); font-weight:600; margin-bottom:var(--sp-2)">دسته‌بندی</div>
+            <div class="stack" style="gap:var(--sp-1)">
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox" checked> رگولاتور ولتاژ <span class="badge num" style="background:var(--bg-sunken)">۶</span></label>
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox"> مبدل DC-DC <span class="badge num" style="background:var(--bg-sunken)">۳</span></label>
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox"> آی‌سی آنالوگ <span class="badge num" style="background:var(--bg-sunken)">۲</span></label>
+            </div>
+          </div>
+          <div>
+            <div class="muted" style="font-size:var(--fs-caption); font-weight:600; margin-bottom:var(--sp-2)">نوع بسته</div>
+            <div class="stack" style="gap:var(--sp-1)">
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox" checked> <span class="ltr">TO-92</span> <span class="badge num" style="background:var(--bg-sunken)">۴</span></label>
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox" checked> <span class="ltr">SOT-223</span> <span class="badge num" style="background:var(--bg-sunken)">۲</span></label>
+              <label class="row" style="gap:var(--sp-2); font-size:var(--fs-body-sm)"><input type="checkbox"> <span class="ltr">SOIC-8</span> <span class="badge num" style="background:var(--bg-sunken)">۲</span></label>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- results -->
+      <div style="flex:1; min-width:0">
+        <div class="row" style="justify-content:space-between; margin-bottom:var(--sp-3)">
+          <span class="muted" style="font-size:var(--fs-body-sm)"><span class="num">۱۱</span> نتیجه · مرتب‌سازی: بیشترین امتیاز ترکیبی</span>
+          <span class="row" style="gap:var(--sp-2)">
+            <button class="btn btn-ghost btn-sm">مرتب‌سازی</button>
+            <button class="btn btn-secondary btn-sm">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 4 6 H 20 L 14 13 V 20 L 10 17.5 V 13 L 4 6 Z"/></svg>
+              خروجی CSV
+            </button>
+          </span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr>
+              <th>قطعه</th><th>شماره قطعه</th><th>قفسه</th><th class="num">موجودی</th><th class="num">قیمت خرید</th><th class="num">قیمت فروش</th>
+            </tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۵ ولت <span class="ltr">78L05</span></span><div class="cell-muted">بسته <span class="ltr">TO-92</span> · <span class="ltr">Taj</span></div></td>
+                <td><span class="chip-code ltr">78L05</span></td>
+                <td><span class="chip">B-14</span></td>
+                <td class="num cell-strong" style="color:var(--success)">۱۲۰</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-strong">۴٬۵۰۰ تومان</td>
+              </tr>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۵ ولت <span class="ltr">AMS1117-5.0</span></span><div class="cell-muted">بسته <span class="ltr">SOT-223</span> · <span class="ltr">AMS</span></div></td>
+                <td><span class="chip-code ltr">AMS1117-5.0</span></td>
+                <td><span class="chip">C-02</span></td>
+                <td class="num cell-strong" style="color:var(--success)">۸۵</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-strong">۶٬۸۰۰ تومان</td>
+              </tr>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۵ ولت <span class="ltr">7805</span></span><div class="cell-muted">بسته <span class="ltr">TO-220</span> · <span class="ltr">ST</span></div></td>
+                <td><span class="chip-code ltr">7805</span></td>
+                <td><span class="chip">B-15</span></td>
+                <td class="num cell-strong" style="color:var(--success)">۲۴۰</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-strong">۹٬۲۰۰ تومان</td>
+              </tr>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۵ ولت <span class="ltr">HT7150-1</span></span><div class="cell-muted">بسته <span class="ltr">SOT-89</span> · <span class="ltr">Holtek</span></div></td>
+                <td><span class="chip-code ltr">HT7150-1</span></td>
+                <td><span class="chip">D-08</span></td>
+                <td class="num cell-strong" style="color:var(--success)">۱۸</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-strong">۱۱٬۵۰۰ تومان</td>
+              </tr>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۵ ولت <span class="ltr">MCP1700-5002E</span></span><div class="cell-muted">بسته <span class="ltr">SOT-23</span> · <span class="ltr">Microchip</span></div></td>
+                <td><span class="chip-code ltr">MCP1700-5002E</span></td>
+                <td><span class="chip">D-11</span></td>
+                <td class="num cell-strong" style="color:var(--success)">۶۴</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-strong">۷٬۳۰۰ تومان</td>
+              </tr>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۳٫۳ ولت <span class="ltr">AMS1117-3.3</span></span><div class="cell-muted">بسته <span class="ltr">SOT-223</span> · <span class="ltr">AMS</span> · نزدیک‌ترین به پرس‌وجو</div></td>
+                <td><span class="chip-code ltr">AMS1117-3.3</span></td>
+                <td><span class="chip">C-02</span></td>
+                <td class="num cell-strong" style="color:var(--success)">۱۴۰</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-strong">۶٬۵۰۰ تومان</td>
+              </tr>
+              <tr>
+                <td><span class="cell-strong">رگولاتور ۵ ولت <span class="ltr">LM2940CT-5.0</span></span><div class="cell-muted">بسته <span class="ltr">TO-220</span> · <span class="ltr">TI</span></div></td>
+                <td><span class="chip-code ltr">LM2940CT-5.0</span></td>
+                <td><span class="chip">B-16</span></td>
+                <td class="num cell-muted">۰</td>
+                <td class="num"><span class="badge badge-wait">محدود · نقش خرید</span></td>
+                <td class="num cell-muted">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <a class="p" href="#" aria-label="قبلی">›</a>
+          <a class="p num" href="#" aria-current="page">۱</a>
+          <a class="p num" href="#">۲</a>
+          <span class="muted" style="align-self:center">…</span>
+          <a class="p num" href="#">۷</a>
+          <a class="p" href="#" aria-label="بعدی">‹</a>
+        </div>
+
+        <!-- zero-result / empty state demo (shown when no results match) -->
+        <div class="card" style="margin-top:var(--sp-6)">
+          <div class="card-head"><h2>نمونه‌ی حالت بدون‌نتیجه</h2><span class="badge badge-info">نمایش وضعیت</span></div>
+          <div class="card-body">
+            <div class="empty">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 11 4 a 7 7 0 1 0 0.01 0 M 20 20 L 16.5 16.5"/></svg>
+              <div class="title">چیزی پیدا نشد: «رگلاتور ۱۲ ولت توپیک»</div>
+              <p style="font-size:var(--fs-body-sm)">پرس‌وجوی نرمال‌شده: «رگولاتور ۱۲ ولت» · بسته <span class="ltr">TO-PACK</span> شناخته نشد. شاید این‌ها کمک کنند:</p>
+              <div class="actions">
+                <button class="btn btn-secondary btn-sm">رگولاتور ۱۲ ولت <span class="ltr">TO-220</span></button>
+                <button class="btn btn-secondary btn-sm">رگولاتور ۱۲ ولت <span class="ltr">SOT-223</span></button>
+                <button class="btn btn-ghost btn-sm">مبدل <span class="ltr">DC-DC</span> ۱۲ ولت</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</main>
+
+</body>
+</html>

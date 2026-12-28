@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نقشه‌راه بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+<script>/* theme toggle — the only JS in mockups, for design review */
+document.addEventListener('DOMContentLoaded', function () {
+  var t = document.querySelector('[data-toggle-theme]');
+  if (t) t.addEventListener('click', function () {
+    var r = document.documentElement;
+    r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+});
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+    بهیاب
+  </a>
+  <nav>
+    <a href="#" aria-current="page">نقشه‌راه</a>
+    <a href="seller-search.html">جست‌وجوی فروشنده</a>
+    <a href="dashboard-collections.html">میزکار</a>
+    <a href="workflows.html">گردش‌کار</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="muted" style="font-size:var(--fs-caption)">به‌روزرسانی خودکار از <span class="ltr">BOARD.md</span> · هر ۱ ساعت</span>
+  <button class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg>
+    <span>پوسته</span>
+  </button>
+</header>
+
+<main class="page" style="overflow-x:hidden">
+  <div class="container">
+
+    <div class="page-head">
+      <h1>نقشه‌راه بهیاب</h1>
+      <span class="sub">موتور جست‌وجوی مفهومی فارسی، خود-میزبان · <span class="ltr">v0.1.0</span></span>
+    </div>
+
+    <!-- overall progress summary -->
+    <div class="card card-pad" style="margin-bottom:var(--sp-6)">
+      <div class="row" style="flex-wrap:wrap; gap:var(--sp-5)">
+        <div class="stat"><span class="v num">۶۲٪</span><span class="k">پیشرفت کل (۴۸ از ۷۷ کار)</span></div>
+        <div class="stat"><span class="v num">۱۶</span><span class="k">در حال انجام</span></div>
+        <div class="stat"><span class="v num">۳۲</span><span class="k">انجام‌شده</span></div>
+        <div class="stat"><span class="v num">۲۱</span><span class="k">در انتظار بصارت مالک</span></div>
+        <div class="stat"><span class="v num">۳</span><span class="k">مسدود</span></div>
+        <div class="stat"><span class="v num">۵</span><span class="k">در عقب‌ماندگی</span></div>
+      </div>
+      <hr class="sep">
+      <div class="progress"><div class="track"><div class="fill" style="width:62%"></div></div><span class="label">فاز ۱ تا ۶ از ۹ فاز</span></div>
+    </div>
+
+    <!-- kanban -->
+    <h2 style="font-size:var(--fs-heading); margin-bottom:var(--sp-3)">وضعیت کارها</h2>
+    <div class="kanban" style="margin-bottom:var(--sp-8); grid-auto-columns:minmax(240px,1fr)">
+
+      <section class="kcol" aria-label="در حال انجام">
+        <header class="kcol-head">
+          <span class="badge badge-doing">در حال انجام</span>
+          <span class="count num">۱۶</span>
+        </header>
+        <div class="kcol-body">
+          <article class="kcard">
+            <div class="t">فاز ۳ · ایندکس‌گذاری نیمه‌ساختار یافته (Excel/CSV)</div>
+            <div class="m">ملک: <span class="ltr">phase-3</span> · شروع ۱۴۰۵/۰۹/۱۰</div>
+          </article>
+          <article class="kcard">
+            <div class="t">فاز ۲ · نرمال‌سازی پرس‌وجوی فارسی (ZWNJ و املای محاوره‌ای)</div>
+            <div class="m">ملک: <span class="ltr">query-norm</span> · شروع ۱۴۰۵/۰۹/۰۲</div>
+          </article>
+          <article class="kcard">
+            <div class="t">فاز ۵ · ویجت گفت‌وگو (پیش‌پرداخت + Shadow DOM)</div>
+            <div class="m">ملک: <span class="ltr">widget-v0</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="kcol" aria-label="آماده">
+        <header class="kcol-head">
+          <span class="badge badge-done">آماده</span>
+          <span class="count num">۹</span>
+        </header>
+        <div class="kcol-body">
+          <article class="kcard">
+            <div class="t">فاز ۴ · استیم‌گذاری هایبرید (معنایی + واژگانی + کد قطعه)</div>
+            <div class="m">آماده برای اسپرینت بعد · <span class="ltr">hybrid-embed</span></div>
+          </article>
+          <article class="kcard">
+            <div class="t">فاز ۶ · تحلیل‌ها: پرس‌وجوهای بدون‌نتیجه</div>
+            <div class="m"><span class="ltr">analytics-zeroq</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="kcol" aria-label="در انتظار بصارت مالک">
+        <header class="kcol-head">
+          <span class="badge badge-wait">در انتظار بصارت مالک</span>
+          <span class="count num">۲۱</span>
+        </header>
+        <div class="kcol-body">
+          <article class="kcard">
+            <div class="t">فاز ۶ · انتخاب عرضه‌دهنده مدل جایگزین</div>
+            <div class="m">منتظر نظر مالک درباره‌ی سقف هزینه</div>
+          </article>
+          <article class="kcard">
+            <div class="t">فاز ۷ · لحن پاسخ‌های ویجت برای فروشگاه نمونه</div>
+            <div class="m">نیازمند تأیید نمونه‌ی متن پاسخ</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="kcol" aria-label="مسدود">
+        <header class="kcol-head">
+          <span class="badge badge-blocked">مسدود</span>
+          <span class="count num">۳</span>
+        </header>
+        <div class="kcol-body">
+          <article class="kcard">
+            <div class="t">فاز ۵ · نمونه‌ی iframe روی دامنه‌ی مشتری</div>
+            <div class="m">مسدود تا دریافت <span class="ltr">CSP</span> مشتری · <span class="ltr">widget-iframe</span></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="kcol" aria-label="انجام‌شده">
+        <header class="kcol-head">
+          <span class="badge badge-done">انجام‌شده</span>
+          <span class="count num">۳۲</span>
+        </header>
+        <div class="kcol-body">
+          <article class="kcard">
+            <div class="t">فاز ۱ · زیرساخت پایه (<span class="ltr">FastAPI</span> + <span class="ltr">pgvector</span>)</div>
+            <div class="m">تمام‌شده ۱۴۰۵/۰۸/۲۱</div>
+          </article>
+          <article class="kcard">
+            <div class="t">فاز ۲ · خزانه‌گاه <span class="ltr">pgvector</span> و ساختار داده‌ها</div>
+            <div class="m">تمام‌شده ۱۴۰۵/۰۹/۰۵</div>
+          </article>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- phase cards -->
+    <h2 style="font-size:var(--fs-heading); margin-bottom:var(--sp-3)">فازها</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr)); margin-bottom:var(--sp-8)">
+
+      <div class="card">
+        <div class="card-head"><h2>فاز ۱ · زیرساخت پایه</h2><span class="badge badge-done">تمام‌شده</span></div>
+        <div class="card-body">
+          <div class="progress"><div class="track"><div class="fill fill-success" style="width:100%"></div></div><span class="label num">۱۰۰٪</span></div>
+          <p class="muted" style="font-size:var(--fs-body-sm); margin-top:var(--sp-2)">سرویس <span class="ltr">FastAPI</span>، خزانه‌گاه <span class="ltr">PostgreSQL + pgvector</span>، کارگر پس‌زمینه، <span class="ltr">Docker Compose</span>.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>فاز ۲ · پایه‌ی جست‌وجو</h2><span class="badge badge-doing">در حال انجام</span></div>
+        <div class="card-body">
+          <div class="progress"><div class="track"><div class="fill" style="width:70%"></div></div><span class="label num">۷۰٪</span></div>
+          <p class="muted" style="font-size:var(--fs-body-sm); margin-top:var(--sp-2)">تکه‌بندی و استیم‌گذاری فارسی، نرمال‌سازی پرس‌وجو، جست‌وجوی واژگانی پایه.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>فاز ۳ · ایندکس‌گذاری منابع</h2><span class="badge badge-doing">در حال انجام</span></div>
+        <div class="card-body">
+          <div class="progress"><div class="track"><div class="fill" style="width:45%"></div></div><span class="label num">۴۵٪</span></div>
+          <p class="muted" style="font-size:var(--fs-body-sm); margin-top:var(--sp-2)">درورگر وب‌سایت، درون‌ریزی <span class="ltr">Excel/CSV</span>، تازه‌سازی زیر ۶۰ ثانیه.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>فاز ۴ · هایبرید + API</h2><span class="badge badge-info">آماده</span></div>
+        <div class="card-body">
+          <div class="progress"><div class="track"><div class="fill" style="width:0%"></div></div><span class="label num">۰٪</span></div>
+          <p class="muted" style="font-size:var(--fs-body-sm); margin-top:var(--sp-2)">ترکیب معنایی + واژگانی + کد قطعه، <span class="ltr">API</span> عمومی، <span class="ltr">SDK</span>.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>فاز ۵ · ویجت گفت‌وگو</h2><span class="badge badge-doing">در حال انجام</span></div>
+        <div class="card-body">
+          <div class="progress"><div class="track"><div class="fill" style="width:30%"></div></div><span class="label num">۳۰٪</span></div>
+          <p class="muted" style="font-size:var(--fs-body-sm); margin-top:var(--sp-2)">پنل شناور <span class="ltr">Preact</span>، حالت‌های استریم و «نمی‌دانم»، ارجاع به منابع.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>فاز ۶ · میزکار و تحلیل</h2><span class="badge badge-wait">در انتظار بصارت مالک</span></div>
+        <div class="card-body">
+          <div class="progress"><div class="track"><div class="fill" style="width:10%"></div></div><span class="label num">۱۰٪</span></div>
+          <p class="muted" style="font-size:var(--fs-body-sm); margin-top:var(--sp-2)">میزکار <span class="ltr">React</span>، مدیریت مجموعه‌ها، درون‌ریزی‌ها، تحلیل پرس‌وجوها.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- backlog grid -->
+    <h2 style="font-size:var(--fs-heading); margin-bottom:var(--sp-3)">عقب‌ماندگی‌ها</h2>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr>
+          <th>عنوان</th><th>فاز</th><th>اولویت</th><th>وضعیت</th>
+        </tr></thead>
+        <tbody>
+          <tr><td class="cell-strong">ویرایشگر گرافی گردش‌کار (<span class="ltr">React Flow</span>)</td><td class="cell-muted">فاز ۹ · <span class="ltr">v1.1</span></td><td><span class="badge badge-blocked">پایین</span></td><td><span class="badge badge-wait">در انتظار بصارت مالک</span></td></tr>
+          <tr><td class="cell-strong">بومی‌سازی <span class="ltr">en</span> برای میزکار</td><td class="cell-muted">پس از فاز ۶</td><td><span class="badge badge-wait">متوسط</span></td><td><span class="badge badge-info">آماده</span></td></tr>
+          <tr><td class="cell-strong">پونه‌ی <span class="ltr">WordPress</span> برای ویجت</td><td class="cell-muted">پس از فاز ۵</td><td><span class="badge badge-wait">متوسط</span></td><td><span class="badge badge-doing">در حال انجام</span></td></tr>
+          <tr><td class="cell-strong">گزارش هزینه‌ی روزانه به مالک</td><td class="cell-muted">فاز ۶</td><td><span class="badge badge-done">بالا</span></td><td><span class="badge badge-done">انجام‌شده</span></td></tr>
+          <tr><td class="cell-strong">پشتیبانی فایل‌های <span class="ltr">JSON</span> در درون‌ریزی</td><td class="cell-muted">فاز ۳</td><td><span class="badge badge-wait">متوسط</span></td><td><span class="badge badge-done">انجام‌شده</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="muted" style="font-size:var(--fs-caption); margin-top:var(--sp-4)">
+      این صفحه فقط-خواندنی است و از <span class="ltr">tasks/BOARD.md</span> ساخته می‌شود؛ آخرین بازسازی: امروز، ۱۰:۳۰.
+    </p>
+  </div>
+</main>
+
+</body>
+</html>

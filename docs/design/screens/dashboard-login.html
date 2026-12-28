@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ورود به میزکار بهیاب</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body style="display:flex; align-items:center; justify-content:center; min-height:100vh">
+
+<main class="card" style="width:min(420px, calc(100vw - 32px))">
+  <div style="padding:var(--sp-8) var(--sp-6); text-align:center">
+    <div class="row" style="justify-content:center; gap:var(--sp-2); margin-bottom:var(--sp-2)">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent-solid)" stroke-width="2" stroke-linecap="round"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
+      <span style="font-size:var(--fs-heading-lg); font-weight:800">بهیاب</span>
+    </div>
+    <p class="muted" style="font-size:var(--fs-body-sm); margin-bottom:var(--sp-6)">ورود مدیریت به میزکار</p>
+
+    <div class="stack" style="gap:var(--sp-4); text-align:right">
+      <div class="field">
+        <label for="u">نام کاربری</label>
+        <div class="input"><input id="u" type="text" value="admin" autocomplete="username" dir="ltr" style="text-align:right"></div>
+      </div>
+      <div class="field">
+        <label for="p">گذرواژه</label>
+        <div class="input"><input id="p" type="password" value="••••••••••" autocomplete="current-password" dir="ltr" style="text-align:right"></div>
+        <span class="hint">نقش شما پس از ورود از فهرست زیر قابل تغییر است.</span>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%">ورود</button>
+
+      <div class="muted" style="font-size:var(--fs-caption); text-align:center">— یا با کلید <span class="ltr">API</span> —</div>
+      <div class="input"><input type="password" value="sk_live_••••••••••••••••" dir="ltr" style="text-align:right" aria-label="کلید API"></div>
+    </div>
+
+    <hr class="sep">
+    <div class="stack" style="gap:var(--sp-2)">
+      <div class="muted" style="font-size:var(--fs-caption); text-align:center">انتخاب نقش برای پیش‌نمایش (نمایشی)</div>
+      <div class="row" style="justify-content:center; gap:var(--sp-2)">
+        <span class="badge badge-info">مدیر کل</span>
+        <span class="badge badge-doing">فروشنده</span>
+        <span class="badge">بازدیدکننده</span>
+      </div>
+      <p class="muted" style="font-size:var(--fs-caption); text-align:center">نقش «فروشنده»: قیمت خرید پنهان · نقش «بازدیدکننده»: فقط نتایج عمومی</p>
+    </div>
+  </div>
+</main>
+
+</body>
+</html>
