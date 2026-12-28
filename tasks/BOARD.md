@@ -1,9 +1,9 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P9.5] Drag-and-drop editor (React Flow) and validation. · opencode/deepseek-v4.1-flash-free · 2026-12-28 · main · Next step: add workflow editor permissions, validation/draft/publish endpoints and bundled React Flow editor page.
 
 ## Ready
-- [P9.5] Drag-and-drop editor (React Flow) and validation.
 - [P9.6] Test run with per-node trace; versioning.
 - [P9.7] Templates for the two demos; per-workflow statistics.
 
