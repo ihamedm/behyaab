@@ -1,10 +1,72 @@
-# Workflows runtime and HTTP node (Phase 9)
+# Workflows runtime, editor and HTTP node (Phase 9)
 
 Workflow definitions use schema `1.0` from
 `docs/adr/0005-workflow-schema.md`. Migration `0011_workflows.sql` stores
 workflows, immutable versions and runs; `src/behyaab/workflows.py` validates,
 executes and persists them. Node handlers include input, rewrite, search,
 filter, condition, rerank, generate, reply and HTTP.
+
+## Visual editor and validation (P9.5)
+
+The dashboard workflow pages live under `/dashboard/workflows` and require the
+workspace session cookie. Migration `0013_workflow_editor.sql` adds
+`workflows.draft_json` and the role permissions `manage_workflows` (owner and
+admin default) and `view_workflows` (all roles including viewer). Pages and
+workspace-scoped resources return `404` for another workspace.
+
+- `GET /dashboard/workflows` — bilingual list of workspace workflows with
+  version, collection, enabled state and a starter-workflow form for managers.
+- `POST /dashboard/workflows` — requires `manage_workflows`; creates a valid
+  starter `input → reply` workflow (name 1..120 characters, collection in the
+  same workspace) and redirects to the editor. Invalid input, duplicate names
+  and foreign collections return `400`.
+- `GET /dashboard/workflows/{id}` — the visual editor. `view_workflows` users
+  get a read-only canvas; `manage_workflows` users can edit, save drafts and
+  publish. The current draft is shown when one exists, otherwise the published
+  definition.
+- `POST /dashboard/workflows/validate` — accepts `{"definition": {...}}` (JSON
+  body max 256 KB) and returns `{"valid": bool, "issues": [{path, code,
+  message}]}`. It calls the same `collect_validation_issues` function used by
+  create/publish/run plus workspace collection-ownership checks. Messages are
+  localized in Persian or English from the `behyaab_lang` cookie / `?lang=`;
+  `path` and `code` stay stable. Validation is available to viewers too.
+- `POST /dashboard/workflows/{id}/draft` — requires `manage_workflows`; stores
+  the editable definition in `draft_json` even when it is invalid. The server
+  always normalizes `id`, `workspace_id`, `collection_id` and `version` to the
+  workflow row. Returns `{saved, valid, version, issues}`.
+- `POST /dashboard/workflows/{id}/publish` — requires `manage_workflows`;
+  validates the submitted definition (or the saved draft when the body has no
+  `definition`) with the same validator. Invalid definitions return `400` with
+  `{published: false, issues}` and never change `current_version` or write a
+  version row. A valid publish atomically increments `current_version`, writes
+  an immutable `workflow_versions` row, updates the workflow row and clears
+  `draft_json`; duplicate workspace names return `400`.
+
+The editor is a React + TypeScript app using `@xyflow/react` (React Flow),
+source in `frontend/workflows/`:
+
+- Palette drag-and-drop (or click) adds the nine node types; nodes can be
+  connected by dragging output handles (`true`/`false` on condition nodes) to
+  input handles, moved, and deleted while a manager.
+- Palette/config/draft/publish actions and validation feedback are bilingual.
+  The validation panel updates with a short debounce, marks invalid nodes and
+  lets the user select the offending node; JSON configuration is edited as an
+  object per selected node.
+- Layout metadata is kept in the definition's `ui` object only
+  (`ui.positions`, `ui.zoom`); the editor derives fallback positions for nodes
+  without one and does not store React Flow state in the workflow graph.
+- The production bundle and stylesheet are committed at
+  `src/behyaab/static/workflows/editor.js` and `editor.css`, so the API image
+  needs no Node.js at runtime. Rebuild after frontend changes with:
+
+```bash
+cd frontend/workflows
+npm ci
+npm run typecheck
+npm run build
+```
+
+Test run/version history UI and templates are planned in P9.6/P9.7.
 
 ## HTTP node (P9.4)
 
@@ -66,6 +128,13 @@ filter, condition, rerank, generate, reply and HTTP.
   validated IP if untrusted DNS rebinding is in scope.
 
 ## Verification
+
+`tests/test_workflow_editor.py` covers role permissions, workspace isolation,
+create/list/editor pages, live validation endpoint and shared validator parity,
+Persian/English issue messages, invalid drafts, draft normalization, publish
+validation/atomic versioning/name conflicts, `ui.positions`/`ui.zoom`
+persistence, safe JSON/HTML escaping, viewer read-only access and served editor
+assets.
 
 `tests/test_workflow_http.py` covers validator rules (URL shape, local hosts,
 credentials, headers, secret templates, auth, timeout), allowlist parsing and

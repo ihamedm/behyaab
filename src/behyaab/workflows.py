@@ -2525,7 +2525,8 @@ def update_workflow(
     )
     row = conn.execute(
         "UPDATE workflows SET name = %s, description = %s, enabled = %s,"
-        " current_version = %s, definition_json = %s, updated_at = now()"
+        " current_version = %s, definition_json = %s, draft_json = NULL,"
+        " updated_at = now()"
         " WHERE id = %s AND workspace_id = %s"
         " RETURNING id, workspace_id, collection_id, name, description, enabled,"
         " current_version, definition_json, created_at, updated_at",
@@ -2562,6 +2563,46 @@ def _workflow_row(row: tuple[Any, ...]) -> dict[str, Any]:
         "created_at": row[8],
         "updated_at": row[9],
     }
+
+
+def get_workflow_draft(
+    conn: psycopg.Connection,
+    workflow_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT draft_json FROM workflows WHERE id = %s AND workspace_id = %s",
+        (workflow_id, workspace_id),
+    ).fetchone()
+    return row[0] if row is not None and isinstance(row[0], dict) else None
+
+
+def save_workflow_draft(
+    conn: psycopg.Connection,
+    workflow_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    definition: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Store an editable draft without validating or publishing it (P9.5)."""
+    current = conn.execute(
+        "SELECT collection_id, current_version FROM workflows"
+        " WHERE id = %s AND workspace_id = %s FOR UPDATE",
+        (workflow_id, workspace_id),
+    ).fetchone()
+    if current is None:
+        return None
+    collection_id, current_version = current
+    normalized = copy.deepcopy(definition)
+    normalized["id"] = str(workflow_id)
+    normalized["workspace_id"] = str(workspace_id)
+    normalized["collection_id"] = str(collection_id)
+    normalized["version"] = current_version
+    conn.execute(
+        "UPDATE workflows SET draft_json = %s, updated_at = now()"
+        " WHERE id = %s AND workspace_id = %s",
+        (Jsonb(normalized), workflow_id, workspace_id),
+    )
+    return normalized
 
 
 def get_workflow(

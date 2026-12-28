@@ -72,19 +72,24 @@ DEFAULT_ROLES: dict[str, tuple[str, ...]] = {
         "manage_users",
         "manage_collections",
         "manage_providers",
+        "manage_workflows",
         "view_collections",
+        "view_workflows",
         "view_usage",
         "view_dashboard",
     ),
     "admin": (
         "manage_collections",
         "manage_providers",
+        "manage_workflows",
         "view_collections",
+        "view_workflows",
         "view_usage",
         "view_dashboard",
     ),
     "viewer": (
         "view_collections",
+        "view_workflows",
         "view_usage",
         "view_dashboard",
     ),
@@ -106,7 +111,9 @@ PERMISSION_LABELS_FA = {
     "manage_users": "مدیریت کاربران",
     "manage_collections": "مدیریت کالکشن‌ها و داده‌ها",
     "manage_providers": "مدیریت مدل‌های زبانی",
+    "manage_workflows": "مدیریت گردش‌کارها",
     "view_collections": "مشاهده کالکشن‌ها",
+    "view_workflows": "مشاهده گردش‌کارها",
     "view_usage": "مشاهده مصرف و هزینه",
     "view_dashboard": "مشاهده داشبورد",
 }
@@ -115,7 +122,9 @@ PERMISSION_LABELS_EN = {
     "manage_users": "Manage users",
     "manage_collections": "Manage collections and data",
     "manage_providers": "Manage language models",
+    "manage_workflows": "Manage workflows",
     "view_collections": "View collections",
+    "view_workflows": "View workflows",
     "view_usage": "View usage and cost",
     "view_dashboard": "View dashboard",
 }
@@ -531,6 +540,12 @@ def render_dashboard(
     <p>{esc(playground_text)}</p>
     <span class="soon">{tr(lang, "نیازمند دسترسی مشاهده کالکشن‌ها", "Requires collection view permission")}</span>
   </div>"""
+    workflows_card = ""
+    if user.can("view_workflows") or user.can("manage_workflows"):
+        workflows_card = f"""<div class="card">
+    <h2><a href="/dashboard/workflows">{tr(lang, "گردش‌کارها", "Workflows")}</a></h2>
+    <p>{tr(lang, "ساخت و ویرایش گرافیکی گردش‌کارهای جست‌وجو و پاسخ.", "Build and edit search and answer workflows visually.")}</p>
+  </div>"""
     retention_card = ""
     if user.can("manage_workspace"):
         retention_card = f"""<div class="card section">
@@ -641,6 +656,7 @@ def render_dashboard(
   {collections_card}
   {analytics_card}
   {providers_card}
+  {workflows_card}
   {playground_card}
   {users_card}
 </div>"""

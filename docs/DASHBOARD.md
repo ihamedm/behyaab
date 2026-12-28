@@ -40,6 +40,11 @@ providers follow.
   queries, clicks and ratings for the workspace, plus latency, cost,
   fallback-rate and per-collection index-freshness cards (P7.2/P7.3),
   read-only and bilingual.
+- Users with `view_workflows` or `manage_workflows` get a **Workflows /
+  گردش‌کارها** card linking to `GET /dashboard/workflows`: the React Flow
+  editor, live validation and draft/publish flow (P9.5). Viewers get read-only
+  views; owners/admins can create, edit, save drafts and publish. See
+  `docs/WORKFLOWS.md`.
 - The widget loader accepts `data-lang="en"` and the widget itself accepts
   `?lang=en` or the shared cookie, so embeds do not depend on the dashboard
   session. The iframe switch preserves the API key fragment.
@@ -65,6 +70,17 @@ and holds one workspace role.
   permission; shows the workspace, account, role and permissions.
 - `GET /dashboard/users` — requires `manage_users` (owner by default) and lists
   active users in the workspace.
+- `GET /dashboard/workflows` — requires `view_workflows` (owner/admin/viewer)
+  and lists workspace workflows; managers also get a starter-workflow form
+  (`POST /dashboard/workflows`, `manage_workflows`).
+- `GET /dashboard/workflows/{id}` — workflow editor UI; `404` for workflows in
+  another workspace. Requires `view_workflows`; editing, drafts and publishing
+  require `manage_workflows` (`POST /dashboard/workflows/validate`,
+  `POST /dashboard/workflows/{id}/draft`,
+  `POST /dashboard/workflows/{id}/publish`). Validation/draft/publish return
+  JSON `{path, code, message}` issues localized in Persian/English; drafts may
+  be invalid while publishing requires a valid definition. See
+  `docs/WORKFLOWS.md`.
 
 Unauthenticated page requests redirect to `/login`; a logged-in user without a
 permission gets HTTP `403`.
@@ -76,9 +92,9 @@ created lazily when a user with that role is first added:
 
 | Role | Persian label | Permissions |
 | --- | --- | --- |
-| `owner` | مالک | `manage_workspace`, `manage_users`, `manage_collections`, `manage_providers`, `view_collections`, `view_usage`, `view_dashboard` |
-| `admin` | مدیر | `manage_collections`, `manage_providers`, `view_collections`, `view_usage`, `view_dashboard` |
-| `viewer` | بیننده | `view_collections`, `view_usage`, `view_dashboard` |
+| `owner` | مالک | `manage_workspace`, `manage_users`, `manage_collections`, `manage_providers`, `manage_workflows`, `view_collections`, `view_workflows`, `view_usage`, `view_dashboard` |
+| `admin` | مدیر | `manage_collections`, `manage_providers`, `manage_workflows`, `view_collections`, `view_workflows`, `view_usage`, `view_dashboard` |
+| `viewer` | بیننده | `view_collections`, `view_workflows`, `view_usage`, `view_dashboard` |
 
 ## Security
 

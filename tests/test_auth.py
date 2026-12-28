@@ -194,6 +194,7 @@ class TestDashboardAuth:
         assert set(viewer.permissions) == {
             "view_dashboard",
             "view_collections",
+            "view_workflows",
             "view_usage",
         }
         assert viewer.can("manage_collections") is False

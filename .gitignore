@@ -6,3 +6,4 @@ __pycache__/
 .env
 local-data/*.mp4
 backups/
+node_modules/
