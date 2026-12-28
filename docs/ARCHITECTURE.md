@@ -34,7 +34,7 @@ Query -> understand -> hybrid search + filters -> rerank -> permission filter
 Python 3.12, FastAPI, PostgreSQL + pgvector, background worker (ADR), Ollama or llama.cpp (ADR), React + TypeScript (dashboard, React Flow for workflows), Preact + Shadow DOM (widget), Docker Compose.
 
 Workflow JSON schema and node contract: `docs/adr/0005-workflow-schema.md`.
-Workflow runtime and HTTP node allowlist/secrets: `docs/WORKFLOWS.md`.
+Workflow runtime, editor/validation, test runs/versioning, public runtime and HTTP node allowlist/secrets: `docs/WORKFLOWS.md`.
 
 ## Security
 Hashed API keys with scopes (public search vs private), server-side field permissions, rate and spend limits, allowed domains, SSRF protection for crawler and HTTP nodes, prompt-injection and XSS tests, audit log.

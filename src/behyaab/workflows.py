@@ -2035,6 +2035,26 @@ def _sanitize_error(message: str) -> str:
     return " ".join(str(message).split())[:300]
 
 
+def _trace_output_meta(output: Any) -> tuple[int, str]:
+    """Return byte size and a value-free shape summary for a node output."""
+    encoded = json.dumps(output, ensure_ascii=False, default=str)
+    size = len(encoded.encode("utf-8"))
+    if isinstance(output, dict):
+        keys = sorted(str(key) for key in output)[:6]
+        summary = f"object({len(output)} keys)"
+        if keys:
+            summary += ": " + ", ".join(keys)
+    elif isinstance(output, list):
+        summary = f"array({len(output)} items)"
+    elif isinstance(output, str):
+        summary = f"string({len(output)} chars)"
+    elif output is None:
+        summary = "null"
+    else:
+        summary = type(output).__name__
+    return size, summary[:200]
+
+
 def _trace_entry(
     node: dict[str, Any],
     status: str,
@@ -2043,6 +2063,8 @@ def _trace_entry(
     *,
     error_code: str | None = None,
     error_message: str | None = None,
+    output_bytes: int = 0,
+    output_summary: str | None = None,
 ) -> dict[str, Any]:
     return {
         "node_id": node["id"],
@@ -2052,6 +2074,8 @@ def _trace_entry(
         "duration_ms": round(duration_ms, 3),
         "error_code": error_code,
         "error_message": error_message,
+        "output_bytes": output_bytes,
+        "output_summary": output_summary,
     }
 
 
@@ -2272,12 +2296,15 @@ class WorkflowExecutor:
                 executed_steps += 1
                 outputs[node_id] = execution.output
                 steps[node_id] = {"output": execution.output}
+                output_bytes, output_summary = _trace_output_meta(execution.output)
                 trace.append(
                     _trace_entry(
                         node,
                         "ok",
                         started_node,
                         (time.monotonic() - node_started) * 1000.0,
+                        output_bytes=output_bytes,
+                        output_summary=output_summary,
                     )
                 )
                 if execution.usage is not None:
@@ -2669,3 +2696,98 @@ def record_workflow_run(
     ).fetchone()
     assert row is not None
     return row[0]
+
+
+def list_workflow_versions(
+    conn: psycopg.Connection,
+    workflow_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+) -> list[dict[str, Any]]:
+    """Return immutable versions newest first, scoped to the workspace."""
+    rows = conn.execute(
+        "SELECT v.version, v.created_at, u.email, u.name, v.definition_json"
+        " FROM workflow_versions v"
+        " JOIN workflows w ON w.id = v.workflow_id"
+        " LEFT JOIN dashboard_users u ON u.id = v.created_by"
+        " WHERE v.workflow_id = %s AND w.workspace_id = %s"
+        " ORDER BY v.version DESC",
+        (workflow_id, workspace_id),
+    ).fetchall()
+    versions: list[dict[str, Any]] = []
+    for row in rows:
+        definition = row[4] if isinstance(row[4], dict) else {}
+        nodes = definition.get("nodes")
+        versions.append(
+            {
+                "version": int(row[0]),
+                "created_at": row[1],
+                "created_by_email": row[2],
+                "created_by_name": row[3],
+                "definition": definition,
+                "name": definition.get("name", ""),
+                "description": definition.get("description", ""),
+                "node_count": len(nodes) if isinstance(nodes, list) else 0,
+            }
+        )
+    return versions
+
+
+def get_workflow_version(
+    conn: psycopg.Connection,
+    workflow_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    version: int,
+) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT v.version, v.created_at, u.email, u.name, v.definition_json"
+        " FROM workflow_versions v"
+        " JOIN workflows w ON w.id = v.workflow_id"
+        " LEFT JOIN dashboard_users u ON u.id = v.created_by"
+        " WHERE v.workflow_id = %s AND v.version = %s AND w.workspace_id = %s",
+        (workflow_id, version, workspace_id),
+    ).fetchone()
+    if row is None:
+        return None
+    definition = row[4] if isinstance(row[4], dict) else {}
+    return {
+        "version": int(row[0]),
+        "created_at": row[1],
+        "created_by_email": row[2],
+        "created_by_name": row[3],
+        "definition": definition,
+    }
+
+
+def list_workflow_runs(
+    conn: psycopg.Connection,
+    workflow_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    *,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    """Return recent stored runs for a workspace workflow, newest first."""
+    bounded = max(1, min(int(limit), 100))
+    rows = conn.execute(
+        "SELECT r.id, r.workflow_version, r.trigger, r.status, r.elapsed_ms,"
+        " r.error_code, r.error_message, r.output_json, r.trace_json, r.created_at"
+        " FROM workflow_runs r"
+        " JOIN workflows w ON w.id = r.workflow_id"
+        " WHERE r.workflow_id = %s AND w.workspace_id = %s"
+        " ORDER BY r.created_at DESC, r.id DESC LIMIT %s",
+        (workflow_id, workspace_id, bounded),
+    ).fetchall()
+    return [
+        {
+            "id": str(row[0]),
+            "workflow_version": int(row[1]),
+            "trigger": row[2] if isinstance(row[2], dict) else {},
+            "status": row[3],
+            "elapsed_ms": float(row[4]),
+            "error_code": row[5],
+            "error_message": row[6],
+            "output": row[7],
+            "trace": row[8] if isinstance(row[8], list) else [],
+            "created_at": row[9],
+        }
+        for row in rows
+    ]

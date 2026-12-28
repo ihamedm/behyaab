@@ -18,7 +18,7 @@ more scopes:
 
 | Scope | Allows |
 |---|---|
-| `search` | `POST /collections/{id}/search`, `/answer`, `/events` (read-only retrieval) |
+| `search` | `POST /collections/{id}/search`, `/answer`, `/events`, `/workflows/{slug}/run` (read-only retrieval) |
 | `restricted` | Also receive/filter restricted fields when combined with `search` |
 | `write` | `POST /collections/{id}/items`, `/items/bulk`, `DELETE .../items/{external_id}`, `GET /jobs/{job_id}` |
 | `admin` | Issue and revoke API keys through `/workspaces/{id}/api-keys` |
@@ -177,6 +177,41 @@ Returns `202 {"status": "accepted"}`. A collection outside the key's workspace
 returns `404`; invalid bodies return `422`; missing/revoked keys return `401`.
 Restricted fields and collection data are never accepted or stored by this
 endpoint.
+
+## Workflows
+
+`POST /collections/{collection_id}/workflows/{slug}/run` with a search-scoped
+`X-API-Key` executes a published workflow for the collection:
+
+```bash
+curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/workflows/parts-fallback/run" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $BEHYAAB_API_KEY" \
+  -d '{"query": "رگولاتور پنج ولت"}'
+```
+
+`{slug}` resolves within the collection by workflow UUID, exact name
+(case-insensitive) or ASCII slugified name (`Parts fallback` →
+`parts-fallback`). The collection and workflow must belong to the key's
+workspace (`404` otherwise); disabled workflows return `409`.
+
+Request body:
+
+| Field | Required | Description |
+|---|---|---|
+| `query` | yes | Trigger query, non-blank after trimming (up to 2000 chars). |
+| `filters` | no | Trigger filters object passed to the workflow. |
+| `variables` | no | Trigger variables object passed to the workflow. |
+| `conversation_id` | no | Trigger conversation identifier (up to 100 chars). |
+
+Response (`200`) is the run envelope `{run_id, workflow_id, workflow_version,
+status, output, error, trace, elapsed_ms, usage}`. `status` is `ok` or `error`;
+the run still returns `200` after execution when a node fails. Each trace entry
+has `node_id`, `type`, `status` (`ok`/`error`/`skipped`), `started_at`,
+`duration_ms`, error fields and value-free `output_bytes`/`output_summary`.
+The run is stored in `workflow_runs` and a `workflow_run` analytics event is
+recorded without query text. Invalid bodies return `422`; restricted fields are
+never injected by the runtime; see `docs/WORKFLOWS.md`.
 
 ## Answers (cited, streaming)
 

@@ -14,6 +14,7 @@ workspace (`workspace_id`, optional `collection_id`, `event_type`, `payload`,
 | `search_failed` | `query`, `role`, `reason` (seller demo lexical miss; `reason` is `no_lexical_matches`) |
 | `click` | `external_id`, optional `query` (recorded by `POST /collections/{id}/events`) |
 | `rating` | `rating` 1–5, optional `query` / `external_id` (recorded by `POST /collections/{id}/events`) |
+| `workflow_run` | `workflow_id`, `workflow_version`, `status`, `duration_ms`, `node_count`, `template` (test and public workflow runs; never the query text) |
 
 `record_event(conn, workspace_id, event_type, payload, collection_id=None)`
 rejects unknown event types. `record_event_for_collection(...)` resolves the
@@ -103,7 +104,9 @@ data into event payloads.
   dashboard (`/dashboard`, card **Analytics retention / نگهداری آمار**;
   `POST /dashboard/retention`). Other roles cannot submit the form (`403`).
 - `purge_expired_events(conn, workspace_id=None)` deletes events older than
-  each workspace's window. The worker runs it on startup and at most once per
+  each workspace's window. `purge_expired_workflow_runs(conn,
+  workspace_id=None)` applies the same window to `workflow_runs` (test and
+  public runs, P9.6). The worker runs both on startup and at most once per
   hour (`EVENT_PURGE_INTERVAL_SECONDS`). Deletion is permanent and does not
   affect collections, jobs or conversations.
 - `get_event_retention_days` / `set_event_retention_days` validate the range
@@ -117,7 +120,9 @@ masked query, and dashboard retention permissions in Persian and English.
 `tests/test_analytics.py` covers click/rating ingestion validation, workspace
 scoping and masking, 30-day aggregate ordering/window/rating summary, and the
 bilingual analytics dashboard with `403` without `view_usage` and HTML
-escaping. `tests/test_metrics.py` covers persisted `attempts`, answer/search
-latency percentiles and 30-day filtering, cost/token/fallback-count math,
-per-collection freshness counts and last-indexed time, and the bilingual
-operational metrics sections on the dashboard.
+escaping. `tests/test_workflow_runs.py` covers `workflow_run` event payloads
+and pruning of expired runs. `tests/test_metrics.py` covers persisted
+`attempts`, answer/search latency percentiles and 30-day filtering,
+cost/token/fallback-count math, per-collection freshness counts and
+last-indexed time, and the bilingual operational metrics sections on the
+dashboard.

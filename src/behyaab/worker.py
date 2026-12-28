@@ -18,7 +18,7 @@ from behyaab.chunking import chunk_text
 from behyaab.config import settings
 from behyaab.crawler import Fetcher, crawl_source, enqueue_due_crawl_jobs
 from behyaab.embeddings import Embedder, create_embedder
-from behyaab.events import purge_expired_events
+from behyaab.events import purge_expired_events, purge_expired_workflow_runs
 from behyaab.logging_config import setup_logging
 from behyaab.normalize import normalize_persian
 
@@ -267,9 +267,12 @@ def main(poll_seconds: float = POLL_SECONDS) -> None:
                     now = time.monotonic()
                     if now - last_purge >= EVENT_PURGE_INTERVAL_SECONDS:
                         purged = purge_expired_events(conn)
+                        purged += purge_expired_workflow_runs(conn)
                         last_purge = now
                         if purged:
-                            logger.info("purged %s expired analytics events", purged)
+                            logger.info(
+                                "purged %s expired analytics events/runs", purged
+                            )
                     if not worker.process_next(conn):
                         time.sleep(poll_seconds)
         except psycopg.Error:

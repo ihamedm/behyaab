@@ -42,9 +42,10 @@ providers follow.
   read-only and bilingual.
 - Users with `view_workflows` or `manage_workflows` get a **Workflows /
   گردش‌کارها** card linking to `GET /dashboard/workflows`: the React Flow
-  editor, live validation and draft/publish flow (P9.5). Viewers get read-only
-  views; owners/admins can create, edit, save drafts and publish. See
-  `docs/WORKFLOWS.md`.
+  editor, live validation, draft/publish flow (P9.5), test runs with per-node
+  traces, version history/restore and recent run history (P9.6). Viewers get
+  read-only views; owners/admins can create, edit, save drafts, test-run,
+  publish and restore. See `docs/WORKFLOWS.md`.
 - The widget loader accepts `data-lang="en"` and the widget itself accepts
   `?lang=en` or the shared cookie, so embeds do not depend on the dashboard
   session. The iframe switch preserves the API key fragment.
@@ -79,8 +80,18 @@ and holds one workspace role.
   `POST /dashboard/workflows/{id}/draft`,
   `POST /dashboard/workflows/{id}/publish`). Validation/draft/publish return
   JSON `{path, code, message}` issues localized in Persian/English; drafts may
-  be invalid while publishing requires a valid definition. See
-  `docs/WORKFLOWS.md`.
+  be invalid while publishing requires a valid definition.
+- `POST /dashboard/workflows/{id}/test-run` — requires `manage_workflows`;
+  executes submitted or draft/published definitions with a test query,
+  persists a `workflow_runs` row and a `workflow_run` analytics event, and
+  returns the run envelope with per-node trace (no version or draft change).
+  Invalid definitions return `400 {ran: false, issues}` without recording.
+- `GET /dashboard/workflows/{id}/versions` — requires `view_workflows`; shows
+  immutable version history, optional `?version=N` definition view and the
+  latest 20 runs with expandable trace/output.
+- `POST /dashboard/workflows/{id}/versions/{version}/restore` — requires
+  `manage_workflows`; republishes that version as a new immutable version and
+  clears the draft. See `docs/WORKFLOWS.md`.
 
 Unauthenticated page requests redirect to `/login`; a logged-in user without a
 permission gets HTTP `403`.

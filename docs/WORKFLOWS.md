@@ -1,10 +1,11 @@
-# Workflows runtime, editor and HTTP node (Phase 9)
+# Workflows runtime, editor, versioning and HTTP node (Phase 9)
 
 Workflow definitions use schema `1.0` from
 `docs/adr/0005-workflow-schema.md`. Migration `0011_workflows.sql` stores
 workflows, immutable versions and runs; `src/behyaab/workflows.py` validates,
-executes and persists them. Node handlers include input, rewrite, search,
-filter, condition, rerank, generate, reply and HTTP.
+executes and persists them, and `src/behyaab/workflow_runtime.py` exposes the
+public runtime endpoint. Node handlers include input, rewrite, search, filter,
+condition, rerank, generate, reply and HTTP.
 
 ## Visual editor and validation (P9.5)
 
@@ -66,7 +67,53 @@ npm run typecheck
 npm run build
 ```
 
-Test run/version history UI and templates are planned in P9.6/P9.7.
+## Test runs, traces and versioning (P9.6)
+
+- `POST /dashboard/workflows/{id}/test-run` — requires `manage_workflows`
+  (JSON body max 256 KB). Body: optional `definition` (defaults to the saved
+  draft, otherwise the published definition), and `trigger` or top-level
+  `query`/`filters`/`variables`/`conversation_id`. `query` is required and
+  limited to 2000 characters. The definition goes through the shared validator
+  plus workspace collection ownership; invalid definitions return `400`
+  `{ran: false, issues}` without executing or recording anything. A valid run
+  executes through the shared runtime, persists a `workflow_runs` row (version
+  = current published `current_version`, trigger, output, trace, elapsed time)
+  and records a `workflow_run` analytics event (`workflow_id`,
+  `workflow_version`, `status`, `duration_ms`, `node_count`, template; never
+  the query text). Test runs do not change versions or the draft.
+- Trace entries contain `node_id`, `type`, `status` (`ok`/`error`/`skipped`),
+  `started_at`, `duration_ms`, `error_code`/`error_message`, and
+  `output_bytes`/`output_summary` (byte size and a value-free shape summary
+  such as `object(2 keys): query, results`). Restricted fields and full output
+  are not stored in the trace. The run envelope has `run_id`, `workflow_id`,
+  `workflow_version`, `status`, `output`, `error`, `trace`, `elapsed_ms` and
+  `usage`. A valid run that finishes with a node error still returns `200`
+  with `status: "error"` after recording the failed run.
+- `GET /dashboard/workflows/{id}/versions` — requires `view_workflows`; lists
+  immutable versions newest first and the latest 20 `workflow_runs` with
+  expandable per-node trace and output. `?version=N` shows a stored definition
+  (`404` when the version is missing). Workspace scoping returns `404` for
+  workflows in another workspace.
+- `POST /dashboard/workflows/{id}/versions/{version}/restore` — requires
+  `manage_workflows`; validates and republishes that stored definition as a
+  new version via `update_workflow` and clears the draft. Duplicate names
+  return `400`; history is never rewritten.
+- The React editor toolbar links to the versions page. Managers also get a
+  **Test run** panel with a query input, output viewer and clickable per-node
+  trace rows; canvas nodes are highlighted by status (`ok`, `error`,
+  `skipped`). Viewers get read-only editor and versions pages.
+
+## Public runtime (P9.6)
+
+`POST /collections/{collection_id}/workflows/{slug}/run` requires a
+search-scoped `X-API-Key` (see `docs/API.md`). Within the collection, `{slug}`
+resolves by workflow UUID, exact name (case-insensitive) or ASCII slugified
+name (`Parts fallback` → `parts-fallback`). The collection and workflow must
+belong to the key's workspace (`404` otherwise); disabled workflows return
+`409`. The endpoint runs the published definition at `current_version`, records
+`workflow_runs` and the `workflow_run` event with the same trace shape, and
+returns the same run envelope. Test and public runs are pruned by the
+workspace analytics retention window (`docs/ANALYTICS.md`).
 
 ## HTTP node (P9.4)
 
@@ -135,6 +182,13 @@ Persian/English issue messages, invalid drafts, draft normalization, publish
 validation/atomic versioning/name conflicts, `ui.positions`/`ui.zoom`
 persistence, safe JSON/HTML escaping, viewer read-only access and served editor
 assets.
+
+`tests/test_workflow_runs.py` covers trace output metadata, test-run
+permissions and workspace isolation, validation-before-execution with no
+runs/events on rejection, saved-draft test runs, persisted runs and
+`workflow_run` events without query text, localized issues, version history
+and restore/escaping, read-only viewers, public runtime auth/scopes/slug/
+disabled/404/422 handling, and retention pruning of `workflow_runs`.
 
 `tests/test_workflow_http.py` covers validator rules (URL shape, local hosts,
 credentials, headers, secret templates, auth, timeout), allowlist parsing and

@@ -10,8 +10,14 @@ from typing import Any, Literal
 import psycopg
 from psycopg.types.json import Jsonb
 
-EventType = Literal["search", "search_failed", "click", "rating"]
-EVENT_TYPES: tuple[EventType, ...] = ("search", "search_failed", "click", "rating")
+EventType = Literal["search", "search_failed", "click", "rating", "workflow_run"]
+EVENT_TYPES: tuple[EventType, ...] = (
+    "search",
+    "search_failed",
+    "click",
+    "rating",
+    "workflow_run",
+)
 
 DEFAULT_RETENTION_DAYS = 90
 MIN_RETENTION_DAYS = 1
@@ -172,6 +178,23 @@ def purge_expired_events(
     params: tuple[Any, ...] = ()
     if workspace_id is not None:
         sql += " AND e.workspace_id = %s"
+        params = (workspace_id,)
+    cursor = conn.execute(sql, params)
+    return int(cursor.rowcount or 0)
+
+
+def purge_expired_workflow_runs(
+    conn: psycopg.Connection, workspace_id: Any | None = None
+) -> int:
+    """Delete workflow runs older than each workspace's retention window."""
+    sql = (
+        "DELETE FROM workflow_runs r USING workspaces w"
+        " WHERE r.workspace_id = w.id"
+        " AND r.created_at < now() - (w.event_retention_days * interval '1 day')"
+    )
+    params: tuple[Any, ...] = ()
+    if workspace_id is not None:
+        sql += " AND r.workspace_id = %s"
         params = (workspace_id,)
     cursor = conn.execute(sql, params)
     return int(cursor.rowcount or 0)

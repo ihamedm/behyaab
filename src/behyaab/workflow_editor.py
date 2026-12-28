@@ -1,10 +1,12 @@
-"""Workflow dashboard pages, visual editor shell and validation API (P9.5).
+"""Workflow dashboard pages, visual editor, validation and versioning (P9.5/P9.6).
 
 The React Flow editor bundle is served from ``static/workflows/`` and talks to
 the JSON endpoints here using the dashboard session cookie. Validation uses
 the same ``collect_validation_issues`` function as create/publish/run. Drafts
 are stored separately in ``workflows.draft_json`` and may be invalid; only a
 valid publish increments ``current_version`` and writes an immutable version.
+Test runs execute through the shared runtime, record a workflow run and never
+change versions.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ from behyaab.auth import (
 )
 from behyaab.db import get_db
 from behyaab.i18n import digits, resolve_lang, tr
+from behyaab.workflow_runtime import run_workflow_and_record
 from behyaab.workflows import (
     DEFAULT_MAX_RESULTS,
     DEFAULT_WORKFLOW_TIMEOUT_MS,
@@ -39,6 +42,9 @@ from behyaab.workflows import (
     create_workflow,
     get_workflow,
     get_workflow_draft,
+    get_workflow_version,
+    list_workflow_runs,
+    list_workflow_versions,
     list_workflows,
     save_workflow_draft,
     update_workflow,
@@ -258,8 +264,8 @@ def _list_collections(
     return [(row[0], row[1]) for row in rows]
 
 
-def _not_found_page(lang: str) -> HTMLResponse:
-    title = tr(lang, "گردش‌کار یافت نشد", "Workflow not found")
+def _not_found_page(lang: str, *, title: str | None = None) -> HTMLResponse:
+    title = title or tr(lang, "گردش‌کار یافت نشد", "Workflow not found")
     body = (
         f"<h1>{esc(title)}</h1>"
         f'<p><a href="/dashboard/workflows">{tr(lang, "بازگشت به گردش‌کارها", "Back to workflows")}</a></p>'
@@ -380,7 +386,9 @@ def render_workflow_editor_page(
             "validate": "/dashboard/workflows/validate",
             "draft": f"/dashboard/workflows/{workflow['id']}/draft",
             "publish": f"/dashboard/workflows/{workflow['id']}/publish",
+            "testRun": f"/dashboard/workflows/{workflow['id']}/test-run",
         },
+        "versionsUrl": f"/dashboard/workflows/{workflow['id']}/versions",
         "publishedVersion": workflow["current_version"],
     }
     title = tr(lang, "ویرایشگر گردش‌کار", "Workflow editor")
@@ -738,3 +746,459 @@ async def publish_workflow_endpoint(
         },
         headers={"Cache-Control": "no-store"},
     )
+
+
+def _render_trace_table(trace: list[dict[str, Any]], lang: str) -> str:
+    if not trace:
+        return f'<p class="small">{tr(lang, "گامی ثبت نشده است.", "No trace steps recorded.")}</p>'
+    rows = []
+    for entry in trace:
+        status = str(entry.get("status") or "")
+        badge = {
+            "ok": "badge-done",
+            "error": "badge-blocked",
+            "skipped": "badge-wait",
+        }.get(status, "badge-info")
+        error_text = ""
+        if entry.get("error_code"):
+            error_text = f"{esc(entry.get('error_code'))}: {esc(entry.get('error_message') or '')}"
+        rows.append(
+            "<tr>"
+            f'<td class="ltr">{esc(entry.get("node_id") or "")}</td>'
+            f'<td class="ltr">{esc(entry.get("type") or "")}</td>'
+            f'<td><span class="badge {badge} ltr">{esc(status)}</span></td>'
+            f'<td class="num">{esc(digits(lang, round(float(entry.get("duration_ms") or 0.0), 1)))} ms</td>'
+            f'<td class="num">{esc(digits(lang, int(entry.get("output_bytes") or 0)))}</td>'
+            f'<td class="ltr">{esc(entry.get("output_summary") or "")}</td>'
+            f'<td class="ltr">{error_text}</td>'
+            "</tr>"
+        )
+    return (
+        '<div class="table-wrap"><table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'گره', 'Node')}</th>"
+        f"<th>{tr(lang, 'نوع', 'Type')}</th>"
+        f"<th>{tr(lang, 'وضعیت', 'Status')}</th>"
+        f"<th>{tr(lang, 'زمان', 'Duration')}</th>"
+        f"<th>{tr(lang, 'بایت خروجی', 'Output bytes')}</th>"
+        f"<th>{tr(lang, 'خلاصه', 'Summary')}</th>"
+        f"<th>{tr(lang, 'خطا', 'Error')}</th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
+    )
+
+
+def render_workflow_versions_page(
+    user: DashboardUser,
+    workflow: dict[str, Any],
+    versions: list[dict[str, Any]],
+    runs: list[dict[str, Any]],
+    *,
+    lang: str = "fa",
+    selected_version: dict[str, Any] | None = None,
+    notice: str | None = None,
+    error: str | None = None,
+) -> str:
+    workflow_id = workflow["id"]
+    can_manage = user.can("manage_workflows")
+    current_version = int(workflow["current_version"])
+    version_rows = []
+    for item in versions:
+        version = int(item["version"])
+        creator = item.get("created_by_name") or item.get("created_by_email") or "—"
+        actions = (
+            f'<a class="btn btn-secondary btn-sm" style="margin:0"'
+            f' href="/dashboard/workflows/{esc(workflow_id)}/versions?version={version}#version-{version}">'
+            f"{tr(lang, 'نمایش', 'View')}</a>"
+        )
+        if can_manage and version != current_version:
+            actions += (
+                f'<form method="post" class="inline" style="margin-inline-start:6px"'
+                f' action="/dashboard/workflows/{esc(workflow_id)}/versions/{version}/restore">'
+                f'<button type="submit" class="btn btn-secondary btn-sm" style="margin:0"'
+                f' aria-label="{tr(lang, f"بازیابی نسخهٔ {digits(lang, version)}", f"Restore version {version}")}">'
+                f"{tr(lang, 'بازیابی', 'Restore')}</button></form>"
+            )
+        current_badge = (
+            f' <span class="badge badge-info">{tr(lang, "فعلی", "Current")}</span>'
+            if version == current_version
+            else ""
+        )
+        version_rows.append(
+            "<tr>"
+            f'<td class="num"><strong>v{digits(lang, version)}</strong>{current_badge}</td>'
+            f'<td class="ltr">{esc(item.get("created_at").strftime("%Y-%m-%d %H:%M"))}</td>'
+            f'<td class="ltr">{esc(creator)}</td>'
+            f"<td>{esc(item.get('name') or workflow['name'])}</td>"
+            f'<td class="num">{digits(lang, int(item.get("node_count") or 0))}</td>'
+            f'<td style="white-space:nowrap">{actions}</td>'
+            "</tr>"
+        )
+    versions_html = (
+        '<div class="table-wrap"><table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'نسخه', 'Version')}</th>"
+        f"<th>{tr(lang, 'زمان انتشار', 'Published')}</th>"
+        f"<th>{tr(lang, 'منتشرکننده', 'Published by')}</th>"
+        f"<th>{tr(lang, 'نام', 'Name')}</th>"
+        f"<th>{tr(lang, 'گره‌ها', 'Nodes')}</th>"
+        f"<th>{tr(lang, 'اقدام‌ها', 'Actions')}</th>"
+        f"</tr></thead><tbody>{''.join(version_rows)}</tbody></table></div>"
+        if version_rows
+        else f'<p class="small">{tr(lang, "نسخه‌ای ثبت نشده است.", "No versions recorded yet.")}</p>'
+    )
+    selected_html = ""
+    if selected_version is not None:
+        version = int(selected_version["version"])
+        definition_json = json.dumps(
+            selected_version["definition"], ensure_ascii=False, indent=2
+        )
+        restore_button = ""
+        if can_manage and version != current_version:
+            restore_button = (
+                f'<form method="post" action="/dashboard/workflows/{esc(workflow_id)}/versions/{version}/restore" style="margin-top:var(--sp-3)">'
+                f'<button type="submit" class="btn btn-primary btn-sm" style="margin:0">'
+                f"{tr(lang, f'بازیابی نسخهٔ {digits(lang, version)}', f'Restore version {version}')}"
+                "</button></form>"
+            )
+        selected_html = f"""<div class="card section" id="version-{version}">
+  <h2>{tr(lang, "جزئیات نسخه", "Version details")} v{digits(lang, version)}</h2>
+  <p class="small">{tr(lang, "بازیابی، نسخهٔ انتخاب‌شده را به‌عنوان نسخهٔ جدید منتشر می‌کند و پیش‌نویس را پاک می‌کند.", "Restoring publishes the selected definition as a new version and clears the draft.")}</p>
+  <pre class="ltr" style="direction:ltr;text-align:left;max-height:420px;overflow:auto;font-size:12px;white-space:pre-wrap">{esc(definition_json)}</pre>
+  {restore_button}
+</div>"""
+
+    run_rows = []
+    for run in runs:
+        status = str(run.get("status") or "")
+        badge = "badge-done" if status == "ok" else "badge-blocked"
+        error_html = ""
+        if run.get("error_code"):
+            error_html = (
+                f'<div class="error">{esc(run.get("error_code"))}: '
+                f"{esc(run.get('error_message') or '')}</div>"
+            )
+        output_html = ""
+        if run.get("output") is not None:
+            output_json = json.dumps(
+                run["output"], ensure_ascii=False, indent=2, default=str
+            )
+            output_html = (
+                f"<h3>{tr(lang, 'خروجی', 'Output')}</h3>"
+                f'<pre class="ltr" style="direction:ltr;text-align:left;max-height:280px;overflow:auto;font-size:12px;white-space:pre-wrap">{esc(output_json)}</pre>'
+            )
+        run_rows.append(
+            "<tr>"
+            f'<td class="ltr">{esc(str(run.get("id") or "")[:8])}</td>'
+            f'<td class="num">v{digits(lang, int(run.get("workflow_version") or 1))}</td>'
+            f'<td><span class="badge {badge} ltr">{esc(status)}</span></td>'
+            f'<td class="num">{esc(digits(lang, round(float(run.get("elapsed_ms") or 0.0), 1)))} ms</td>'
+            f'<td class="num">{digits(lang, len(run.get("trace") or []))}</td>'
+            f'<td class="ltr">{esc(run.get("created_at").strftime("%Y-%m-%d %H:%M"))}</td>'
+            f"<td><details><summary>{tr(lang, 'نمایش جزئیات', 'Show details')}</summary>"
+            f"{error_html}{_render_trace_table(run.get('trace') or [], lang)}{output_html}"
+            "</details></td>"
+            "</tr>"
+        )
+    runs_html = (
+        '<div class="table-wrap"><table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'اجرا', 'Run')}</th>"
+        f"<th>{tr(lang, 'نسخه', 'Version')}</th>"
+        f"<th>{tr(lang, 'وضعیت', 'Status')}</th>"
+        f"<th>{tr(lang, 'زمان', 'Duration')}</th>"
+        f"<th>{tr(lang, 'گام‌ها', 'Steps')}</th>"
+        f"<th>{tr(lang, 'زمان ثبت', 'Recorded')}</th>"
+        f"<th>{tr(lang, 'رد اجرا', 'Trace')}</th>"
+        f"</tr></thead><tbody>{''.join(run_rows)}</tbody></table></div>"
+        if run_rows
+        else f'<p class="small">{tr(lang, "هنوز اجرایی ثبت نشده است.", "No runs recorded yet.")}</p>'
+    )
+    notice_html = (
+        f'<div class="success" role="status">{esc(notice)}</div>' if notice else ""
+    )
+    error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
+    title = tr(lang, "نسخه‌ها و اجراها", "Versions and runs")
+    body = f"""<header>
+  <div>
+    <h1>{esc(title)} · {esc(workflow["name"])}</h1>
+    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard/workflows/{esc(workflow_id)}">{tr(lang, "ویرایشگر گردش‌کار", "Workflow editor")}</a> · <a href="/dashboard/workflows">{tr(lang, "بازگشت به گردش‌کارها", "Back to workflows")}</a></div>
+  </div>
+  <form method="post" action="/logout">
+    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
+  </form>
+</header>
+{notice_html}
+{error_html}
+<div class="card">
+  <h2>{tr(lang, "تاریخچهٔ نسخه‌ها", "Version history")}</h2>
+  <p class="small">{tr(lang, "هر انتشار یک نسخهٔ تغییرناپذیر می‌سازد.", "Every publish creates an immutable version.")}</p>
+  {versions_html}
+</div>
+{selected_html}
+<div class="card section">
+  <h2>{tr(lang, "اجراهای اخیر", "Recent runs")}</h2>
+  <p class="small">{tr(lang, "آخرین اجراهای آزمایشی و عمومی این گردش‌کار با رد گام‌به‌گام.", "Latest test and public runs of this workflow with a step-by-step trace.")}</p>
+  {runs_html}
+</div>"""
+    return page_shell(
+        title,
+        body,
+        lang=lang,
+        next_path=f"/dashboard/workflows/{workflow_id}/versions",
+    )
+
+
+@router.get(
+    "/dashboard/workflows/{workflow_id}/versions",
+    response_class=HTMLResponse,
+    response_model=None,
+)
+def workflow_versions_page(
+    workflow_id: str,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next=/dashboard/workflows/{workflow_id}/versions",
+            status_code=303,
+        )
+    if not _can_view(user):
+        return forbidden_page(lang, f"/dashboard/workflows/{workflow_id}/versions")
+    try:
+        wid = uuid.UUID(workflow_id)
+    except ValueError:
+        return _not_found_page(lang)
+    workflow = get_workflow(conn, wid, user.workspace_id)
+    if workflow is None:
+        return _not_found_page(lang)
+    versions = list_workflow_versions(conn, wid, user.workspace_id)
+    runs = list_workflow_runs(conn, wid, user.workspace_id)
+    error: str | None = None
+    selected_version: dict[str, Any] | None = None
+    status_code = 200
+    selected_raw = request.query_params.get("version")
+    if selected_raw:
+        try:
+            selected_number = int(selected_raw)
+        except ValueError:
+            selected_number = None
+        selected_version = next(
+            (item for item in versions if item["version"] == selected_number),
+            None,
+        )
+        if selected_version is None:
+            error = tr(lang, "نسخه یافت نشد.", "Version not found.")
+            status_code = 404
+    notice: str | None = None
+    restored_raw = request.query_params.get("restored")
+    from_raw = request.query_params.get("from")
+    if restored_raw and from_raw:
+        try:
+            restored_version = int(restored_raw)
+            from_version = int(from_raw)
+        except ValueError:
+            pass
+        else:
+            notice = tr(
+                lang,
+                f"نسخهٔ {digits(lang, restored_version)} از نسخهٔ {digits(lang, from_version)} ساخته شد.",
+                f"Version {restored_version} was created from version {from_version}.",
+            )
+    return HTMLResponse(
+        render_workflow_versions_page(
+            user,
+            workflow,
+            versions,
+            runs,
+            lang=lang,
+            selected_version=selected_version,
+            notice=notice,
+            error=error,
+        ),
+        status_code=status_code,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post(
+    "/dashboard/workflows/{workflow_id}/versions/{version}/restore",
+    response_class=HTMLResponse,
+    response_model=None,
+)
+def restore_workflow_version_page(
+    workflow_id: str,
+    version: int,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse(
+            f"/login?next=/dashboard/workflows/{workflow_id}/versions",
+            status_code=303,
+        )
+    if not user.can("manage_workflows"):
+        return forbidden_page(lang, f"/dashboard/workflows/{workflow_id}/versions")
+    try:
+        wid = uuid.UUID(workflow_id)
+    except ValueError:
+        return _not_found_page(lang)
+    workflow = get_workflow(conn, wid, user.workspace_id)
+    if workflow is None:
+        return _not_found_page(lang)
+    old_version = get_workflow_version(conn, wid, user.workspace_id, version)
+    if old_version is None:
+        return _not_found_page(
+            lang, title=tr(lang, "نسخه یافت نشد", "Version not found")
+        )
+    try:
+        with conn.transaction():
+            updated = update_workflow(
+                conn,
+                wid,
+                user.workspace_id,
+                old_version["definition"],
+                created_by=user.id,
+            )
+    except WorkflowValidationError as exc:
+        error = "; ".join(
+            f"{issue.path}: {issue.message}" if issue.path else issue.message
+            for issue in localize_issues(list(exc.issues), lang)[:5]
+        )
+    except psycopg.errors.UniqueViolation:
+        error = tr(
+            lang,
+            "گردش‌کاری با این نام از قبل وجود دارد.",
+            "A workflow with this name already exists.",
+        )
+    else:
+        if updated is None:
+            return _not_found_page(lang)
+        response = RedirectResponse(
+            f"/dashboard/workflows/{wid}/versions"
+            f"?restored={updated['current_version']}&from={version}",
+            status_code=303,
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    return HTMLResponse(
+        render_workflow_versions_page(
+            user,
+            workflow,
+            list_workflow_versions(conn, wid, user.workspace_id),
+            list_workflow_runs(conn, wid, user.workspace_id),
+            lang=lang,
+            error=error,
+        ),
+        status_code=400,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/dashboard/workflows/{workflow_id}/test-run", response_model=None)
+async def test_run_workflow_endpoint(
+    workflow_id: str,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> JSONResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return _json_error(401, tr(lang, "ابتدا وارد شوید.", "Please sign in first."))
+    if not user.can("manage_workflows"):
+        return _json_error(
+            403,
+            tr(
+                lang,
+                "دسترسی مدیریت گردش‌کارها لازم است.",
+                "Workflow management permission is required.",
+            ),
+        )
+    try:
+        wid = uuid.UUID(workflow_id)
+    except ValueError:
+        return _json_error(404, tr(lang, "گردش‌کار یافت نشد.", "Workflow not found."))
+    workflow = get_workflow(conn, wid, user.workspace_id)
+    if workflow is None:
+        return _json_error(404, tr(lang, "گردش‌کار یافت نشد.", "Workflow not found."))
+    try:
+        payload = await _read_json(request)
+    except (ValueError, UnicodeDecodeError):
+        return _json_error(
+            400, tr(lang, "بدنهٔ درخواست معتبر نیست.", "Invalid JSON body.")
+        )
+    if not isinstance(payload, dict):
+        return _json_error(
+            400,
+            tr(
+                lang,
+                "بدنهٔ درخواست باید یک شیء JSON باشد.",
+                "Request body must be a JSON object.",
+            ),
+        )
+    if "definition" in payload:
+        definition = payload["definition"]
+    else:
+        draft = get_workflow_draft(conn, wid, user.workspace_id)
+        definition = draft if draft is not None else workflow["definition"]
+    if not isinstance(definition, dict):
+        return _json_error(
+            400,
+            tr(
+                lang,
+                "تعریف گردش‌کار باید یک شیء JSON باشد.",
+                "Definition must be a JSON object.",
+            ),
+        )
+    trigger = payload.get("trigger")
+    if not isinstance(trigger, dict):
+        trigger = {
+            key: payload[key]
+            for key in ("query", "filters", "variables", "conversation_id")
+            if key in payload
+        }
+    query = trigger.get("query")
+    if not isinstance(query, str) or not query.strip():
+        return _json_error(
+            400, tr(lang, "پرس‌وجوی آزمایشی الزامی است.", "A test query is required.")
+        )
+    if len(query.strip()) > 2000:
+        return _json_error(
+            400,
+            tr(
+                lang,
+                "پرس‌وجو حداکثر ۲۰۰۰ نویسه است.",
+                "Query must be at most 2000 characters.",
+            ),
+        )
+    normalized = copy.deepcopy(definition)
+    normalized["id"] = workflow["id"]
+    normalized["workspace_id"] = str(user.workspace_id)
+    normalized["collection_id"] = workflow["collection_id"]
+    normalized["version"] = workflow["current_version"]
+    issues = validate_for_workspace(
+        conn,
+        user.workspace_id,
+        normalized,
+        expected_collection_id=uuid.UUID(workflow["collection_id"]),
+    )
+    if issues:
+        return JSONResponse(
+            {"ran": False, "issues": localize_issues(issues, lang)},
+            status_code=400,
+            headers={"Cache-Control": "no-store"},
+        )
+    trigger = dict(trigger)
+    trigger["query"] = query.strip()
+    result = run_workflow_and_record(
+        request,
+        conn,
+        workspace_id=user.workspace_id,
+        collection_id=uuid.UUID(workflow["collection_id"]),
+        workflow_id=wid,
+        definition=normalized,
+        trigger=trigger,
+        version=int(workflow["current_version"]),
+    )
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})

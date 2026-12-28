@@ -135,8 +135,8 @@ palette + brand-accent variable, fully themable via CSS custom properties.
   per-node config drawer, test-run trace panel. Design node visuals and the
   trace timeline carefully — this is the most complex screen. The editor
   canvas and node visuals are implemented in `frontend/workflows/` (P9.5,
-  served from `/static/workflows/`) using `tokens.css`; the trace panel lands
-  with P9.6.
+  served from `/static/workflows/`) using `tokens.css`; the test-run trace
+  panel, node status highlights and version history page landed with P9.6.
 
 ### 4.5 Landing/docs (public site) — priority: LOW
 One-page explanation with the three demo scenarios; bilingual (fa primary).

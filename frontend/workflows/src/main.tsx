@@ -65,17 +65,43 @@ type EditorData = {
   lang: Lang;
   canManage: boolean;
   hasDraft: boolean;
-  endpoints: { validate: string; draft: string; publish: string };
+  endpoints: {
+    validate: string;
+    draft: string;
+    publish: string;
+    testRun: string;
+  };
+  versionsUrl: string;
   publishedVersion: number;
 };
 
 type Issue = { path: string; code: string; message: string };
 type Status = { kind: "ok" | "error" | "info"; text: string } | null;
+type TraceEntry = {
+  node_id: string;
+  type?: string;
+  status: string;
+  duration_ms?: number;
+  error_code?: string | null;
+  error_message?: string | null;
+  output_bytes?: number;
+  output_summary?: string | null;
+};
+type RunResult = {
+  run_id?: string;
+  workflow_version?: number;
+  status: "ok" | "error";
+  output: unknown;
+  error?: { code?: string; message?: string; node_id?: string | null } | null;
+  trace: TraceEntry[];
+  elapsed_ms?: number;
+};
 type EditorNodeData = {
   node: WorkflowNode;
   lang: Lang;
   invalid: boolean;
   summary: string;
+  runStatus?: string | null;
 };
 type FlowNode = Node<EditorNodeData, "workflow">;
 
@@ -197,6 +223,20 @@ const STRINGS = {
     issueCount: "{count} ایراد",
     booleanHint: "true / false",
     nodes: "گره‌ها",
+    versions: "نسخه‌ها و اجراها",
+    testRun: "اجرای آزمایشی",
+    testQuery: "پرس‌وجوی آزمایشی",
+    testQueryPlaceholder: "مثلاً رگولاتور پنج ولت",
+    run: "اجرا",
+    running: "در حال اجرا…",
+    testHint: "گردش‌کار فعلی با همین پرس‌وجو اجرا می‌شود و نسخه یا پیش‌نویس تغییر نمی‌کند.",
+    runInvalid: "اجرا ممکن نشد؛ ابتدا ایرادهای اعتبارسنجی را برطرف کنید.",
+    runOk: "اجرا موفق بود ({ms} میلی‌ثانیه).",
+    runFailed: "اجرا با خطا تمام شد ({ms} میلی‌ثانیه).",
+    runEmptyQuery: "پرس‌وجوی آزمایشی را وارد کنید.",
+    trace: "رد گام‌به‌گام",
+    output: "خروجی",
+    noTrace: "گامی ثبت نشده است.",
   },
   en: {
     back: "Back to workflows",
@@ -241,6 +281,20 @@ const STRINGS = {
     issueCount: "{count} issues",
     booleanHint: "true / false",
     nodes: "Nodes",
+    versions: "Versions & runs",
+    testRun: "Test run",
+    testQuery: "Test query",
+    testQueryPlaceholder: "e.g. 5V regulator",
+    run: "Run",
+    running: "Running…",
+    testHint: "Runs the current workflow with this query without changing versions or the draft.",
+    runInvalid: "Test run failed; fix the validation issues first.",
+    runOk: "Run succeeded ({ms} ms).",
+    runFailed: "Run finished with an error ({ms} ms).",
+    runEmptyQuery: "Enter a test query.",
+    trace: "Per-node trace",
+    output: "Output",
+    noTrace: "No trace steps recorded.",
   },
 } as const;
 
@@ -327,7 +381,7 @@ function summarize(type: string, config: Record<string, unknown>): string {
 }
 
 function WorkflowNodeView({ data, selected }: NodeProps<FlowNode>) {
-  const { node, lang, invalid, summary } = data;
+  const { node, lang, invalid, summary, runStatus } = data;
   const labels = NODE_LABELS[lang];
   const isCondition = node.type === "condition";
   const showTarget = node.type !== "input";
@@ -336,7 +390,7 @@ function WorkflowNodeView({ data, selected }: NodeProps<FlowNode>) {
     <div
       className={`wf-node${selected ? " wf-node-selected" : ""}${
         invalid ? " wf-node-invalid" : ""
-      }`}
+      }${runStatus ? ` wf-node-run-${runStatus}` : ""}`}
       dir={lang === "fa" ? "rtl" : "ltr"}
     >
       {showTarget && (
@@ -352,6 +406,11 @@ function WorkflowNodeView({ data, selected }: NodeProps<FlowNode>) {
           {NODE_GLYPHS[node.type] ?? "•"}
         </span>
         <span className="wf-node-type">{labels[node.type] ?? node.type}</span>
+        {runStatus && (
+          <span className={`wf-node-run-badge ltr wf-run-${runStatus}`}>
+            {runStatus}
+          </span>
+        )}
         {invalid && (
           <span className="wf-node-error" title="validation">
             !
@@ -440,7 +499,7 @@ function Editor({ initial }: { initial: EditorData }) {
   const [validating, setValidating] = useState(true);
   const [validated, setValidated] = useState(false);
   const [status, setStatus] = useState<Status>(null);
-  const [busy, setBusy] = useState<"draft" | "publish" | null>(null);
+  const [busy, setBusy] = useState<"draft" | "publish" | "run" | null>(null);
   const [hasDraft, setHasDraft] = useState(initial.hasDraft);
   const [publishedVersion, setPublishedVersion] = useState(
     initial.publishedVersion,
@@ -448,6 +507,8 @@ function Editor({ initial }: { initial: EditorData }) {
   const [configText, setConfigText] = useState("{}");
   const [configError, setConfigError] = useState<string | null>(null);
   const [dragType, setDragType] = useState<string | null>(null);
+  const [runQuery, setRunQuery] = useState("");
+  const [runResult, setRunResult] = useState<RunResult | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef(initialZoom ?? 1);
   const validationSeq = useRef(0);
@@ -461,6 +522,10 @@ function Editor({ initial }: { initial: EditorData }) {
       setConfigError(null);
     }
   }, [selectedId]);
+
+  useEffect(() => {
+    setRunResult(null);
+  }, [definition]);
 
   const thisStrings = S;
   useEffect(() => {
@@ -662,6 +727,14 @@ function Editor({ initial }: { initial: EditorData }) {
     [canManage],
   );
 
+  const runStatusByNode = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of runResult?.trace ?? []) {
+      map.set(entry.node_id, entry.status);
+    }
+    return map;
+  }, [runResult]);
+
   const flowNodes: FlowNode[] = useMemo(
     () =>
       definition.nodes.map((node, index) => {
@@ -677,10 +750,18 @@ function Editor({ initial }: { initial: EditorData }) {
             lang,
             invalid: invalidNodeIds.has(node.id),
             summary: summarize(node.type, node.config ?? {}),
+            runStatus: runStatusByNode.get(node.id) ?? null,
           },
         };
       }),
-    [definition.nodes, definition.ui?.positions, invalidNodeIds, lang, selectedId],
+    [
+      definition.nodes,
+      definition.ui?.positions,
+      invalidNodeIds,
+      lang,
+      runStatusByNode,
+      selectedId,
+    ],
   );
 
   const nodeIdSet = useMemo(
@@ -823,6 +904,67 @@ function Editor({ initial }: { initial: EditorData }) {
     ],
   );
 
+  const runTest = useCallback(async () => {
+    if (!canManage || busy || configError) return;
+    const query = runQuery.trim();
+    if (!query) {
+      setStatus({ kind: "error", text: thisStrings.runEmptyQuery });
+      return;
+    }
+    setBusy("run");
+    setStatus({ kind: "info", text: thisStrings.running });
+    const def = withDerivedPositions(definition);
+    def.ui = { ...(def.ui ?? {}), zoom: zoomRef.current };
+    try {
+      const response = await fetch(initial.endpoints.testRun, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ definition: def, trigger: { query } }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (Array.isArray(payload.issues)) {
+        setIssues(payload.issues as Issue[]);
+        setValidated(true);
+      }
+      if (!response.ok) {
+        setStatus({
+          kind: "error",
+          text:
+            Array.isArray(payload.issues) && payload.issues.length
+              ? thisStrings.runInvalid
+              : typeof payload.detail === "string"
+                ? payload.detail
+                : thisStrings.networkError,
+        });
+        setRunResult(null);
+        return;
+      }
+      const result = payload as RunResult;
+      setRunResult(result);
+      const ms = Math.round(Number(result.elapsed_ms ?? 0));
+      setStatus({
+        kind: result.status === "ok" ? "ok" : "error",
+        text: (result.status === "ok"
+          ? thisStrings.runOk
+          : thisStrings.runFailed
+        ).replace("{ms}", String(ms)),
+      });
+    } catch {
+      setStatus({ kind: "error", text: thisStrings.networkError });
+    } finally {
+      setBusy(null);
+    }
+  }, [
+    busy,
+    canManage,
+    configError,
+    definition,
+    initial.endpoints.testRun,
+    runQuery,
+    thisStrings,
+  ]);
+
   const selectFromIssue = useCallback(
     (issue: Issue) => {
       const indexed = /^nodes\[(\d+)\]/.exec(issue.path);
@@ -879,6 +1021,12 @@ function Editor({ initial }: { initial: EditorData }) {
           )}
         </div>
         <div className="wf-toolbar-actions">
+          <a
+            className="btn btn-secondary btn-sm wf-btn"
+            href={initial.versionsUrl}
+          >
+            {S.versions}
+          </a>
           {canManage && (
             <>
               <button
@@ -1015,6 +1163,111 @@ function Editor({ initial }: { initial: EditorData }) {
         </section>
 
         <aside className="wf-side">
+          {canManage && (
+            <div className="card card-pad wf-test-run">
+              <h2>{S.testRun}</h2>
+              <p className="small">{S.testHint}</p>
+              <div className="field">
+                <label htmlFor="wf-test-query">{S.testQuery}</label>
+                <input
+                  id="wf-test-query"
+                  value={runQuery}
+                  maxLength={2000}
+                  placeholder={S.testQueryPlaceholder}
+                  disabled={busy !== null}
+                  onChange={(event) => setRunQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void runTest();
+                    }
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm wf-btn"
+                disabled={controlsDisabled || Boolean(configError) || !runQuery.trim()}
+                onClick={() => void runTest()}
+              >
+                {busy === "run" ? S.running : S.run}
+              </button>
+              {runResult && (
+                <div className="wf-run-result">
+                  <div className="wf-run-summary">
+                    <span
+                      className={`badge ${
+                        runResult.status === "ok" ? "badge-done" : "badge-blocked"
+                      } ltr`}
+                    >
+                      {runResult.status}
+                    </span>
+                    <span className="small num">
+                      {Math.round(Number(runResult.elapsed_ms ?? 0))} ms
+                    </span>
+                  </div>
+                  {runResult.error && (
+                    <div className="error">
+                      {runResult.error.code}: {runResult.error.message}
+                    </div>
+                  )}
+                  <h3>{S.trace}</h3>
+                  {runResult.trace.length ? (
+                    <ul className="wf-trace">
+                      {runResult.trace.map((entry, index) => (
+                        <li key={`${entry.node_id}-${index}`}>
+                          <button
+                            type="button"
+                            className={`wf-trace-row wf-trace-${entry.status}`}
+                            onClick={() => {
+                              if (
+                                definition.nodes.some(
+                                  (node) => node.id === entry.node_id,
+                                )
+                              ) {
+                                setSelectedId(entry.node_id);
+                              }
+                            }}
+                          >
+                            <code className="ltr">{entry.node_id}</code>
+                            <span className="badge badge-info ltr">
+                              {entry.status}
+                            </span>
+                            <small className="ltr">
+                              {Math.round(Number(entry.duration_ms ?? 0))} ms
+                            </small>
+                            {entry.output_bytes !== undefined && (
+                              <small className="ltr">{entry.output_bytes} B</small>
+                            )}
+                            {entry.error_code && (
+                              <small className="ltr">{entry.error_code}</small>
+                            )}
+                            {entry.output_summary && (
+                              <span className="wf-trace-summary ltr">
+                                {entry.output_summary}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="small">{S.noTrace}</p>
+                  )}
+                  {runResult.output !== null && runResult.output !== undefined && (
+                    <>
+                      <h3>{S.output}</h3>
+                      <pre className="wf-run-output ltr">
+                        {typeof runResult.output === "string"
+                          ? runResult.output
+                          : JSON.stringify(runResult.output, null, 2)}
+                      </pre>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <div className="card card-pad wf-settings">
             <h2>{S.settings}</h2>
             <div className="field">
