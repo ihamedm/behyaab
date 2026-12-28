@@ -1,8 +1,8 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P9.6] Test run with per-node trace; versioning. · opencode/deepseek-v4.1-flash-free · 2026-12-28 · main · Next step: add workflow test-run endpoint + version history UI with per-node trace.
 ## Ready
-- [P9.6] Test run with per-node trace; versioning.
 - [P9.7] Templates for the two demos; per-workflow statistics.
 
 ## Review (waiting for owner)
