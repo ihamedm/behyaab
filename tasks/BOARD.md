@@ -1,9 +1,9 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P10.3] Baselines, then a small CPU verifier. · opencode/deepseek-v4.1-flash-free · 2026-12-29 18:42 · main · Build the offline deterministic baselines, embedding/NLI ONNX candidates and a small CPU verifier with a baseline benchmark; tune/report on P10.2 only once human labels are imported.
 
 ## Ready
-- [P10.3] Baselines, then a small CPU verifier.
 - [P10.4] Highlight unsupported sentences; publish dataset, model and report.
 
 ## Review (waiting for owner)
