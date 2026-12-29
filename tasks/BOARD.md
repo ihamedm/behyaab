@@ -1,13 +1,13 @@
 # Behyaab · Board
 
 ## Doing (max 1)
-- [P10.2] Persian claim/evidence dataset with human review. · opencode/deepseek-v4.1-flash-free · 2026-12-29 18:13 · main · Build the synthetic Persian claim/evidence dataset (AnswerPayload-shaped cases, 3-class sentence labels, challenge coverage), annotation guideline and human-review/import tooling; hand labels to the owner for human review.
 
 ## Ready
 - [P10.3] Baselines, then a small CPU verifier.
 - [P10.4] Highlight unsupported sentences; publish dataset, model and report.
 
 ## Review (waiting for owner)
+- [P10.2] Persian claim/evidence dataset with human review. · opencode/deepseek-v4.1-flash-free · 2026-12-29 18:39 · main · CANDIDATE READY — HUMAN REVIEW NEEDED. Added src/behyaab/answer_dataset.py (schema/validation/review/agreement), deterministic generator benchmarks/generate_verified_answer_cases.py, candidate benchmarks/data/verified_answer_cases.json (240 cases = 120 dev/120 test, 70 parts + 50 listings per split, 644 sentences, 70 double_review cases, 11 scenarios, no customer data/restricted fields), review CLI benchmarks/review_verified_answer_cases.py (blind XLSX export/import/report/validate with adjudication), docs/VERIFIED_ANSWERS_DATASET.md, tests/test_answer_dataset.py; full suite 336 passed vs pgvector, ruff clean. Candidate labels are hints only; final label/expected_status remain null (`review_status: candidate`). Blind workbooks already generated in gitignored local-data/review/: reviewer1.xlsx (all 240 cases/644 sentences + 240 statuses) and reviewer2.xlsx (independent second reviewer: 70 double_review cases/188 sentences + 70 statuses). Owner/human: (1) two different people fill only label/expected_status dropdowns in the workbooks; (2) import each: `PYTHONPATH=src python benchmarks/review_verified_answer_cases.py import --reviewer reviewer1 --labels local-data/review/reviewer1.xlsx` and same with `--reviewer reviewer2`; (3) run `... report --output benchmarks/results/verified_answer_review_report.json`; (4) export/import disagreements with `--scope disagreements` and `--adjudicate` if any; (5) close with `... validate --require-reviewed`. Until then P10.2 stays unchecked in ROADMAP and P10.3 must not report numbers from the dataset.
 
 ## Blocked
 - [P5.2] Local model adapter and benchmark on the reference machine. · QwenWork · 2026-12-26 · main · ADAPTER DONE, BENCHMARK BLOCKED ON HARDWARE: src/behyaab/generation.py LocalGenerator (provider=local, OpenAI-compatible for Ollama/llama.cpp) + env BEHYAAB_LOCAL_LLM_* + create_local_generator/local_generation_configured, docs/GENERATION.md local section, benchmarks/benchmark_local_generation.py (timing/chars-per-second/token report + offline --smoke), tests/test_generation.py and test_benchmark_local_generation.py 17 passed, ruff clean. No ollama/llama.cpp/local model installed on this 2-core machine; benchmark on the reference machine still needed with a local model on a stronger machine, then tick P5.2.

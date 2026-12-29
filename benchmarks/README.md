@@ -320,6 +320,35 @@ The 24 cases are intentionally small and synthetic: they cover citation
 format, Persian digits/thousands separators, part codes, empty sources and
 insufficient sources.
 
+### Verified-answer claim/evidence dataset (P10.2)
+
+`data/verified_answer_cases.json` is a synthetic Persian claim/evidence
+dataset: 240 answer cases (120 `dev` / 120 `test`, 70 `parts` and 50
+`business_listings` per split) with 644 sentences and 3-class sentence labels
+(`supported`, `contradicted`, `not_entailed`), plus expected status
+(`ok`/`i_dont_know`) and citation/offset metadata. 70 cases are marked
+`double_review` for independent second review. Candidate labels are generator
+hints only; `label` and `expected_status` stay null until human review is
+imported (status `candidate`). No customer data or restricted fields are used.
+
+```bash
+# Regenerate the candidate dataset deterministically
+PYTHONPATH=src python benchmarks/generate_verified_answer_cases.py
+
+# Export blind reviewer workbooks, import filled labels, report agreement
+PYTHONPATH=src python benchmarks/review_verified_answer_cases.py export \
+  --reviewer reviewer1 --scope all --out local-data/review/reviewer1.xlsx
+PYTHONPATH=src python benchmarks/review_verified_answer_cases.py import \
+  --reviewer reviewer1 --labels local-data/review/reviewer1.xlsx
+PYTHONPATH=src python benchmarks/review_verified_answer_cases.py report \
+  --output benchmarks/results/verified_answer_review_report.json
+PYTHONPATH=src python benchmarks/review_verified_answer_cases.py validate \
+  --require-reviewed
+```
+
+The schema, annotation guideline, double-review/adjudication workflow and
+validation rules are documented in `docs/VERIFIED_ANSWERS_DATASET.md`.
+
 ### Final defaults (P4.8)
 
 Shipped defaults after Phase 4: embedding `Xenova/multilingual-e5-small`

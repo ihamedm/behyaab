@@ -266,7 +266,9 @@ substitute for human-reviewed Persian product-domain labels.
 ## 6. Recommendations for P10.2 (dataset)
 
 Build a small, auditable, synthetic Persian dataset under a project-compatible
-licence (Apache-2.0), never copying real customer data:
+licence (Apache-2.0), never copying real customer data. The candidate dataset,
+annotation guideline and review CLI are documented in
+`docs/VERIFIED_ANSWERS_DATASET.md` (P10.2).
 
 - **Format**: mirror `AnswerPayload`/`build_messages`: case id, split,
   domain/collection type, query, numbered sources (`external_id`, `fields`
