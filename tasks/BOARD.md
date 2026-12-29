@@ -1,9 +1,9 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P10.1] Survey existing detectors. · opencode/deepseek-v4.1-flash-free · 2026-12-29 14:04 · main · Research existing claim/answer faithfulness detectors and write the P10.1 survey with Persian, licensing and CPU-fit recommendations.
 
 ## Ready
-- [P10.1] Survey existing detectors.
 - [P10.2] Persian claim/evidence dataset with human review.
 - [P10.3] Baselines, then a small CPU verifier.
 
