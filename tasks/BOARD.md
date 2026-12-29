@@ -1,9 +1,9 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P10.2] Persian claim/evidence dataset with human review. · opencode/deepseek-v4.1-flash-free · 2026-12-29 18:13 · main · Build the synthetic Persian claim/evidence dataset (AnswerPayload-shaped cases, 3-class sentence labels, challenge coverage), annotation guideline and human-review/import tooling; hand labels to the owner for human review.
 
 ## Ready
-- [P10.2] Persian claim/evidence dataset with human review.
 - [P10.3] Baselines, then a small CPU verifier.
 - [P10.4] Highlight unsupported sentences; publish dataset, model and report.
 
