@@ -121,7 +121,10 @@ masked query, and dashboard retention permissions in Persian and English.
 scoping and masking, 30-day aggregate ordering/window/rating summary, and the
 bilingual analytics dashboard with `403` without `view_usage` and HTML
 escaping. `tests/test_workflow_runs.py` covers `workflow_run` event payloads
-and pruning of expired runs. `tests/test_metrics.py` covers persisted
+and pruning of expired runs. `tests/test_workflow_templates.py` covers
+per-workflow statistics aggregated from `workflow_runs` over the 30-day
+window (workspace scoping, per-version breakdown, empty state, localized
+dashboard rendering). `tests/test_metrics.py` covers persisted
 `attempts`, answer/search latency percentiles and 30-day filtering,
 cost/token/fallback-count math, per-collection freshness counts and
 last-indexed time, and the bilingual operational metrics sections on the

@@ -43,8 +43,9 @@ providers follow.
 - Users with `view_workflows` or `manage_workflows` get a **Workflows /
   گردش‌کارها** card linking to `GET /dashboard/workflows`: the React Flow
   editor, live validation, draft/publish flow (P9.5), test runs with per-node
-  traces, version history/restore and recent run history (P9.6). Viewers get
-  read-only views; owners/admins can create, edit, save drafts, test-run,
+  traces, version history/restore, recent run history (P9.6), demo workflow
+  templates and per-workflow statistics (P9.7). Viewers get read-only views;
+  owners/admins can create, copy templates, edit, save drafts, test-run,
   publish and restore. See `docs/WORKFLOWS.md`.
 - The widget loader accepts `data-lang="en"` and the widget itself accepts
   `?lang=en` or the shared cookie, so embeds do not depend on the dashboard
@@ -73,7 +74,10 @@ and holds one workspace role.
   active users in the workspace.
 - `GET /dashboard/workflows` — requires `view_workflows` (owner/admin/viewer)
   and lists workspace workflows; managers also get a starter-workflow form
-  (`POST /dashboard/workflows`, `manage_workflows`).
+  (`POST /dashboard/workflows`, `manage_workflows`) and a Templates card that
+  copies `parts-fallback` or `directory-recommendation` into a workspace
+  collection (`POST /dashboard/workflows/templates/{template_id}`,
+  `manage_workflows`, redirects to the editor).
 - `GET /dashboard/workflows/{id}` — workflow editor UI; `404` for workflows in
   another workspace. Requires `view_workflows`; editing, drafts and publishing
   require `manage_workflows` (`POST /dashboard/workflows/validate`,
@@ -87,8 +91,10 @@ and holds one workspace role.
   returns the run envelope with per-node trace (no version or draft change).
   Invalid definitions return `400 {ran: false, issues}` without recording.
 - `GET /dashboard/workflows/{id}/versions` — requires `view_workflows`; shows
-  immutable version history, optional `?version=N` definition view and the
-  latest 20 runs with expandable trace/output.
+  immutable version history, optional `?version=N` definition view, the
+  latest 20 runs with expandable trace/output and per-workflow statistics
+  (30-day runs, success rate, average/P95 duration, last run, per-version
+  breakdown).
 - `POST /dashboard/workflows/{id}/versions/{version}/restore` — requires
   `manage_workflows`; republishes that version as a new immutable version and
   clears the draft. See `docs/WORKFLOWS.md`.

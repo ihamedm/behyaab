@@ -103,6 +103,37 @@ npm run build
   trace rows; canvas nodes are highlighted by status (`ok`, `error`,
   `skipped`). Viewers get read-only editor and versions pages.
 
+## Templates and per-workflow statistics (P9.7)
+
+- `src/behyaab/workflow_templates.py` ships two read-only demo templates.
+  `parts-fallback` rewrites the query, runs a hybrid search (limit 5), checks
+  `results.length > 0`, generates a cited answer on match, or replies with a
+  Persian phone fallback (`{{ vars.fallback_phone ?? "۰۲۶-۵۵۵۰۰۰۰۰" }}`) when
+  empty. `directory-recommendation` uses the same search/condition branch and
+  generates a short cited recommendation with the Persian directory prompt
+  (`max_tokens: 180`) or a no-match reply. Both carry
+  `metadata.template` (<template id>), use the shared validator, and are
+  copied fresh into the selected workspace collection.
+- `GET /dashboard/workflows` shows a Templates card to `manage_workflows`
+  users with localized name/description, a name field and workspace collection
+  select. `POST /dashboard/workflows/templates/{template_id}` requires
+  `manage_workflows`; unknown templates return `404`, invalid/foreign
+  collections and duplicate names return `400` with a localized error, and
+  success redirects (`303`) to the editor. Templates are not copied
+  automatically; collections are never seeded by this endpoint.
+- `get_workflow_statistics(conn, workflow_id, workspace_id, days=30)` is
+  workspace-scoped and aggregates `workflow_runs` inside the analytics window:
+  total/ok/error runs, success rate, average and P95 duration in ms, last run
+  time, and a per-version breakdown. `GET /dashboard/workflows/{id}/versions`
+  renders this **Workflow statistics / آمار گردش‌کار** card (localized digits,
+  `fa`/`en`) above version history, or a localized empty state when no runs
+  exist in the window. Test runs and public runtime runs are both counted;
+  expired runs are excluded by the retention purge.
+- A condition node between search and generate passes a boolean to the next
+  node; `_extract_results_input` reuses the most recent upstream `Results` or
+  `Answer` payload from the step context so `search → condition → generate`
+  templates execute without extra wiring.
+
 ## Public runtime (P9.6)
 
 `POST /collections/{collection_id}/workflows/{slug}/run` requires a
@@ -189,6 +220,12 @@ runs/events on rejection, saved-draft test runs, persisted runs and
 `workflow_run` events without query text, localized issues, version history
 and restore/escaping, read-only viewers, public runtime auth/scopes/slug/
 disabled/404/422 handling, and retention pruning of `workflow_runs`.
+
+`tests/test_workflow_templates.py` covers template listing/localization,
+validation and fresh copies, match/fallback branch execution and
+`vars.fallback_phone`, template copy permissions/workspace isolation/duplicate
+names/escaping, and per-workflow statistics window/scoping/empty state/
+Persian-English rendering.
 
 `tests/test_workflow_http.py` covers validator rules (URL shape, local hosts,
 credentials, headers, secret templates, auth, timeout), allowlist parsing and

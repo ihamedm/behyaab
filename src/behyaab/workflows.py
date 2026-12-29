@@ -37,6 +37,7 @@ from behyaab.answers import (
     generate_answer,
 )
 from behyaab.embeddings import Embedder, create_embedder
+from behyaab.events import ANALYTICS_WINDOW_DAYS
 from behyaab.fallback import FallbackGenerator
 from behyaab.generation import ChatMessage
 from behyaab.provider_config import (
@@ -1507,6 +1508,15 @@ def _extract_results_input(context: NodeContext) -> list[Any]:
             return list(payload["sources"])
     if isinstance(payload, list):
         return list(payload)
+    # A node after a condition receives the condition result; reuse the most
+    # recent upstream Results/Answer payload from the step context.
+    for step in reversed(list(context.steps.values())):
+        output = step.get("output") if isinstance(step, dict) else None
+        if isinstance(output, dict):
+            if isinstance(output.get("results"), list):
+                return list(output["results"])
+            if isinstance(output.get("sources"), list):
+                return list(output["sources"])
     raise WorkflowNodeError(
         "invalid_input", "node requires results or answer sources input"
     )
@@ -2755,6 +2765,74 @@ def get_workflow_version(
         "created_by_email": row[2],
         "created_by_name": row[3],
         "definition": definition,
+    }
+
+
+def get_workflow_statistics(
+    conn: psycopg.Connection,
+    workflow_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    *,
+    days: int = ANALYTICS_WINDOW_DAYS,
+) -> dict[str, Any] | None:
+    """Aggregate recorded runs for a workspace workflow over a day window."""
+    if days < 1:
+        raise ValueError("statistics window must be at least one day")
+    owned = conn.execute(
+        "SELECT 1 FROM workflows WHERE id = %s AND workspace_id = %s",
+        (workflow_id, workspace_id),
+    ).fetchone()
+    if owned is None:
+        return None
+    summary = conn.execute(
+        "SELECT count(*),"
+        " count(*) FILTER (WHERE r.status = 'ok'),"
+        " count(*) FILTER (WHERE r.status = 'error'),"
+        " avg(r.elapsed_ms)::float8,"
+        " percentile_cont(0.95) WITHIN GROUP"
+        "   (ORDER BY r.elapsed_ms)::float8,"
+        " max(r.created_at)"
+        " FROM workflow_runs r"
+        " JOIN workflows w ON w.id = r.workflow_id"
+        " WHERE r.workflow_id = %s AND w.workspace_id = %s"
+        " AND r.created_at >= now() - (%s * interval '1 day')",
+        (workflow_id, workspace_id, days),
+    ).fetchone()
+    assert summary is not None
+    total = int(summary[0])
+    ok_runs = int(summary[1])
+    versions = conn.execute(
+        "SELECT r.workflow_version, count(*),"
+        " count(*) FILTER (WHERE r.status = 'ok'),"
+        " count(*) FILTER (WHERE r.status = 'error'),"
+        " avg(r.elapsed_ms)::float8, max(r.created_at)"
+        " FROM workflow_runs r"
+        " JOIN workflows w ON w.id = r.workflow_id"
+        " WHERE r.workflow_id = %s AND w.workspace_id = %s"
+        " AND r.created_at >= now() - (%s * interval '1 day')"
+        " GROUP BY r.workflow_version ORDER BY r.workflow_version DESC",
+        (workflow_id, workspace_id, days),
+    ).fetchall()
+    return {
+        "window_days": days,
+        "total_runs": total,
+        "ok_runs": ok_runs,
+        "error_runs": int(summary[2]),
+        "success_rate": round(100.0 * ok_runs / total, 1) if total else None,
+        "average_ms": float(summary[3]) if summary[3] is not None else None,
+        "p95_ms": float(summary[4]) if summary[4] is not None else None,
+        "last_run_at": summary[5],
+        "versions": [
+            {
+                "version": int(row[0]),
+                "total_runs": int(row[1]),
+                "ok_runs": int(row[2]),
+                "error_runs": int(row[3]),
+                "average_ms": float(row[4]) if row[4] is not None else None,
+                "last_run_at": row[5],
+            }
+            for row in versions
+        ],
     }
 
 

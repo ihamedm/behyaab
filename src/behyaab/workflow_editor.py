@@ -33,6 +33,10 @@ from behyaab.auth import (
 from behyaab.db import get_db
 from behyaab.i18n import digits, resolve_lang, tr
 from behyaab.workflow_runtime import run_workflow_and_record
+from behyaab.workflow_templates import (
+    create_workflow_from_template,
+    list_workflow_templates,
+)
 from behyaab.workflows import (
     DEFAULT_MAX_RESULTS,
     DEFAULT_WORKFLOW_TIMEOUT_MS,
@@ -42,6 +46,7 @@ from behyaab.workflows import (
     create_workflow,
     get_workflow,
     get_workflow_draft,
+    get_workflow_statistics,
     get_workflow_version,
     list_workflow_runs,
     list_workflow_versions,
@@ -310,6 +315,7 @@ def render_workflows_list(
     else:
         table_html = f'<p class="small">{tr(lang, "هنوز گردش‌کاری ساخته نشده است.", "No workflows yet.")}</p>'
     new_card = ""
+    templates_card = ""
     if user.can("manage_workflows"):
         if collections:
             options = "".join(
@@ -331,6 +337,31 @@ def render_workflows_list(
     </div>
     <button type="submit" style="margin-top:28px">{tr(lang, "ساخت و ویرایش", "Create & edit")}</button>
   </form>
+</div>"""
+            template_items = "".join(
+                f"""<div class="section" style="border-top:1px solid var(--border-subtle);padding-top:var(--sp-4)">
+  <h3 style="margin:0 0 var(--sp-1)">{esc(item["name"])}</h3>
+  <p class="small">{esc(item["description"])}</p>
+  <form method="post" action="/dashboard/workflows/templates/{esc(item["id"])}" class="row">
+    <div style="flex:1;min-width:190px">
+      <label>{tr(lang, "نام گردش‌کار", "Workflow name")}
+        <input name="name" value="{esc(item["name"])}" required maxlength="120">
+      </label>
+    </div>
+    <div style="flex:1;min-width:190px">
+      <label>{tr(lang, "کالکشن", "Collection")}
+        <select name="collection_id" required>{options}</select>
+      </label>
+    </div>
+    <button type="submit" style="margin-top:28px">{tr(lang, "استفاده از قالب", "Use template")}</button>
+  </form>
+</div>"""
+                for item in list_workflow_templates(lang)
+            )
+            templates_card = f"""<div class="card section">
+  <h2>{tr(lang, "قالب‌های آماده", "Templates")}</h2>
+  <p class="small">{tr(lang, "قالب‌های دمو را در کالکشن خود کپی کنید و در ویرایشگر گرافیکی تغییر دهید.", "Copy a demo workflow template into your collection and edit it on the visual canvas.")}</p>
+  {template_items}
 </div>"""
         else:
             new_card = f"""<div class="card section">
@@ -354,7 +385,8 @@ def render_workflows_list(
   <p class="small">{tr(lang, "ویرایشگر گرافیکی گردش‌کارها با اعتبارسنجی زنده و پیش‌نویس.", "Visual workflow editor with live validation and drafts.")}</p>
   {table_html}
 </div>
-{new_card}"""
+{new_card}
+{templates_card}"""
     return page_shell(title, body, lang=lang, next_path="/dashboard/workflows")
 
 
@@ -460,6 +492,94 @@ async def create_workflow_page(
                     collection_id,
                     definition,
                     created_by=user.id,
+                )
+        except LookupError:
+            error = tr(
+                lang,
+                "کالکشن در این فضای کاری یافت نشد.",
+                "Collection was not found in this workspace.",
+            )
+        except psycopg.errors.UniqueViolation:
+            error = tr(
+                lang,
+                "گردش‌کاری با این نام از قبل وجود دارد.",
+                "A workflow with this name already exists.",
+            )
+        except WorkflowValidationError as exc:
+            issues = localize_issues(list(exc.issues), lang)
+            error = "; ".join(
+                f"{issue['path']}: {issue['message']}"
+                if issue["path"]
+                else issue["message"]
+                for issue in issues[:5]
+            )
+        else:
+            response = RedirectResponse(
+                f"/dashboard/workflows/{created['id']}", status_code=303
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return response
+    if error is None:
+        error = tr(lang, "ساخت گردش‌کار ممکن نشد.", "Workflow could not be created.")
+    return HTMLResponse(
+        render_workflows_list(
+            user,
+            list_workflows(conn, user.workspace_id),
+            _list_collections(conn, user.workspace_id),
+            lang=lang,
+            error=error,
+        ),
+        status_code=400,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post(
+    "/dashboard/workflows/templates/{template_id}",
+    response_class=HTMLResponse,
+    response_model=None,
+)
+async def create_workflow_from_template_page(
+    template_id: str,
+    request: Request,
+    conn: Annotated[psycopg.Connection, Depends(get_db)],
+) -> HTMLResponse | RedirectResponse:
+    lang = resolve_lang(request)
+    user = resolve_session(conn, request.cookies.get(COOKIE_NAME))
+    if user is None:
+        return RedirectResponse("/login?next=/dashboard/workflows", status_code=303)
+    if not user.can("manage_workflows"):
+        return forbidden_page(lang, "/dashboard/workflows")
+    template = next(
+        (item for item in list_workflow_templates(lang) if item["id"] == template_id),
+        None,
+    )
+    if template is None:
+        return _not_found_page(
+            lang, title=tr(lang, "قالب یافت نشد", "Template not found")
+        )
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    form = parse_qs(raw, keep_blank_values=True)
+    name = (form.get("name") or [""])[0].strip() or template["name"]
+    error: str | None = None
+    collection_id: uuid.UUID | None = None
+    try:
+        collection_id = uuid.UUID((form.get("collection_id") or [""])[0])
+    except ValueError:
+        error = tr(
+            lang, "کالکشن انتخاب‌شده معتبر نیست.", "Selected collection is invalid."
+        )
+    if error is None and collection_id is not None:
+        try:
+            with conn.transaction():
+                created = create_workflow_from_template(
+                    conn,
+                    user.workspace_id,
+                    collection_id,
+                    template_id,
+                    name=name,
+                    created_by=user.id,
+                    lang=lang,
                 )
         except LookupError:
             error = tr(
@@ -786,6 +906,67 @@ def _render_trace_table(trace: list[dict[str, Any]], lang: str) -> str:
     )
 
 
+def _workflow_stats_html(stats: dict[str, Any] | None, lang: str) -> str:
+    window_days = int((stats or {}).get("window_days") or 30)
+    if not stats or not stats.get("total_runs"):
+        return (
+            f'<p class="small">'
+            f"{tr(lang, f'در {digits(lang, window_days)} روز گذشته اجرایی ثبت نشده است.', f'No runs recorded in the last {window_days} days.')}"
+            f"</p>"
+        )
+
+    def duration(value: Any) -> str:
+        return "—" if value is None else digits(lang, f"{float(value):.1f}")
+
+    rate = stats.get("success_rate")
+    if rate is None:
+        rate_text = "—"
+    elif lang == "fa":
+        rate_text = f"{digits(lang, f'{float(rate):.1f}')}٪"
+    else:
+        rate_text = f"{digits(lang, f'{float(rate):.1f}')}%"
+    last_run = stats.get("last_run_at")
+    last_run_text = (
+        digits(lang, last_run.strftime("%Y-%m-%d %H:%M"))
+        if last_run is not None
+        else "—"
+    )
+    summary = f"""<dl>
+  <dt>{tr(lang, "اجراها", "Runs")}</dt><dd>{digits(lang, int(stats["total_runs"]))}</dd>
+  <dt>{tr(lang, "موفق / ناموفق", "Successful / failed")}</dt><dd>{digits(lang, int(stats.get("ok_runs") or 0))} / {digits(lang, int(stats.get("error_runs") or 0))}</dd>
+  <dt>{tr(lang, "نرخ موفقیت", "Success rate")}</dt><dd>{esc(rate_text)}</dd>
+  <dt>{tr(lang, "میانگین زمان (ms)", "Average duration (ms)")}</dt><dd>{esc(duration(stats.get("average_ms")))}</dd>
+  <dt>{tr(lang, "P95 زمان (ms)", "P95 duration (ms)")}</dt><dd>{esc(duration(stats.get("p95_ms")))}</dd>
+  <dt>{tr(lang, "آخرین اجرا", "Last run")}</dt><dd class="ltr">{esc(last_run_text)}</dd>
+</dl>"""
+    version_rows = []
+    for row in stats.get("versions") or []:
+        last = row.get("last_run_at")
+        version_rows.append(
+            "<tr>"
+            f'<td class="num">v{digits(lang, int(row["version"]))}</td>'
+            f'<td class="num">{digits(lang, int(row["total_runs"]))}</td>'
+            f'<td class="num">{digits(lang, int(row["ok_runs"]))}</td>'
+            f'<td class="num">{digits(lang, int(row["error_runs"]))}</td>'
+            f'<td class="num">{esc(duration(row.get("average_ms")))}</td>'
+            f'<td class="ltr">{esc(digits(lang, last.strftime("%Y-%m-%d %H:%M")) if last is not None else "—")}</td>'
+            "</tr>"
+        )
+    versions_table = (
+        '<div class="table-wrap"><table class="dash"><thead><tr>'
+        f"<th>{tr(lang, 'نسخه', 'Version')}</th>"
+        f"<th>{tr(lang, 'اجراها', 'Runs')}</th>"
+        f"<th>{tr(lang, 'موفق', 'OK')}</th>"
+        f"<th>{tr(lang, 'ناموفق', 'Errors')}</th>"
+        f"<th>{tr(lang, 'میانگین (ms)', 'Average (ms)')}</th>"
+        f"<th>{tr(lang, 'آخرین اجرا', 'Last run')}</th>"
+        f"</tr></thead><tbody>{''.join(version_rows)}</tbody></table></div>"
+        if version_rows
+        else ""
+    )
+    return summary + versions_table
+
+
 def render_workflow_versions_page(
     user: DashboardUser,
     workflow: dict[str, Any],
@@ -793,6 +974,7 @@ def render_workflow_versions_page(
     runs: list[dict[str, Any]],
     *,
     lang: str = "fa",
+    stats: dict[str, Any] | None = None,
     selected_version: dict[str, Any] | None = None,
     notice: str | None = None,
     error: str | None = None,
@@ -800,6 +982,7 @@ def render_workflow_versions_page(
     workflow_id = workflow["id"]
     can_manage = user.can("manage_workflows")
     current_version = int(workflow["current_version"])
+    stats_html = _workflow_stats_html(stats, lang)
     version_rows = []
     for item in versions:
         version = int(item["version"])
@@ -927,6 +1110,11 @@ def render_workflow_versions_page(
 {notice_html}
 {error_html}
 <div class="card">
+  <h2>{tr(lang, "آمار گردش‌کار", "Workflow statistics")}</h2>
+  <p class="small">{tr(lang, "بر اساس اجراهای آزمایشی و عمومی ثبت‌شده در workflow_runs در بازهٔ نگهداری آمار.", "Based on test and public runs recorded in workflow_runs over the analytics window.")}</p>
+  {stats_html}
+</div>
+<div class="card section">
   <h2>{tr(lang, "تاریخچهٔ نسخه‌ها", "Version history")}</h2>
   <p class="small">{tr(lang, "هر انتشار یک نسخهٔ تغییرناپذیر می‌سازد.", "Every publish creates an immutable version.")}</p>
   {versions_html}
@@ -973,6 +1161,7 @@ def workflow_versions_page(
         return _not_found_page(lang)
     versions = list_workflow_versions(conn, wid, user.workspace_id)
     runs = list_workflow_runs(conn, wid, user.workspace_id)
+    stats = get_workflow_statistics(conn, wid, user.workspace_id)
     error: str | None = None
     selected_version: dict[str, Any] | None = None
     status_code = 200
@@ -1011,6 +1200,7 @@ def workflow_versions_page(
             versions,
             runs,
             lang=lang,
+            stats=stats,
             selected_version=selected_version,
             notice=notice,
             error=error,
@@ -1089,6 +1279,7 @@ def restore_workflow_version_page(
             list_workflow_versions(conn, wid, user.workspace_id),
             list_workflow_runs(conn, wid, user.workspace_id),
             lang=lang,
+            stats=get_workflow_statistics(conn, wid, user.workspace_id),
             error=error,
         ),
         status_code=400,

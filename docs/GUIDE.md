@@ -266,6 +266,6 @@ Events are masked for personal data and pruned by the retention setting
 - `docs/RELEASE_v1.0.md` — v1.0 release notes
 - `CONTRIBUTING.md` — development workflow and pull requests
 - `docs/adr/0005-workflow-schema.md` — workflow JSON schema and node contract (Phase 9)
-- `docs/WORKFLOWS.md` — workflow runtime, visual editor/validation (P9.5), test runs/traces/versioning and public runtime (P9.6), and HTTP node allowlist/secrets (P9.4)
+- `docs/WORKFLOWS.md` — workflow runtime, visual editor/validation (P9.5), test runs/traces/versioning and public runtime (P9.6), demo templates and per-workflow statistics (P9.7), and HTTP node allowlist/secrets (P9.4)
 - `docs/design/README.md` — UI design system and screen mockups (`tokens.css`, fonts, icons)
 - `tasks/ROADMAP.md` — phases, tasks and status
