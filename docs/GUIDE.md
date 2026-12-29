@@ -257,6 +257,7 @@ Events are masked for personal data and pruned by the retention setting
   playground, crawler, widget domains
 - `docs/GENERATION.md` — provider interface, cloud/local adapters, fallback,
   streaming, spend limits
+- `docs/VERIFIED_ANSWERS.md` — Phase 10 answer-detector survey, Persian/licensing/CPU findings and v1.2 plan
 - `docs/WIDGET.md` — one-line widget embed (English + Persian quick install)
 - `docs/ANALYTICS.md` — events, masking, retention, metrics
 - `docs/OPERATIONS.md` — backup, restore, upgrade, security checklist
