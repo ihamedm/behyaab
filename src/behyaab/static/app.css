@@ -65,18 +65,35 @@ input[type="file"] { font: inherit; font-size: var(--fs-body-sm); }
 
 button, .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--k-space-1_5, 6px);
-  border: 1px solid transparent; border-radius: var(--k-radius-control);
-  background: var(--k-bg-brand); color: var(--k-text-on-brand);
+  border: 1px solid var(--k-border-control, var(--k-border-primary)); border-radius: var(--k-radius-control);
+  background: var(--k-bg-primary); color: var(--k-text-primary);
   padding: 0 var(--k-space-4); min-height: var(--k-btn-height, 2.5rem);
   font-family: var(--k-font-sans);
   font-size: var(--k-text-md); font-weight: var(--k-weight-semibold); line-height: 1.5;
   cursor: pointer; margin-top: var(--sp-3);
   transition: background-color var(--k-duration-fast) var(--k-ease-standard), border-color var(--k-duration-fast) var(--k-ease-standard), color var(--k-duration-fast) var(--k-ease-standard), box-shadow var(--k-duration-fast) var(--k-ease-standard);
 }
-button:hover, .btn:hover { background: var(--k-bg-brand-hover); text-decoration: none; }
-button:active, .btn:active { background: var(--k-brand-700); }
+button:hover, .btn:hover { background: var(--k-bg-hover); text-decoration: none; border-color: var(--border-strong); }
+button:active, .btn:active { background: var(--k-bg-active); }
 button:focus-visible, .btn:focus-visible { outline: none; box-shadow: var(--k-ring-brand); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* primary = explicit submit actions */
+button[type="submit"]:not(.k-btn):not([data-variant]), .btn-primary {
+  background: var(--k-bg-brand); color: var(--k-text-on-brand);
+  border-color: var(--k-bg-brand);
+}
+button[type="submit"]:not(.k-btn):not([data-variant]):hover, .btn-primary:hover {
+  background: var(--k-bg-brand-hover); border-color: var(--k-bg-brand-hover);
+}
+button[type="submit"]:not(.k-btn):not([data-variant]):active, .btn-primary:active {
+  background: var(--k-brand-700);
+}
+/* destructive submit actions */
+button.btn-danger, .btn-danger {
+  background: var(--k-bg-error); color: var(--k-text-on-error, #fff);
+  border-color: var(--k-bg-error);
+}
+button.btn-danger:hover, .btn-danger:hover { background: var(--k-bg-error-hover); border-color: var(--k-bg-error-hover); color: var(--k-text-on-error, #fff); }
 button.logout { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-default); margin: 0; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-body-sm); }
 button.logout:hover { background: var(--bg-sunken); color: var(--text-primary); }
 .btn-secondary { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-default); }

@@ -32,6 +32,7 @@ from behyaab.auth import (
 )
 from behyaab.db import get_db
 from behyaab.i18n import digits, resolve_lang, tr
+from behyaab.ui import page_head
 from behyaab.workflow_runtime import run_workflow_and_record
 from behyaab.workflow_templates import (
     create_workflow_from_template,
@@ -325,7 +326,7 @@ def render_workflows_list(
             new_card = f"""<div class="card section">
   <h2>{tr(lang, "گردش‌کار جدید", "New workflow")}</h2>
   <p class="small">{tr(lang, "یک گردش‌کار ساده با گره‌های ورودی و پاسخ ساخته می‌شود و می‌توانید آن را در ویرایشگر گرافیکی تغییر دهید.", "Creates a simple input → reply workflow that you can edit on the visual canvas.")}</p>
-  <form method="post" action="/dashboard/workflows" class="row">
+  <form method="post" action="/dashboard/workflows" class="kx-inline-form">
     <div style="flex:1;min-width:190px">
       <label for="workflow_name">{tr(lang, "نام گردش‌کار", "Workflow name")}</label>
       <input id="workflow_name" name="name" required maxlength="120"
@@ -335,14 +336,14 @@ def render_workflows_list(
       <label for="workflow_collection">{tr(lang, "کالکشن", "Collection")}</label>
       <select id="workflow_collection" name="collection_id" required>{options}</select>
     </div>
-    <button type="submit" style="margin-top:28px">{tr(lang, "ساخت و ویرایش", "Create & edit")}</button>
+    <button type="submit">{tr(lang, "ساخت و ویرایش", "Create & edit")}</button>
   </form>
 </div>"""
             template_items = "".join(
                 f"""<div class="section" style="border-top:1px solid var(--border-subtle);padding-top:var(--sp-4)">
   <h3 style="margin:0 0 var(--sp-1)">{esc(item["name"])}</h3>
   <p class="small">{esc(item["description"])}</p>
-  <form method="post" action="/dashboard/workflows/templates/{esc(item["id"])}" class="row">
+  <form method="post" action="/dashboard/workflows/templates/{esc(item["id"])}" class="kx-inline-form">
     <div style="flex:1;min-width:190px">
       <label>{tr(lang, "نام گردش‌کار", "Workflow name")}
         <input name="name" value="{esc(item["name"])}" required maxlength="120">
@@ -353,7 +354,7 @@ def render_workflows_list(
         <select name="collection_id" required>{options}</select>
       </label>
     </div>
-    <button type="submit" style="margin-top:28px">{tr(lang, "استفاده از قالب", "Use template")}</button>
+    <button type="submit">{tr(lang, "استفاده از قالب", "Use template")}</button>
   </form>
 </div>"""
                 for item in list_workflow_templates(lang)
@@ -370,16 +371,10 @@ def render_workflows_list(
 </div>"""
     error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
     title = tr(lang, "گردش‌کارها", "Workflows")
-    body = f"""<header>
-  <div>
-    <h1>{esc(title)}</h1>
-    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard">{tr(lang, "بازگشت به داشبورد", "Back to dashboard")}</a></div>
-  </div>
-  <form method="post" action="/logout">
-    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
-  </form>
-</header>
-{error_html}
+    body = (
+        page_head(title, meta_html=esc(user.workspace_name))
+        + error_html
+        + f"""
 <div class="card">
   <h2>{tr(lang, "گردش‌کارهای فضای کاری", "Workspace workflows")}</h2>
   <p class="small">{tr(lang, "ویرایشگر گرافیکی گردش‌کارها با اعتبارسنجی زنده و پیش‌نویس.", "Visual workflow editor with live validation and drafts.")}</p>
@@ -387,6 +382,7 @@ def render_workflows_list(
 </div>
 {new_card}
 {templates_card}"""
+    )
     return page_shell(
         title, body, lang=lang, next_path="/dashboard/workflows", user=user, active="/dashboard/workflows"
     )
@@ -1105,17 +1101,20 @@ def render_workflow_versions_page(
     )
     error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
     title = tr(lang, "نسخه‌ها و اجراها", "Versions and runs")
-    body = f"""<header>
-  <div>
-    <h1>{esc(title)} · {esc(workflow["name"])}</h1>
-    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard/workflows/{esc(workflow_id)}">{tr(lang, "ویرایشگر گردش‌کار", "Workflow editor")}</a> · <a href="/dashboard/workflows">{tr(lang, "بازگشت به گردش‌کارها", "Back to workflows")}</a></div>
-  </div>
-  <form method="post" action="/logout">
-    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
-  </form>
-</header>
-{notice_html}
-{error_html}
+    body = (
+        page_head(
+            f"{title} · {workflow['name']}",
+            meta_html=esc(user.workspace_name),
+            actions_html=(
+                f'<a class="btn btn-secondary btn-sm" style="margin:0" href="/dashboard/workflows/{esc(workflow_id)}">'
+                f'{tr(lang, "ویرایشگر گردش‌کار", "Workflow editor")}</a>'
+                f'<a class="btn btn-ghost btn-sm" style="margin:0" href="/dashboard/workflows">'
+                f'{tr(lang, "بازگشت به گردش‌کارها", "Back to workflows")}</a>'
+            ),
+        )
+        + notice_html
+        + error_html
+        + f"""
 <div class="card">
   <h2>{tr(lang, "آمار گردش‌کار", "Workflow statistics")}</h2>
   <p class="small">{tr(lang, "بر اساس اجراهای آزمایشی و عمومی ثبت‌شده در workflow_runs در بازهٔ نگهداری آمار.", "Based on test and public runs recorded in workflow_runs over the analytics window.")}</p>
@@ -1132,6 +1131,7 @@ def render_workflow_versions_page(
   <p class="small">{tr(lang, "آخرین اجراهای آزمایشی و عمومی این گردش‌کار با رد گام‌به‌گام.", "Latest test and public runs of this workflow with a step-by-step trace.")}</p>
   {runs_html}
 </div>"""
+        )
     return page_shell(
         title,
         body,

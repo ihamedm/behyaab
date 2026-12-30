@@ -580,7 +580,7 @@ def render_collections_page(
     if user.can("manage_collections"):
         create_card = f"""<div class="card section">
   <h2>{tr(lang, "ایجاد کالکشن جدید", "Create new collection")}</h2>
-  <form method="post" action="/dashboard/collections" class="row">
+  <form method="post" action="/dashboard/collections" class="kx-inline-form">
     <input name="name" maxlength="200" required
       placeholder="{tr(lang, "نام کالکشن، مثلاً قطعات الکترونیک", "Collection name, e.g. Electronic parts")}"
       value="{esc(new_name)}" aria-label="{tr(lang, "نام کالکشن", "Collection name")}">
@@ -682,7 +682,7 @@ def _import_section(
   <h2>{tr(lang, "ورود داده از CSV / XLSX", "Import data from CSV / XLSX")}</h2>
   <p class="small">{tr(lang, "فایل را بارگذاری کنید تا ستون‌ها را به فیلدها نگاشت کنید. حداکثر حجم فایل ۲۰ مگابایت است.", "Upload a file to map its columns to fields. Maximum file size is 20 MB.")}</p>
   <form method="post" action="/dashboard/collections/{collection.id}/uploads"
-    enctype="multipart/form-data" class="row">
+    enctype="multipart/form-data" class="kx-inline-form">
     <input type="file" name="file" accept=".csv,.xlsx" required aria-label="{tr(lang, "فایل داده", "Data file")}">
     <button type="submit">{tr(lang, "بارگذاری و پیش‌نمایش", "Upload and preview")}</button>
   </form>
@@ -2375,7 +2375,7 @@ def _crawler_sources_table(
   </button>
 </form>
 <form method="post" action="/dashboard/crawler/{source.id}/delete" class="inline">
-  <button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#b91c1c">{tr(lang, "حذف", "Delete")}</button>
+  <button type="submit" class="btn btn-danger btn-sm" data-variant="danger" style="margin:0">{tr(lang, "حذف", "Delete")}</button>
 </form>"""
         rows.append(
             "<tr>"
@@ -2434,7 +2434,7 @@ def render_crawler_page(
                 f'<option value="{row.info.id}">{esc(row.info.name)}</option>'
                 for row in collections
             )
-            form = f"""<form method="post" action="/dashboard/crawler/sources" class="row">
+            form = f"""<form method="post" action="/dashboard/crawler/sources" class="kx-inline-form">
   <div style="flex:1;min-width:170px">
     <label for="collection_id">{tr(lang, "کالکشن", "Collection")}</label>
     <select id="collection_id" name="collection_id">{options}</select>
@@ -2449,7 +2449,7 @@ def render_crawler_page(
     <input id="schedule_minutes" name="schedule_minutes" type="number"
       min="1" max="10080" value="60" required>
   </div>
-  <button type="submit" style="margin-top:28px">{tr(lang, "افزودن منبع", "Add source")}</button>
+  <button type="submit">{tr(lang, "افزودن منبع", "Add source")}</button>
 </form>
 <p class="small">{tr(lang, "فیلدهای", "Fields")} <span class="mono">url</span>{sep}<span class="mono">title</span> {tr(lang, "و", "and")}
 <span class="mono">content</span> {tr(lang, "به‌طور خودکار در کالکشن ساخته می‌شوند. نشانی‌های غیرعمومی (localhost، شبکه‌های داخلی و لینک‌های محلی) مسدود هستند.", "are created automatically in the collection. Non-public addresses (localhost, internal networks and local links) are blocked.")}</p>"""
