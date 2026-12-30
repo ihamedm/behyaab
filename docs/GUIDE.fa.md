@@ -265,6 +265,7 @@ curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/events" \
 - `docs/GENERATION.md` — رابط تولید، ابری/محلی، جایگزینی، جریان، سقف هزینه
 - `docs/VERIFIED_ANSWERS.md` — بررسی آشکارسازهای پاسخ و طرح پاسخ‌های راستی‌آزمایی‌شده (فاز ۱۰)
 - `docs/VERIFIED_ANSWERS_DATASET.md` — مجموعهٔ ادعا/شواهد P10.2، راهنمای برچسب‌گذاری و روند بازبینی انسانی
+- `docs/VERIFIER.md` — راستی‌آزمای CPU پاسخ (گارد قطعی + NLI اختیاری ONNX)، قرارداد خروجی و سنجش P10.3
 - `docs/WIDGET.md` — جاسازی یک‌خطی ویجت (انگلیسی + نصب سریع فارسی)
 - `docs/ANALYTICS.md` — رویدادها، ماسک داده، نگهداری، شاخص‌ها
 - `docs/OPERATIONS.md` — پشتیبان‌گیری، بازیابی، ارتقا، چک‌لیست امنیت

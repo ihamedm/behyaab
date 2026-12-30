@@ -181,7 +181,9 @@ needs no model. See `benchmarks/README.md` for the metrics, commands and
 current smoke numbers. The check is a lexical/numeric heuristic, not a
 semantic judge. The Phase 10 detector survey and v1.2 plan are in
 `docs/VERIFIED_ANSWERS.md`; the P10.2 candidate claim/evidence dataset and
-human-review workflow are in `docs/VERIFIED_ANSWERS_DATASET.md`.
+human-review workflow are in `docs/VERIFIED_ANSWERS_DATASET.md`; the P10.3
+deterministic guard + optional ONNX NLI verifier and baseline benchmark are in
+`docs/VERIFIER.md`.
 
 ## Token, cost and latency logging; spend limits (P5.7)
 

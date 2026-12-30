@@ -48,9 +48,11 @@ dependencies = [
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "fastembed" },
+    { name = "onnxruntime" },
     { name = "openpyxl" },
     { name = "psycopg", extra = ["binary"] },
     { name = "python-multipart" },
+    { name = "tokenizers" },
     { name = "uvicorn" },
 ]
 
@@ -66,9 +68,11 @@ requires-dist = [
     { name = "cryptography", specifier = ">=51.0.1" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "fastembed", specifier = ">=0.10" },
+    { name = "onnxruntime", specifier = ">=1.32" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "python-multipart", specifier = ">=0.0.20" },
+    { name = "tokenizers", specifier = ">=0.23" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 

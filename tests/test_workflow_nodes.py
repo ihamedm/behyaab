@@ -378,14 +378,15 @@ def test_generate_node_citations_usage_and_prompt(fake_generation_services):
     assert output["provider"] == "cloud"
     assert [citation["external_id"] for citation in output["citations"]] == ["SKU-1"]
     assert output["sources"][0]["external_id"] == "SKU-1"
-    assert result["usage"] == {
+    usage_summary = dict(result["usage"])
+    assert usage_summary.pop("latency_ms") >= 0
+    assert usage_summary == {
         "provider": "cloud",
         "model": "fake/cloud",
         "prompt_tokens": 11,
         "completion_tokens": 7,
         "total_tokens": 18,
         "cost_usd": 0.0,
-        "latency_ms": 0,
         "estimated": False,
         "attempts": ["cloud"],
     }

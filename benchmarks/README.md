@@ -349,6 +349,39 @@ PYTHONPATH=src python benchmarks/review_verified_answer_cases.py validate \
 The schema, annotation guideline, double-review/adjudication workflow and
 validation rules are documented in `docs/VERIFIED_ANSWERS_DATASET.md`.
 
+### Answer verifier baselines (P10.3)
+
+`evaluate_verifier.py` evaluates the P5.6 heuristic, the strict deterministic
+guard, e5-small cosine similarity, staged ONNX NLI models and the combined
+guard+NLI verifier on the P10.2 dataset. It reports accuracy, macro F1 and
+per-class metrics, unsupported/contradiction recall, citation metrics, status
+accuracy, per-split/per-domain breakdowns, per-sentence/answer latency, RSS
+and machine metadata.
+
+Real runs refuse to start until the P10.2 human review is imported
+(`validate_dataset(..., require_reviewed=True)` passes), so candidate hints
+are never reported as results. `--smoke` runs a synthetic offline fixture
+(scripted NLI, no model files) and is executed in the test suite:
+
+```bash
+PYTHONPATH=src python benchmarks/evaluate_verifier.py --smoke
+
+PYTHONPATH=src python benchmarks/evaluate_verifier.py \
+  --split dev --threads 2 \
+  --nli-models MoritzLaurer/mDeBERTa-v3-base-mnli-xnli \
+    MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli \
+  --output benchmarks/results/verifier_dev_2026-12-30.json
+```
+
+The guard rules, output contract, ONNX cache layout, 512-token truncation
+window, restricted-field filtering and current smoke latency/RSS notes are in
+`docs/VERIFIER.md`. Preliminary synthetic smoke on the 2015 Intel Docker host
+(2 threads) loaded mDeBERTa int8 in ~8.8 s (~940 MB RSS, one cold NLI pair
+~210 ms) and MiniLMv2 fp32 in ~17.9 s (~1.16 GB RSS, one cold NLI pair
+~358 ms); these are wiring checks, not latency benchmarks. No dataset metrics
+are reported yet (P10.2 human review is pending); M4 reference latency is
+also pending.
+
 ### Final defaults (P4.8)
 
 Shipped defaults after Phase 4: embedding `Xenova/multilingual-e5-small`

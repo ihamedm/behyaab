@@ -307,6 +307,9 @@ annotation guideline and review CLI are documented in
 
 ## 7. Recommendations for P10.3 (baselines and small CPU verifier)
 
+Implementation notes and the current status are in `docs/VERIFIER.md` (the
+dataset evaluation still waits for the P10.2 human review).
+
 Evaluate all candidates on the fixed P10.2 dev split, then report test numbers
 without tuning on test:
 

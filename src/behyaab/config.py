@@ -31,6 +31,8 @@ class Settings:
     embedding_cache_dir: str = ""
     reranker_model: str = "BAAI/bge-reranker-v2-m3-int8"
     reranker_cache_dir: str = ""
+    verifier_model: str = ""
+    verifier_cache_dir: str = ""
     query_dictionary_path: str = ""
     cloud_llm_enabled: bool = True
     cloud_llm_base_url: str = ""
@@ -77,6 +79,11 @@ class Settings:
             reranker_cache_dir=os.environ.get(
                 "BEHYAAB_RERANKER_CACHE_DIR",
                 str(Path.home() / ".cache" / "behyaab" / "rerankers"),
+            ),
+            verifier_model=os.environ.get("BEHYAAB_VERIFIER_MODEL", ""),
+            verifier_cache_dir=os.environ.get(
+                "BEHYAAB_VERIFIER_CACHE_DIR",
+                str(Path.home() / ".cache" / "behyaab" / "verifier"),
             ),
             query_dictionary_path=os.environ.get("BEHYAAB_QUERY_DICTIONARY", ""),
             cloud_llm_enabled=_bool("BEHYAAB_CLOUD_LLM_ENABLED", True),
