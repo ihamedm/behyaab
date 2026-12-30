@@ -1,0 +1,359 @@
+/* Behyaab brand layer on top of Kashi (load AFTER kashi.css and tokens.css).
+   Maps the Behyaab identity onto Kashi tokens and defines the app shell
+   layout (kx-* glue classes). Kashi styles live in cascade layers, so these
+   unlayered rules win where needed. */
+
+:root {
+  /* Brand = Kashi "Lajvard" (lapis) scale — Behyaab's blue identity,
+     Kashi-native palette with guaranteed AA contrast pairs. */
+  --k-brand-50: var(--k-lajvard-50);
+  --k-brand-100: var(--k-lajvard-100);
+  --k-brand-200: var(--k-lajvard-200);
+  --k-brand-300: var(--k-lajvard-300);
+  --k-brand-400: var(--k-lajvard-400);
+  --k-brand-500: var(--k-lajvard-500);
+  --k-brand-600: var(--k-lajvard-600);
+  --k-brand-700: var(--k-lajvard-700);
+  --k-brand-800: var(--k-lajvard-800);
+  --k-brand-900: var(--k-lajvard-900);
+  --k-brand-950: var(--k-lajvard-950);
+
+  /* Calm corners, slightly dense product UI. */
+  --k-radius-factor: 0.85;
+  --k-density: 0.95;
+
+  /* Legacy token aliases (light) so pages not yet converted to k-*
+     classes inherit the Kashi palette during the migration. */
+  --bg-canvas: var(--k-bg-secondary);
+  --bg-surface: var(--k-bg-primary);
+  --bg-raised: var(--k-bg-elevated);
+  --bg-sunken: var(--k-bg-tertiary);
+  --border-subtle: var(--k-border-secondary);
+  --border-default: var(--k-border-primary);
+  --border-strong: var(--k-border-primary);
+  --text-primary: var(--k-text-primary);
+  --text-secondary: var(--k-text-secondary);
+  --text-muted: var(--k-text-tertiary);
+  --text-inverted: var(--k-bg-primary);
+  --accent-solid: var(--k-brand-600);
+  --accent-solid-hover: var(--k-brand-700);
+  --accent-solid-active: var(--k-brand-800);
+  --accent-soft-bg: var(--k-lajvard-50);
+  --accent-soft-border: var(--k-lajvard-200);
+  --accent-soft-text: var(--k-lajvard-800);
+  --text-on-accent: var(--k-text-on-brand);
+  --success: var(--k-pesteh-600);
+  --warning: var(--k-zafaran-600);
+  --danger: var(--k-anar-600);
+  --danger-hover: var(--k-anar-700);
+  --success-bg: var(--k-pesteh-50);
+  --warning-bg: var(--k-zafaran-50);
+  --danger-bg: var(--k-anar-50);
+  --status-done-bg: var(--k-pesteh-50);
+  --status-done-border: var(--k-pesteh-200);
+  --status-done-text: var(--k-pesteh-800);
+  --status-doing-bg: var(--k-lajvard-50);
+  --status-doing-border: var(--k-lajvard-200);
+  --status-doing-text: var(--k-lajvard-800);
+  --status-wait-bg: var(--k-zafaran-50);
+  --status-wait-border: var(--k-zafaran-200);
+  --status-wait-text: var(--k-zafaran-800);
+  --status-blocked-bg: var(--k-anar-50);
+  --status-blocked-border: var(--k-anar-200);
+  --status-blocked-text: var(--k-anar-800);
+  --status-info-bg: var(--k-lajvard-50);
+  --status-info-border: var(--k-lajvard-200);
+  --status-info-text: var(--k-lajvard-800);
+  --chart-1: var(--k-lajvard-500);
+  --chart-2: var(--k-pesteh-500);
+  --chart-3: var(--k-zafaran-500);
+  --chart-4: var(--k-anar-500);
+  --chart-5: var(--k-firoozeh-500);
+  --chart-grid: var(--k-border-secondary);
+  --chart-axis: var(--k-text-tertiary);
+  --font-family: var(--k-font-sans);
+}
+
+[data-theme="dark"] {
+  --accent-solid: var(--k-brand-500);
+  --accent-solid-hover: var(--k-brand-400);
+  --accent-solid-active: var(--k-brand-600);
+  --accent-soft-bg: color-mix(in srgb, var(--k-lajvard-500) 18%, transparent);
+  --accent-soft-border: color-mix(in srgb, var(--k-lajvard-400) 40%, transparent);
+  --accent-soft-text: var(--k-lajvard-300);
+  --text-inverted: var(--k-bg-primary);
+  --success: var(--k-pesteh-400);
+  --warning: var(--k-zafaran-400);
+  --danger: var(--k-anar-400);
+  --danger-hover: var(--k-anar-300);
+  --success-bg: color-mix(in srgb, var(--k-pesteh-500) 16%, transparent);
+  --warning-bg: color-mix(in srgb, var(--k-zafaran-500) 16%, transparent);
+  --danger-bg: color-mix(in srgb, var(--k-anar-500) 16%, transparent);
+  --status-done-bg: color-mix(in srgb, var(--k-pesteh-500) 16%, transparent);
+  --status-done-border: color-mix(in srgb, var(--k-pesteh-400) 40%, transparent);
+  --status-done-text: var(--k-pesteh-300);
+  --status-doing-bg: color-mix(in srgb, var(--k-lajvard-500) 16%, transparent);
+  --status-doing-border: color-mix(in srgb, var(--k-lajvard-400) 40%, transparent);
+  --status-doing-text: var(--k-lajvard-300);
+  --status-wait-bg: color-mix(in srgb, var(--k-zafaran-500) 16%, transparent);
+  --status-wait-border: color-mix(in srgb, var(--k-zafaran-400) 40%, transparent);
+  --status-wait-text: var(--k-zafaran-300);
+  --status-blocked-bg: color-mix(in srgb, var(--k-anar-500) 16%, transparent);
+  --status-blocked-border: color-mix(in srgb, var(--k-anar-400) 40%, transparent);
+  --status-blocked-text: var(--k-anar-300);
+  --status-info-bg: color-mix(in srgb, var(--k-lajvard-500) 16%, transparent);
+  --status-info-border: color-mix(in srgb, var(--k-lajvard-400) 40%, transparent);
+  --status-info-text: var(--k-lajvard-300);
+  --chart-1: var(--k-lajvard-400);
+  --chart-2: var(--k-pesteh-400);
+  --chart-3: var(--k-zafaran-400);
+  --chart-4: var(--k-anar-400);
+  --chart-5: var(--k-firoozeh-400);
+}
+
+/* ---------- app shell (kx-* glue) ---------- */
+
+.kx-app {
+  min-block-size: 100vh;
+  background: var(--k-bg-secondary);
+  color: var(--k-text-primary);
+  font-family: var(--k-font-sans);
+}
+
+.kx-app--panel {
+  display: grid;
+  grid-template-columns: var(--k-sidenav-width, 17rem) minmax(0, 1fr);
+}
+
+.kx-side {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 100vh;
+  overflow-y: auto;
+  background: var(--k-bg-primary);
+  border-inline-end: 1px solid var(--k-border-secondary);
+  padding-block: var(--k-space-4);
+}
+
+.kx-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2_5, 0.625rem);
+  padding: 0 var(--k-space-4) var(--k-space-2);
+  color: var(--k-text-brand);
+  font-size: var(--k-text-lg);
+  font-weight: var(--k-weight-bold);
+  text-decoration: none;
+}
+
+.kx-brand svg { color: var(--k-bg-brand); }
+
+.kx-side-nav {
+  display: grid;
+  gap: var(--k-space-5);
+  padding: var(--k-space-2) 0;
+}
+
+.kx-side .k-sidenav__group { padding-inline: var(--k-space-2); }
+
+.kx-side .k-sidenav__footer {
+  margin-block-start: auto;
+  padding-inline: var(--k-space-2);
+  border-block-start: 1px solid var(--k-border-secondary);
+  padding-block-start: var(--k-space-3);
+}
+
+.kx-main {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  background: var(--k-bg-secondary);
+}
+
+.kx-topbar {
+  background: var(--k-bg-primary);
+  border-block-end: 1px solid var(--k-border-secondary);
+}
+
+.kx-topbar .k-navbar__inner { padding-inline: var(--k-space-5); }
+
+.kx-workspace {
+  color: var(--k-text-tertiary);
+  font-size: var(--k-text-sm);
+  padding-inline-end: var(--k-space-2);
+  border-inline-end: 1px solid var(--k-border-secondary);
+  margin-inline-end: var(--k-space-2);
+  max-inline-size: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kx-lang a { color: var(--k-text-secondary); font-size: var(--k-text-sm); text-decoration: none; }
+.kx-lang a:hover { color: var(--k-text-brand); }
+
+.kx-page {
+  inline-size: 100%;
+  max-inline-size: 76rem;
+  margin-inline: auto;
+  padding: var(--k-space-6);
+  display: grid;
+  gap: var(--k-space-5);
+  align-content: start;
+}
+
+.kx-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--k-space-4);
+}
+
+.kx-page-title {
+  margin: 0;
+  font-size: var(--k-text-2xl);
+  font-weight: var(--k-weight-bold);
+  color: var(--k-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.kx-page-desc {
+  margin: var(--k-space-1) 0 0;
+  color: var(--k-text-tertiary);
+  font-size: var(--k-text-md);
+}
+
+.kx-page-meta {
+  margin-block-start: var(--k-space-2);
+  color: var(--k-text-quaternary);
+  font-size: var(--k-text-sm);
+}
+
+.kx-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  align-items: center;
+}
+
+.kx-standalone {
+  min-block-size: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--k-bg-secondary);
+}
+
+.kx-util {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4) var(--k-space-5);
+}
+
+.kx-auth {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--k-space-6);
+}
+
+.kx-auth-card { inline-size: min(26rem, 100%); }
+
+.kx-auth-logo {
+  display: grid;
+  place-items: center;
+  gap: var(--k-space-2);
+  margin-block-end: var(--k-space-5);
+  color: var(--k-bg-brand);
+}
+
+.kx-auth-logo span {
+  color: var(--k-text-primary);
+  font-weight: var(--k-weight-bold);
+  font-size: var(--k-text-lg);
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 64rem) {
+  .kx-app--panel { grid-template-columns: minmax(0, 1fr); }
+  .kx-side {
+    position: static;
+    block-size: auto;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--k-space-3);
+    overflow-x: auto;
+    padding: var(--k-space-2) var(--k-space-3);
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--k-border-secondary);
+  }
+  .kx-brand { padding: 0; flex: none; }
+  .kx-side-nav { display: flex; flex-direction: row; gap: var(--k-space-4); padding: 0; flex: 1; }
+  .kx-side .k-sidenav__group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--k-space-1);
+    padding: 0;
+  }
+  .kx-side .k-sidenav__label { display: none; }
+  .kx-side .k-sidenav__item { padding-inline: var(--k-space-2_5, 0.625rem); white-space: nowrap; }
+  .kx-side .k-sidenav__footer { display: none; }
+  .kx-brand-mobile { display: none; }
+  .kx-workspace { display: none; }
+  .kx-page { padding: var(--k-space-4); }
+}
+
+@media (min-width: 64.0625rem) {
+  .kx-brand-mobile { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kx-side, .kx-side * { transition: none !important; }
+}
+
+/* ---------- shared page patterns ---------- */
+
+.kx-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: var(--k-space-4);
+}
+
+.kx-card-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--k-radius-lg);
+  background: var(--k-bg-brand-subtle);
+  color: var(--k-text-brand);
+  flex: none;
+}
+
+.k-card--interactive .k-card__header { align-items: center; gap: var(--k-space-3); }
+
+.kx-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-space-3);
+  margin-block-start: var(--k-space-2);
+}
+
+.kx-inline-form .k-btn { margin-block-start: auto; }
+
+.kx-card-subtitle {
+  margin: var(--k-space-5) 0 var(--k-space-2);
+  font-size: var(--k-text-md);
+  font-weight: var(--k-weight-semibold);
+  color: var(--k-text-primary);
+}
+
+.kx-ltr { direction: ltr; unicode-bidi: isolate; }
+
+.kx-perms { display: flex; flex-wrap: wrap; gap: var(--k-space-1); }

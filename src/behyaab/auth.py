@@ -52,6 +52,7 @@ from behyaab.i18n import (
     resolve_lang,
     tr,
 )
+from behyaab.ui import LOGO_SVG, icon, page_head, shell
 from behyaab.provider_config import ProviderConfigError
 from behyaab.widget import get_allowed_domains, set_allowed_domains
 
@@ -419,27 +420,10 @@ def page_shell(
     *,
     lang: str = "fa",
     next_path: str = "/dashboard",
+    user=None,
+    active: str | None = None,
 ) -> str:
-    theme_label = tr(lang, "پوسته", "Theme")
-    return f"""<!doctype html>
-<html lang="{html_lang(lang)}" dir="{html_dir(lang)}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{esc(title)}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/tokens.css">
-<link rel="stylesheet" href="/static/shared.css">
-<link rel="stylesheet" href="/static/app.css">
-<script src="/static/theme.js"></script>
-</head>
-<body>
-<div class="wrap">
-<div class="utility-bar">{lang_switch_html(lang, next_path)}<button type="button" class="btn btn-ghost btn-sm theme-toggle" data-toggle-theme aria-label="{esc(theme_label)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M 20 13.5 C 16 14.5 11.5 11.5 11.5 6.5 C 11.5 5.3 11.8 4.1 12.3 3 C 7 4.4 4 8.8 4 13 C 4 18 8 22 13 22 C 17.5 22 21.2 18.5 21.9 14.3 C 21.3 13.9 20.7 13.6 20 13.5 Z"/></svg><span>{esc(theme_label)}</span></button></div>
-{body}
-</div>
-</body>
-</html>"""
+    return shell(title, body, lang=lang, user=user, active=active, next_path=next_path)
 
 
 def render_login_page(
@@ -449,25 +433,35 @@ def render_login_page(
     error: str | None = None,
     lang: str = "fa",
 ) -> str:
-    error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
+    error_html = (
+        f'<div class="k-alert k-alert--error k-alert--sm" role="alert">'
+        f'<span class="k-alert__icon">{icon("warning")}</span>'
+        f'<div class="k-alert__content">{esc(error)}</div></div>'
+        if error
+        else ""
+    )
     title = tr(lang, "ورود به داشبورد بهیاب", "Sign in to Behyaab")
-    body = f"""<div class="card login">
-<div style="text-align:center;margin-bottom:var(--sp-3)">
-  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-solid)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M 12 2 L 2 7 L 12 12 L 22 7 Z M 2 17 L 12 22 L 22 17 M 2 12 L 12 17 L 22 12"/></svg>
-</div>
-<h1>{esc(title)}</h1>
-<p class="sub">{tr(lang, "برای مدیریت داده‌ها، مدل‌ها و مصرف وارد شوید.", "Sign in to manage data, models and usage.")}</p>
+    body = f"""<div class="kx-auth">
+<article class="k-card kx-auth-card">
+<div class="kx-auth-logo">{LOGO_SVG}<span>بهیاب · Behyaab</span></div>
+<h1 class="k-card__title" style="text-align:center">{esc(title)}</h1>
+<p class="k-card__description" style="text-align:center;margin-bottom:var(--k-space-5)">{tr(lang, "برای مدیریت داده‌ها، مدل‌ها و مصرف وارد شوید.", "Sign in to manage data, models and usage.")}</p>
 {error_html}
 <form method="post" action="/login">
 <input type="hidden" name="next" value="{esc(_safe_next(next_path))}">
-<label for="email">{tr(lang, "ایمیل", "Email")}</label>
-<input id="email" name="email" type="email" autocomplete="username"
-  required value="{esc(email)}">
-<label for="password">{tr(lang, "گذرواژه", "Password")}</label>
-<input id="password" name="password" type="password"
-  autocomplete="current-password" required>
-<button type="submit">{tr(lang, "ورود", "Sign in")}</button>
+<div class="k-field">
+  <label class="k-label" for="email">{tr(lang, "ایمیل", "Email")}</label>
+  <div class="k-input"><input class="k-input__control" id="email" name="email"
+    type="email" autocomplete="username" required value="{esc(email)}"></div>
+</div>
+<div class="k-field">
+  <label class="k-label" for="password">{tr(lang, "گذرواژه", "Password")}</label>
+  <div class="k-input"><input class="k-input__control" id="password" name="password"
+    type="password" autocomplete="current-password" required></div>
+</div>
+<button type="submit" class="k-btn k-btn--primary k-btn--block" style="margin-block-start:var(--k-space-4)">{tr(lang, "ورود", "Sign in")}</button>
 </form>
+</article>
 </div>"""
     return page_shell(title, body, lang=lang, next_path=_safe_next(next_path))
 
@@ -484,183 +478,275 @@ def render_dashboard(
     error: str | None = None,
 ) -> str:
     permissions = "".join(
-        f'<span class="badge">{esc(_label(lang, PERMISSION_LABELS_FA, PERMISSION_LABELS_EN, name))}</span>'
+        f'<span class="k-badge k-badge--brand k-badge--sm">{esc(_label(lang, PERMISSION_LABELS_FA, PERMISSION_LABELS_EN, name))}</span>'
         for name in sorted(user.permissions)
     )
     role_label = _label(lang, ROLE_LABELS_FA, ROLE_LABELS_EN, user.role)
-    users_card = ""
-    if user.can("manage_users"):
-        users_card = f"""<div class="card">
-    <h2><a href="/dashboard/users">{tr(lang, "کاربران", "Users")}</a></h2>
-    <p>{tr(lang, "کاربران و نقش‌های این فضای کاری.", "Users and roles in this workspace.")}</p>
-  </div>"""
-    collections_card = ""
-    if user.can("view_collections"):
-        collections_card = f"""<div class="card">
-    <h2><a href="/dashboard/collections">{tr(lang, "کالکشن‌ها و داده‌ها", "Collections & data")}</a></h2>
-    <p>{tr(lang, "نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.", "Field mapping, data import and indexing status.")}</p>
-  </div>"""
+
+    def link_card(
+        href: str | None, title: str, desc: str, icon_name: str, soon: str = ""
+    ) -> str:
+        soon_html = (
+            f'<span class="k-badge k-badge--warning k-badge--sm">{esc(soon)}</span>'
+            if soon
+            else ""
+        )
+        heading = (
+            f'<a class="k-card__title" href="{href}">{esc(title)}</a>'
+            if href
+            else f'<h3 class="k-card__title">{esc(title)}</h3>'
+        )
+        card_cls = "k-card k-card--interactive" if href else "k-card"
+        tag = "a" if href else "div"
+        attrs = f' href="{href}"' if href else ""
+        return (
+            f'<{tag} class="{card_cls}"{attrs}><div class="k-card__header">'
+            f'<span class="kx-card-icon">{icon(icon_name)}</span>'
+            f"<div>{heading}"
+            f'<p class="k-card__description">{esc(desc)}</p></div></div>'
+            f"{soon_html}</{tag}>"
+        )
+
+    users_card = (
+        link_card(
+            "/dashboard/users",
+            tr(lang, "کاربران", "Users"),
+            tr(
+                lang,
+                "کاربران و نقش‌های این فضای کاری.",
+                "Users and roles in this workspace.",
+            ),
+            "users",
+        )
+        if user.can("manage_users")
+        else ""
+    )
+    collections_card = (
+        link_card(
+            "/dashboard/collections",
+            tr(lang, "کالکشن‌ها و داده‌ها", "Collections & data"),
+            tr(
+                lang,
+                "نگاشت فیلدها، ورود داده و وضعیت نمایه‌سازی.",
+                "Field mapping, data import and indexing status.",
+            ),
+            "database",
+        )
+        if user.can("view_collections")
+        else ""
+    )
     providers_title = tr(lang, "مدل‌های زبانی", "Language models")
     providers_text = tr(
         lang,
         "کلیدهای ابری، مدل محلی و ترتیب جایگزینی.",
         "Cloud keys, local model and fallback order.",
     )
-    if user.can("manage_providers"):
-        providers_card = f"""<div class="card">
-    <h2><a href="/dashboard/providers">{esc(providers_title)}</a></h2>
-    <p>{esc(providers_text)}</p>
-  </div>"""
-    else:
-        providers_card = f"""<div class="card">
-    <h2>{esc(providers_title)}</h2>
-    <p>{esc(providers_text)}</p>
-    <span class="soon">{tr(lang, "نیازمند دسترسی مدیریت مدل‌ها", "Requires model management permission")}</span>
-  </div>"""
-    analytics_card = ""
-    if user.can("view_usage"):
-        analytics_card = f"""<div class="card">
-    <h2><a href="/dashboard/analytics">{tr(lang, "آمار و تحلیل", "Analytics")}</a></h2>
-    <p>{tr(lang, "پرس‌وجوهای پرتکرار، جست‌وجوهای بدون نتیجه، کلیک‌ها و امتیازها.", "Top queries, zero-result searches, clicks and ratings.")}</p>
-  </div>"""
+    providers_card = (
+        link_card(
+            "/dashboard/providers", providers_title, providers_text, "key"
+        )
+        if user.can("manage_providers")
+        else link_card(
+            None,
+            providers_title,
+            providers_text,
+            "key",
+            tr(
+                lang,
+                "نیازمند دسترسی مدیریت مدل‌ها",
+                "Requires model management permission",
+            ),
+        )
+    )
+    analytics_card = (
+        link_card(
+            "/dashboard/analytics",
+            tr(lang, "آمار و تحلیل", "Analytics"),
+            tr(
+                lang,
+                "پرس‌وجوهای پرتکرار، جست‌وجوهای بدون نتیجه، کلیک‌ها و امتیازها.",
+                "Top queries, zero-result searches, clicks and ratings.",
+            ),
+            "chart-bar",
+        )
+        if user.can("view_usage")
+        else ""
+    )
     playground_title = tr(lang, "جست‌وجو و پرسش", "Search & ask")
     playground_text = tr(
         lang,
         "آزمایش جست‌وجو و پاسخ استناددار روی داده‌ها.",
         "Test search and cited answers on your data.",
     )
-    if user.can("view_collections"):
-        playground_card = f"""<div class="card">
-    <h2><a href="/dashboard/playground">{esc(playground_title)}</a></h2>
-    <p>{esc(playground_text)}</p>
-  </div>"""
-    else:
-        playground_card = f"""<div class="card">
-    <h2>{esc(playground_title)}</h2>
-    <p>{esc(playground_text)}</p>
-    <span class="soon">{tr(lang, "نیازمند دسترسی مشاهده کالکشن‌ها", "Requires collection view permission")}</span>
-  </div>"""
+    playground_card = (
+        link_card(
+            "/dashboard/playground",
+            playground_title,
+            playground_text,
+            "search",
+        )
+        if user.can("view_collections")
+        else link_card(
+            None,
+            playground_title,
+            playground_text,
+            "search",
+            tr(
+                lang,
+                "نیازمند دسترسی مشاهده کالکشن‌ها",
+                "Requires collection view permission",
+            ),
+        )
+    )
     workflows_card = ""
     if user.can("view_workflows") or user.can("manage_workflows"):
-        workflows_card = f"""<div class="card">
-    <h2><a href="/dashboard/workflows">{tr(lang, "گردش‌کارها", "Workflows")}</a></h2>
-    <p>{tr(lang, "ساخت و ویرایش گرافیکی گردش‌کارهای جست‌وجو و پاسخ.", "Build and edit search and answer workflows visually.")}</p>
-  </div>"""
+        workflows_card = link_card(
+            "/dashboard/workflows",
+            tr(lang, "گردش‌کارها", "Workflows"),
+            tr(
+                lang,
+                "ساخت و ویرایش گرافیکی گردش‌کارهای جست‌وجو و پاسخ.",
+                "Build and edit search and answer workflows visually.",
+            ),
+            "workflow",
+        )
     retention_card = ""
     if user.can("manage_workspace"):
-        retention_card = f"""<div class="card section">
-  <h2>{tr(lang, "نگهداری آمار", "Analytics retention")}</h2>
-  <p class="small">{tr(lang, "رویدادهای قدیمی‌تر از این بازه توسط worker حذف می‌شوند. پیش از ذخیره، اطلاعات شخصی مانند ایمیل و شماره تلفن در payload رویدادها پوشانده می‌شود.", "Events older than this window are deleted by the worker. Personal data such as emails and phone numbers are masked in event payloads before saving.")}</p>
-  <form method="post" action="/dashboard/retention" class="row">
-    <div style="flex:1;min-width:170px">
-      <label for="event_retention_days">{tr(lang, "نگهداری رویدادهای آماری (روز)", "Keep analytics events for (days)")}</label>
-      <input id="event_retention_days" name="event_retention_days" type="number"
-        min="{MIN_RETENTION_DAYS}" max="{MAX_RETENTION_DAYS}" value="{retention_days}" required>
+        retention_card = f"""<article class="k-card">
+  <div class="k-card__header">
+    <h3 class="k-card__title">{tr(lang, "نگهداری آمار", "Analytics retention")}</h3>
+    <p class="k-card__description">{tr(lang, "رویدادهای قدیمی‌تر از این بازه توسط worker حذف می‌شوند. پیش از ذخیره، اطلاعات شخصی مانند ایمیل و شماره تلفن در payload رویدادها پوشانده می‌شود.", "Events older than this window are deleted by the worker. Personal data such as emails and phone numbers are masked in event payloads before saving.")}</p>
+  </div>
+  <form method="post" action="/dashboard/retention" class="kx-inline-form">
+    <div class="k-field" style="flex:1;min-width:170px">
+      <label class="k-label" for="event_retention_days">{tr(lang, "نگهداری رویدادهای آماری (روز)", "Keep analytics events for (days)")}</label>
+      <div class="k-input"><input class="k-input__control" id="event_retention_days"
+        name="event_retention_days" type="number" min="{MIN_RETENTION_DAYS}"
+        max="{MAX_RETENTION_DAYS}" value="{retention_days}" required></div>
     </div>
-    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
+    <button type="submit" class="k-btn k-btn--primary">{tr(lang, "ذخیره", "Save")}</button>
   </form>
-</div>"""
+</article>"""
     domains_card = ""
     if user.can("manage_workspace"):
         domains_value = ", ".join(allowed_domains)
-        domains_card = f"""<div class="card section">
-  <h2>{tr(lang, "دامنه‌های مجاز ویجت", "Widget allowed domains")}</h2>
-  <p class="small">{tr(lang, "فقط این دامنه‌ها می‌توانند ویجت را در iframe نمایش دهند (با هدر Content-Security-Policy). فهرست خالی یعنی هر دامنه‌ای مجاز است. نمونه: https://example.com, *.example.com", "Only these domains may frame the widget (via the Content-Security-Policy header). An empty list allows any domain. Example: https://example.com, *.example.com")}</p>
-  <form method="post" action="/dashboard/widget-domains" class="row">
-    <div style="flex:1;min-width:170px">
-      <label for="allowed_domains">{tr(lang, "دامنه‌های مجاز (با ویرگول جدا کنید)", "Allowed domains (comma-separated)")}</label>
-      <input id="allowed_domains" name="allowed_domains" dir="ltr"
-        value="{esc(domains_value)}" placeholder="https://example.com, *.example.com">
+        domains_card = f"""<article class="k-card">
+  <div class="k-card__header">
+    <h3 class="k-card__title">{tr(lang, "دامنه‌های مجاز ویجت", "Widget allowed domains")}</h3>
+    <p class="k-card__description">{tr(lang, "فقط این دامنه‌ها می‌توانند ویجت را در iframe نمایش دهند (با هدر Content-Security-Policy). فهرست خالی یعنی هر دامنه‌ای مجاز است. نمونه: https://example.com, *.example.com", "Only these domains may frame the widget (via the Content-Security-Policy header). An empty list allows any domain. Example: https://example.com, *.example.com")}</p>
+  </div>
+  <form method="post" action="/dashboard/widget-domains" class="kx-inline-form">
+    <div class="k-field" style="flex:1;min-width:170px">
+      <label class="k-label" for="allowed_domains">{tr(lang, "دامنه‌های مجاز (با ویرگول جدا کنید)", "Allowed domains (comma-separated)")}</label>
+      <div class="k-input"><input class="k-input__control" id="allowed_domains"
+        name="allowed_domains" dir="ltr" value="{esc(domains_value)}"
+        placeholder="https://example.com, *.example.com"></div>
     </div>
-    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
+    <button type="submit" class="k-btn k-btn--primary">{tr(lang, "ذخیره", "Save")}</button>
   </form>
-</div>"""
+</article>"""
     http_card = ""
     if user.can("manage_providers"):
         allowlist_value = ", ".join(http_allowlist)
         if http_secrets:
             secret_rows = "".join(
                 "<tr>"
-                f'<td class="mono">{esc(secret.name)}</td>'
+                f'<td class="k-table__primary kx-ltr">{esc(secret.name)}</td>'
                 "<td>"
-                '<form method="post" action="/dashboard/workflow-http/secrets/delete" class="inline">'
+                '<form method="post" action="/dashboard/workflow-http/secrets/delete">'
                 f'<input type="hidden" name="secret_name" value="{esc(secret.name)}">'
-                f'<button type="submit" style="margin:0;padding:4px 9px;font-size:12px;background:#b91c1c">'
-                f"{tr(lang, 'حذف', 'Delete')}</button></form>"
+                f'<button type="submit" class="k-btn k-btn--danger k-btn--sm">{tr(lang, "حذف", "Delete")}</button></form>'
                 "</td></tr>"
                 for secret in http_secrets
             )
             secrets_html = (
-                '<table class="dash"><thead><tr>'
+                '<div class="k-table-wrap"><table class="k-table"><thead><tr>'
                 f"<th>{tr(lang, 'نام راز', 'Secret name')}</th>"
                 f"<th>{tr(lang, 'عملیات', 'Actions')}</th>"
-                f"</tr></thead><tbody>{secret_rows}</tbody></table>"
+                f"</tr></thead><tbody>{secret_rows}</tbody></table></div>"
             )
         else:
-            secrets_html = f'<p class="small">{tr(lang, "هنوز راز HTTP ثبت نشده است.", "No HTTP secrets yet.")}</p>'
-        http_card = f"""<div class="card section">
-  <h2>{tr(lang, "گره HTTP در جریان‌های کاری", "Workflow HTTP node")}</h2>
-  <p class="small">{tr(lang, "فقط میزبان‌های این فهرست (دقیق یا *.example.com، حداکثر ۵۰ مورد) اجازهٔ فراخوانی HTTP دارند؛ فهرست خالی گره HTTP را غیرفعال می‌کند. رازها رمزنگاری‌شده ذخیره می‌شوند و فقط با نام در هدرها یا auth ارجاع می‌یابند.", "Only hosts in this list (exact or *.example.com, maximum 50) may be called by the HTTP node; an empty list disables it. Secrets are stored encrypted and referenced by name in headers or auth.")}</p>
-  <form method="post" action="/dashboard/workflow-http/allowlist" class="row">
-    <div style="flex:1;min-width:170px">
-      <label for="http_allowlist">{tr(lang, "میزبان‌های مجاز (با ویرگول جدا کنید)", "Allowed hosts (comma-separated)")}</label>
-      <input id="http_allowlist" name="http_allowlist" dir="ltr"
-        value="{esc(allowlist_value)}" placeholder="api.example.com, *.example.com">
-    </div>
-    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره", "Save")}</button>
-  </form>
-  <h2 style="margin-top:18px">{tr(lang, "رازهای HTTP", "HTTP secrets")}</h2>
-  {secrets_html}
-  <form method="post" action="/dashboard/workflow-http/secrets" class="row">
-    <div style="flex:1;min-width:160px">
-      <label for="http_secret_name">{tr(lang, "نام راز", "Secret name")}</label>
-      <input id="http_secret_name" name="secret_name" dir="ltr" required
-        pattern="[A-Za-z_][A-Za-z0-9_]*" placeholder="api_key">
-    </div>
-    <div style="flex:2;min-width:200px">
-      <label for="http_secret_value">{tr(lang, "مقدار راز", "Secret value")}</label>
-      <input id="http_secret_value" name="secret_value" type="password"
-        dir="ltr" autocomplete="new-password" required>
-    </div>
-    <button type="submit" style="margin-top:28px">{tr(lang, "ذخیره راز", "Save secret")}</button>
-  </form>
-</div>"""
-    notice_html = (
-        f'<div class="success" role="status">{esc(notice)}</div>' if notice else ""
-    )
-    error_html = f'<div class="error" role="alert">{esc(error)}</div>' if error else ""
-    title = tr(lang, "داشبورد بهیاب", "Behyaab dashboard")
-    body = f"""<header>
-  <div>
-    <h1>{esc(title)}</h1>
-    <div class="meta">{tr(lang, "فضای کاری", "Workspace")}: {esc(user.workspace_name)}</div>
+            secrets_html = f'<p class="k-card__description">{tr(lang, "هنوز راز HTTP ثبت نشده است.", "No HTTP secrets yet.")}</p>'
+        http_card = f"""<article class="k-card">
+  <div class="k-card__header">
+    <h3 class="k-card__title">{tr(lang, "گره HTTP در جریان‌های کاری", "Workflow HTTP node")}</h3>
+    <p class="k-card__description">{tr(lang, "فقط میزبان‌های این فهرست (دقیق یا *.example.com، حداکثر ۵۰ مورد) اجازهٔ فراخوانی HTTP دارند؛ فهرست خالی گره HTTP را غیرفعال می‌کند. رازها رمزنگاری‌شده ذخیره می‌شوند و فقط با نام در هدرها یا auth ارجاع می‌یابند.", "Only hosts in this list (exact or *.example.com, maximum 50) may be called by the HTTP node; an empty list disables it. Secrets are stored encrypted and referenced by name in headers or auth.")}</p>
   </div>
-  <form method="post" action="/logout">
-    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
+  <form method="post" action="/dashboard/workflow-http/allowlist" class="kx-inline-form">
+    <div class="k-field" style="flex:1;min-width:170px">
+      <label class="k-label" for="http_allowlist">{tr(lang, "میزبان‌های مجاز (با ویرگول جدا کنید)", "Allowed hosts (comma-separated)")}</label>
+      <div class="k-input"><input class="k-input__control" id="http_allowlist"
+        name="http_allowlist" dir="ltr" value="{esc(allowlist_value)}"
+        placeholder="api.example.com, *.example.com"></div>
+    </div>
+    <button type="submit" class="k-btn k-btn--primary">{tr(lang, "ذخیره", "Save")}</button>
   </form>
-</header>
-{notice_html}{error_html}
-<div class="card">
-  <h2>{tr(lang, "حساب کاربری", "Account")}</h2>
-  <dl>
-    <dt>{tr(lang, "کاربر", "User")}</dt><dd>{esc(user.display_name)}</dd>
-    <dt>{tr(lang, "ایمیل", "Email")}</dt><dd dir="ltr">{esc(user.email)}</dd>
-    <dt>{tr(lang, "نقش", "Role")}</dt><dd>{esc(role_label)}</dd>
-    <dt>{tr(lang, "دسترسی‌ها", "Permissions")}</dt><dd>{permissions}</dd>
+  <h3 class="kx-card-subtitle">{tr(lang, "رازهای HTTP", "HTTP secrets")}</h3>
+  {secrets_html}
+  <form method="post" action="/dashboard/workflow-http/secrets" class="kx-inline-form">
+    <div class="k-field" style="flex:1;min-width:160px">
+      <label class="k-label" for="http_secret_name">{tr(lang, "نام راز", "Secret name")}</label>
+      <div class="k-input"><input class="k-input__control" id="http_secret_name"
+        name="secret_name" dir="ltr" required pattern="[A-Za-z_][A-Za-z0-9_]*"
+        placeholder="api_key"></div>
+    </div>
+    <div class="k-field" style="flex:2;min-width:200px">
+      <label class="k-label" for="http_secret_value">{tr(lang, "مقدار راز", "Secret value")}</label>
+      <div class="k-input"><input class="k-input__control" id="http_secret_value"
+        name="secret_value" type="password" dir="ltr" autocomplete="new-password"
+        required></div>
+    </div>
+    <button type="submit" class="k-btn k-btn--primary">{tr(lang, "ذخیره راز", "Save secret")}</button>
+  </form>
+</article>"""
+    notice_html = (
+        f'<div class="k-alert k-alert--success" role="status">'
+        f'<span class="k-alert__icon">{icon("check")}</span>'
+        f'<div class="k-alert__content">{esc(notice)}</div></div>'
+        if notice
+        else ""
+    )
+    error_html = (
+        f'<div class="k-alert k-alert--error" role="alert">'
+        f'<span class="k-alert__icon">{icon("warning")}</span>'
+        f'<div class="k-alert__content">{esc(error)}</div></div>'
+        if error
+        else ""
+    )
+    title = tr(lang, "داشبورد بهیاب", "Behyaab dashboard")
+    account_html = f"""<article class="k-card">
+  <div class="k-card__header">
+    <h3 class="k-card__title">{tr(lang, "حساب کاربری", "Account")}</h3>
+  </div>
+  <dl class="k-dl__list">
+    <div class="k-dl__item"><dt class="k-dl__label">{tr(lang, "کاربر", "User")}</dt><dd class="k-dl__value">{esc(user.display_name)}</dd></div>
+    <div class="k-dl__item"><dt class="k-dl__label">{tr(lang, "ایمیل", "Email")}</dt><dd class="k-dl__value kx-ltr">{esc(user.email)}</dd></div>
+    <div class="k-dl__item"><dt class="k-dl__label">{tr(lang, "نقش", "Role")}</dt><dd class="k-dl__value">{esc(role_label)}</dd></div>
+    <div class="k-dl__item"><dt class="k-dl__label">{tr(lang, "دسترسی‌ها", "Permissions")}</dt><dd class="k-dl__value kx-perms">{permissions}</dd></div>
   </dl>
-</div>
-{retention_card}
-{domains_card}
-{http_card}
-<div class="grid">
-  {collections_card}
-  {analytics_card}
-  {providers_card}
-  {workflows_card}
-  {playground_card}
-  {users_card}
-</div>"""
-    return page_shell(title, body, lang=lang, next_path="/dashboard")
+</article>"""
+    body = (
+        page_head(
+            title,
+            meta_html=f'{tr(lang, "فضای کاری", "Workspace")}: {esc(user.workspace_name)}',
+        )
+        + notice_html
+        + error_html
+        + account_html
+        + retention_card
+        + domains_card
+        + http_card
+        + f'<div class="kx-card-grid">{collections_card}{analytics_card}'
+        f"{providers_card}{workflows_card}{playground_card}{users_card}</div>"
+    )
+    return page_shell(
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard",
+        user=user,
+        active="/dashboard",
+    )
 
 
 def render_users_page(
@@ -668,33 +754,38 @@ def render_users_page(
 ) -> str:
     rows = "".join(
         "<tr>"
-        f"<td>{esc(item.display_name)}</td>"
-        f'<td><span dir="ltr">{esc(item.email)}</span></td>'
+        f'<td class="k-table__primary">{esc(item.display_name)}</td>'
+        f'<td class="kx-ltr">{esc(item.email)}</td>'
         f"<td>{esc(_label(lang, ROLE_LABELS_FA, ROLE_LABELS_EN, item.role))}</td>"
         "</tr>"
         for item in users
     )
     title = tr(lang, "کاربران فضای کاری", "Workspace users")
-    body = f"""<header>
-  <div>
-    <h1>{esc(title)}</h1>
-    <div class="meta">{esc(user.workspace_name)} · <a href="/dashboard">{tr(lang, "بازگشت به داشبورد", "Back to dashboard")}</a></div>
-  </div>
-  <form method="post" action="/logout">
-    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
-  </form>
-</header>
-<div class="card">
-  <table style="width:100%;border-collapse:collapse;font-size:14px">
-    <thead><tr>
-      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--border-subtle)">{tr(lang, "کاربر", "User")}</th>
-      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--border-subtle)">{tr(lang, "ایمیل", "Email")}</th>
-      <th style="text-align:start;padding:8px;border-bottom:1px solid var(--border-subtle)">{tr(lang, "نقش", "Role")}</th>
-    </tr></thead>
-    <tbody>{rows}</tbody>
-  </table>
-</div>"""
-    return page_shell(title, body, lang=lang, next_path="/dashboard/users")
+    body = (
+        page_head(
+            title,
+            meta_html=esc(user.workspace_name),
+            actions_html=(
+                f'<a class="k-btn k-btn--tertiary k-btn--sm" href="/dashboard">'
+                f"{icon('chevron-right-rtl' if lang == 'fa' else 'chevron-left')}"
+                f"{esc(tr(lang, 'بازگشت به داشبورد', 'Back to dashboard'))}</a>"
+            ),
+        )
+        + '<article class="k-card k-card--pad-none">'
+        '<div class="k-table-wrap"><table class="k-table"><thead><tr>'
+        f"<th>{tr(lang, 'کاربر', 'User')}</th>"
+        f"<th>{tr(lang, 'ایمیل', 'Email')}</th>"
+        f"<th>{tr(lang, 'نقش', 'Role')}</th>"
+        f"</tr></thead><tbody>{rows}</tbody></table></div></article>"
+    )
+    return page_shell(
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/users",
+        user=user,
+        active="/dashboard/users",
+    )
 
 
 def forbidden_page(lang: str = "fa", next_path: str = "/dashboard") -> HTMLResponse:

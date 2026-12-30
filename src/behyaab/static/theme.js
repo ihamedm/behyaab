@@ -10,11 +10,7 @@
     (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
       ? "dark"
       : "light");
-  if (theme === "dark") {
-    root.setAttribute("data-theme", "dark");
-  } else if (saved) {
-    root.setAttribute("data-theme", "light");
-  }
+  root.setAttribute("data-theme", theme);
   function toggle() {
     var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);

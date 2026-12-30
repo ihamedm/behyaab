@@ -387,7 +387,9 @@ def render_workflows_list(
 </div>
 {new_card}
 {templates_card}"""
-    return page_shell(title, body, lang=lang, next_path="/dashboard/workflows")
+    return page_shell(
+        title, body, lang=lang, next_path="/dashboard/workflows", user=user, active="/dashboard/workflows"
+    )
 
 
 def _safe_json_for_script(value: Any) -> str:
@@ -434,7 +436,12 @@ def render_workflow_editor_page(
 <script type="application/json" id="workflow-editor-data">{_safe_json_for_script(data)}</script>
 <script type="module" src="/static/workflows/editor.js"></script>"""
     return page_shell(
-        title, body, lang=lang, next_path=f"/dashboard/workflows/{workflow['id']}"
+        title,
+        body,
+        lang=lang,
+        next_path=f"/dashboard/workflows/{workflow['id']}",
+        user=user,
+        active="/dashboard/workflows",
     )
 
 
@@ -1130,6 +1137,8 @@ def render_workflow_versions_page(
         body,
         lang=lang,
         next_path=f"/dashboard/workflows/{workflow_id}/versions",
+        user=user,
+        active="/dashboard/workflows",
     )
 
 

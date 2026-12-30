@@ -64,6 +64,7 @@ from behyaab.events import (
     zero_result_queries,
 )
 from behyaab.i18n import digits, resolve_lang, tr
+from behyaab.ui import page_head
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
 from behyaab.metrics import (
@@ -438,37 +439,7 @@ def _header(
     meta_html: str = "",
     lang: str = "fa",
 ) -> str:
-    meta = f'<div class="meta">{meta_html}</div>' if meta_html else ""
-    return f"""<header>
-  <div>
-    <h1>{esc(title)}</h1>
-    {meta}
-    <div class="meta">
-      <a href="/dashboard">{tr(lang, "داشبورد", "Dashboard")}</a> ·
-      <a href="/dashboard/collections">{tr(lang, "کالکشن‌ها", "Collections")}</a> ·
-      <a href="/dashboard/jobs">{tr(lang, "کارها", "Jobs")}</a>{
-        f' · <a href="/dashboard/analytics">{tr(lang, "آمار", "Analytics")}</a>'
-        if user.can("view_usage")
-        else ""
-    }{
-        f' · <a href="/dashboard/playground">{tr(lang, "آزمایشگاه", "Playground")}</a>'
-        if user.can("view_collections")
-        else ""
-    }{
-        f' · <a href="/dashboard/crawler">{tr(lang, "خزنده وب", "Crawler")}</a>'
-        if user.can("view_collections")
-        else ""
-    }{
-        f' · <a href="/dashboard/providers">{tr(lang, "مدل‌های زبانی", "Models")}</a>'
-        if user.can("manage_providers")
-        else ""
-    }
-    </div>
-  </div>
-  <form method="post" action="/logout">
-    <button class="logout" type="submit">{tr(lang, "خروج", "Sign out")}</button>
-  </form>
-</header>"""
+    return page_head(title, meta_html=meta_html)
 
 
 def _banners(*, notice: str | None = None, error: str | None = None) -> str:
@@ -624,7 +595,9 @@ def render_collections_page(
         + f'<div class="card"><h2>{tr(lang, "کالکشن‌ها", "Collections")}</h2>{table}</div>'
         + create_card
     )
-    return page_shell(title, body, lang=lang, next_path="/dashboard/collections")
+    return page_shell(
+        title, body, lang=lang, next_path="/dashboard/collections", user=user, active="/dashboard/collections"
+    )
 
 
 def _fields_section(
@@ -807,6 +780,8 @@ def _render_collection_detail(
             body,
             lang=lang,
             next_path=f"/dashboard/collections/{collection.id}",
+            user=user,
+            active="/dashboard/collections",
         ),
         status_code=status_code,
         headers={"Cache-Control": "no-store"},
@@ -1313,7 +1288,14 @@ def jobs_page(
         f"{_jobs_table(jobs, show_collection=True, lang=lang)}</div>"
     )
     return HTMLResponse(
-        page_shell(title, body, lang=lang, next_path="/dashboard/jobs"),
+        page_shell(
+            title,
+            body,
+            lang=lang,
+            next_path="/dashboard/jobs",
+            user=user,
+            active="/dashboard/jobs",
+        ),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -1542,7 +1524,9 @@ def render_analytics_page(
         + _analytics_ratings_html(ratings, recent, lang=lang)
         + "</div>"
     )
-    return page_shell(title, body, lang=lang, next_path="/dashboard/analytics")
+    return page_shell(
+        title, body, lang=lang, next_path="/dashboard/analytics", user=user, active="/dashboard/analytics"
+    )
 
 
 @router.get(
@@ -1753,7 +1737,9 @@ def render_providers_page(
 <button type="submit">{tr(lang, "ذخیره تنظیمات مدل‌ها", "Save model settings")}</button>
 </form>"""
     )
-    return page_shell(title, body, lang=lang, next_path="/dashboard/providers")
+    return page_shell(
+        title, body, lang=lang, next_path="/dashboard/providers", user=user, active="/dashboard/providers"
+    )
 
 
 def _submitted_provider_state(
@@ -2108,7 +2094,9 @@ def render_playground_page(
         body += _search_results_html(results, lang)
     if answer is not None:
         body += _answer_html(answer, rewritten_query=rewritten_query, lang=lang)
-    return page_shell(title, body, lang=lang, next_path="/dashboard/playground")
+    return page_shell(
+        title, body, lang=lang, next_path="/dashboard/playground", user=user, active="/dashboard/playground"
+    )
 
 
 @router.get(
@@ -2485,7 +2473,9 @@ def render_crawler_page(
         + _crawler_sources_table(sources, can_manage=can_manage, lang=lang)
         + f'<p class="small">{tr(lang, "کراول‌ها از sitemap (یا robots.txt) استفاده می‌کنند و در نبود آن پیوندهای داخلی همان میزبان را دنبال می‌کنند. تغییر نکردن صفحه باعث نمایه‌سازی دوباره نمی‌شود.", "Crawls use the sitemap (or robots.txt) and fall back to internal links on the same host. Unchanged pages are not re-indexed.")}</p></div>'
     )
-    return page_shell(title, body, lang=lang, next_path="/dashboard/crawler")
+    return page_shell(
+        title, body, lang=lang, next_path="/dashboard/crawler", user=user, active="/dashboard/crawler"
+    )
 
 
 @router.get(
