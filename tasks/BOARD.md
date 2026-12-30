@@ -1,6 +1,7 @@
 # Behyaab · Board
 
 ## Doing (max 1)
+- [P11.1] Full UI redesign with the Kashi design system. · opencode/deepseek-v4.1-flash-free · 2026-12-30 14:40 · main · Next step: vendor Kashi assets, add shared public/dashboard shells, restyle all pages and verify in Chrome.
 
 ## Ready
 

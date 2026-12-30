@@ -88,3 +88,6 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [ ] P10.2 Persian claim/evidence dataset with human review.
 - [ ] P10.3 Baselines, then a small CPU verifier.
 - [ ] P10.4 Highlight unsupported sentences; publish dataset, model and report.
+
+## Phase 11 · v1.3 Kashi interface (~12 h)
+- [ ] P11.1 Full UI redesign with the Kashi design system.
