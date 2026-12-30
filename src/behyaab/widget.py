@@ -163,6 +163,13 @@ button.primary:disabled { opacity: .45; cursor: default; }
   background: var(--accent-soft-bg); border: 1px solid var(--accent-soft-border); color: var(--accent-soft-text); margin-bottom: 5px; }
 .meta { color: var(--text-muted); font-size: 11.5px; margin-bottom: 5px; }
 .answer-text { white-space: pre-wrap; font-size: 14px; line-height: 1.85; }
+.sentence { border-radius: 3px; padding: 0 2px; }
+.sentence-unsupported { background: var(--status-wait-bg); border-bottom: 2px solid var(--status-wait-border); }
+.sentence-contradicted { background: var(--status-blocked-bg); border-bottom: 2px solid var(--status-blocked-border); }
+.verdict-legend { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.verdict-key { border-radius: var(--radius-pill); border: 1px solid var(--border-subtle); padding: 1px 8px; font-size: 11px; }
+.verdict-key.unsupported { background: var(--status-wait-bg); border-color: var(--status-wait-border); color: var(--status-wait-text); }
+.verdict-key.contradicted { background: var(--status-blocked-bg); border-color: var(--status-blocked-border); color: var(--status-blocked-text); }
 .sources { margin-top: 8px; display: grid; gap: 6px; }
 .source { background: var(--bg-sunken); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 9px; font-size: 12px; }
 .source-head { display: flex; gap: 6px; align-items: baseline; margin-bottom: 2px; }
@@ -195,6 +202,8 @@ _WIDGET_TEXTS = {
         "provider": "تولیدکننده",
         "rewritten": "پرسش بازنویسی‌شده",
         "cited": "✓ استناد",
+        "unsupported": "پشتیبانی‌نشده",
+        "contradicted": "تناقض با منبع",
         "err_key": "کلید دسترسی ویجت نامعتبر است.",
         "err_not_found": "کالکشن یا گفت‌وگوی انتخاب‌شده پیدا نشد.",
         "err_limit": "سقف مصرف این فضای کاری پر شده است.",
@@ -228,6 +237,8 @@ _WIDGET_TEXTS = {
         "provider": "Provider",
         "rewritten": "Rewritten question",
         "cited": "✓ Cited",
+        "unsupported": "Unsupported",
+        "contradicted": "Contradicts source",
         "err_key": "Widget API key is invalid.",
         "err_not_found": "Collection or conversation not found.",
         "err_limit": "This workspace reached its spend limit.",
@@ -386,7 +397,41 @@ _WIDGET_PAGE = """<!doctype html>
     var meta = TEXT.provider + ": " + (data.provider || "—");
     if (data.rewritten_query) meta += " · " + TEXT.rewritten + ": " + data.rewritten_query;
     box.appendChild(el("p", "meta", meta));
-    box.appendChild(el("div", "answer-text", data.answer || ""));
+    var answerText = el("div", "answer-text");
+    var verification = data.verification || [];
+    if (verification.length) {
+      var seen = {};
+      verification.forEach(function (item, index) {
+        var verdict = item.verdict || "";
+        var cls = "sentence";
+        if (verdict === "not_entailed") cls += " sentence-unsupported";
+        if (verdict === "contradicted") cls += " sentence-contradicted";
+        var span = el("span", cls, item.text || "");
+        if (verdict === "not_entailed") {
+          span.title = TEXT.unsupported;
+          seen.unsupported = true;
+        } else if (verdict === "contradicted") {
+          span.title = TEXT.contradicted;
+          seen.contradicted = true;
+        }
+        if (index) answerText.appendChild(document.createTextNode(" "));
+        answerText.appendChild(span);
+      });
+      box.appendChild(answerText);
+      if (seen.unsupported || seen.contradicted) {
+        var legend = el("div", "verdict-legend");
+        if (seen.unsupported) {
+          legend.appendChild(el("span", "verdict-key unsupported", TEXT.unsupported));
+        }
+        if (seen.contradicted) {
+          legend.appendChild(el("span", "verdict-key contradicted", TEXT.contradicted));
+        }
+        box.appendChild(legend);
+      }
+    } else {
+      answerText.textContent = data.answer || "";
+      box.appendChild(answerText);
+    }
     chatBox.appendChild(box);
     var cited = {};
     (data.citations || []).forEach(function (citation) { cited[citation.id] = true; });

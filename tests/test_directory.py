@@ -199,6 +199,47 @@ def test_render_directory_recommendation_is_escaped_cited_and_above_results():
     assert '<a class="cite" href="#result-1">[1]</a>' in english
 
 
+def test_render_directory_recommendation_highlights_unsupported_sentences():
+    source = AnswerSource(
+        index=1,
+        id=uuid.UUID("11111111-1111-1111-1111-111111111111"),
+        external_id="biz-a",
+        score=0.9,
+        fields=LISTINGS[0],
+    )
+    recommendation = AnswerPayload(
+        query="ناهار سنتی",
+        status="ok",
+        answer="باغ بهار در مرکز شهر است [1]. باغ بهار پارکینگ دارد [1].",
+        provider="cloud",
+        citations=[source],
+        sources=[source],
+        verification=[
+            {
+                "sentence_index": 0,
+                "text": "باغ بهار در مرکز شهر است [1].",
+                "verdict": "supported",
+            },
+            {
+                "sentence_index": 1,
+                "text": "باغ بهار پارکینگ دارد [1].",
+                "verdict": "not_entailed",
+            },
+        ],
+    )
+    page = render_directory_page(
+        "ناهار سنتی",
+        [LISTINGS[0]],
+        ["رستوران"],
+        ["مرکز شهر"],
+        lang="fa",
+        recommendation=recommendation,
+    )
+    assert 'class="sentence sentence-unsupported"' in page
+    assert "پشتیبانی‌نشده" in page
+    assert '<a class="cite" href="#result-1">[۱]</a>' in page
+
+
 @requires_db
 class TestDirectoryDatabase:
     @pytest.fixture(scope="class", autouse=True)

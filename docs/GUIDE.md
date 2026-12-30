@@ -136,7 +136,11 @@ curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/answer" \
 ```
 
 The response contains `status` (`ok`, `i_dont_know`, `results_only`),
-`answer`, `citations`, `sources`, `conversation_id` and `rewritten_query`.
+`answer`, `citations`, `sources`, `conversation_id`, `rewritten_query` and
+`verification` (per-sentence `supported` / `contradicted` / `not_entailed`
+verdicts). The dashboard playground, widget and directory recommendation
+highlight unsupported sentences; by default the deterministic guard runs and
+`BEHYAAB_VERIFIER_MODEL` optionally enables a staged ONNX NLI model.
 With `"stream": true` the endpoint returns Server-Sent Events:
 `sources` → `token` deltas → `done`. Send the returned `conversation_id` on
 the next request for follow-ups; elliptical questions such as «قیمتش چنده؟»

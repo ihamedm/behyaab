@@ -1,7 +1,7 @@
 # Behyaab · Board
 
 ## Doing (max 1)
-- [P10.4] Highlight unsupported sentences; publish dataset, model and report. · opencode/deepseek-v4.1-flash-free · 2026-12-30 13:27 · main · Wire the P10.3 verifier into /answer and highlight unsupported/contradicted sentences in dashboard playground and widget; publication and final model selection stay blocked on P10.2 human review and P10.3 benchmark.
+- [P10.4] Highlight unsupported sentences; publish dataset, model and report. · opencode/deepseek-v4.1-flash-free · 2026-12-30 13:27 · main · IMPLEMENTATION IN PROGRESS — PUBLICATION BLOCKED. /answer now runs the verifier for ok answers and returns the P10.3 per-sentence contract in AnswerPayload.verification (also in SSE done), filtering collection restricted fields from verification evidence; deterministic guard is default, BEHYAAB_VERIFIER_MODEL opts into staged ONNX NLI with no silent fallback. Dashboard playground, widget and directory recommendation highlight not_entailed (unsupported) and contradicted sentences with a bilingual legend; CSS/JS/docs/.env.example updated. Targeted tests test_answers/test_playground/test_widget/test_directory/test_verifier 68 passed; ruff clean. Next step: visual Chrome check with synthetic data, then publication of reviewed dataset/model/report remains blocked on P10.2 human review and P10.3 benchmark/model selection.
 
 ## Ready
 

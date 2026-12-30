@@ -172,8 +172,23 @@ sources are passed) or a string with sources.
 - `BEHYAAB_VERIFIER_CACHE_DIR`: staged model root (default
   `~/.cache/behyaab/verifier`).
 
-The verifier is not wired into `/answer` yet; P10.4 adds highlighting and
-runtime integration.
+### Runtime integration and highlighting (P10.4)
+
+`/answer` runs the verifier for every `ok` answer and returns the per-sentence
+list in `AnswerPayload.verification` (also present in the SSE `done` event).
+`i_dont_know` and `results_only` payloads return `[]`. Restricted field names
+for the collection are read from `collection_fields` and stripped from the
+evidence passed to the verifier, in addition to the default `purchase_price`
+filter; verification never changes the answer or source payload.
+
+The dashboard playground, the embeddable widget and the directory
+short-recommendation card highlight `not_entailed` sentences as unsupported
+(`sentence-unsupported`) and `contradicted` sentences as contradicting the
+source (`sentence-contradicted`) with a short legend. The deterministic guard
+is the default; setting `BEHYAAB_VERIFIER_MODEL` switches to the optional ONNX
+NLI model and still fails explicitly on a missing or unknown model (no silent
+fallback). Publication of the reviewed dataset, selected model and final
+report remains blocked on the P10.2 human review and P10.3 benchmark.
 
 ```python
 from behyaab.verifier import create_verifier, verify_answer

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import uuid
 from types import SimpleNamespace
 
 import psycopg
@@ -12,8 +13,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from behyaab import usage as usage_module
-from behyaab.answers import I_DONT_KNOW_TEXT, RESULTS_ONLY_TEXT
+from behyaab.answers import (
+    I_DONT_KNOW_TEXT,
+    RESULTS_ONLY_TEXT,
+    AnswerPayload,
+    AnswerSource,
+)
 from behyaab.auth import COOKIE_NAME, create_session, create_user
+from behyaab.dashboard import _answer_html
 from behyaab.db import apply_migrations, get_db
 from behyaab.fallback import FallbackGenerator
 from behyaab.generation import GenerationResult
@@ -51,6 +58,53 @@ class FakeProvider:
     def generate(self, messages, *, max_tokens=None, temperature=0.0):
         self.calls.append(list(messages))
         return GenerationResult(text=self.answer, model=self.model_id)
+
+
+def test_answer_html_highlights_unsupported_and_contradicted_sentences():
+    source = AnswerSource(
+        index=1,
+        id=uuid.uuid4(),
+        external_id="SKU-1",
+        score=0.9,
+        fields={"name": "رگولاتور ولتاژ خطی 5 ولت"},
+    )
+    payload = AnswerPayload(
+        query="سوال",
+        status="ok",
+        answer="جمله پشتیبانی‌شده [1]. جمله بدون پشتیبانی [1]. جمله متناقض [1].",
+        provider="cloud",
+        citations=[source],
+        sources=[source],
+        verification=[
+            {
+                "sentence_index": 0,
+                "text": "جمله پشتیبانی‌شده [1].",
+                "verdict": "supported",
+            },
+            {
+                "sentence_index": 1,
+                "text": "جمله بدون پشتیبانی [1].",
+                "verdict": "not_entailed",
+            },
+            {
+                "sentence_index": 2,
+                "text": "جمله <script>x</script> متناقض [1].",
+                "verdict": "contradicted",
+            },
+        ],
+    )
+    html = _answer_html(payload, rewritten_query=None, lang="en")
+    assert 'class="sentence sentence-unsupported"' in html
+    assert 'class="sentence sentence-contradicted"' in html
+    assert "جمله &lt;script&gt;x&lt;/script&gt; متناقض [1]." in html
+    assert "<script>x</script>" not in html
+    assert "Unsupported" in html
+    assert "Contradicts source" in html
+
+    plain = payload.model_copy(update={"verification": []})
+    assert "جمله پشتیبانی‌شده [1]." in _answer_html(
+        plain, rewritten_query=None, lang="en"
+    )
 
 
 @requires_db
@@ -273,6 +327,8 @@ class TestPlayground:
         assert "تولیدکننده: cloud" in first.text
         assert "پاسخ آزمایشی &lt;script&gt;alert(1)&lt;/script&gt; [1]." in first.text
         assert "<script>alert(1)</script>" not in first.text
+        assert 'class="sentence sentence-unsupported"' in first.text
+        assert "پشتیبانی‌نشده" in first.text
         assert "SKU-1" in first.text
         assert "✓" in first.text
         assert "80000" not in first.text

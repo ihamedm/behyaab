@@ -204,6 +204,42 @@ def test_generate_answer_ok_refusal_results_only_and_no_sources():
     assert unused.calls == []
 
 
+def test_generate_answer_attaches_sentence_verification():
+    from behyaab.verifier import Verifier
+
+    sources = build_sources(sample_results())
+    messages = build_messages("سوال", sources)
+    text = (
+        "رگولاتور ولتاژ خطی 5 ولت با کد 78L05 است [1]. "
+        "رگولاتور ولتاژ خطی 5 ولت گارانتی دارد [1]."
+    )
+    provider = FakeProvider(text)
+    payload = generate_answer(
+        "سوال",
+        sources,
+        messages,
+        FallbackGenerator(cloud=provider),
+        verifier=Verifier(),
+    )
+    assert payload.answer == text
+    assert [item["verdict"] for item in payload.verification] == [
+        "supported",
+        "not_entailed",
+    ]
+    assert payload.verification[1]["citations"] == [1]
+    assert payload.sources == sources
+
+    refusal = generate_answer(
+        "سوال",
+        sources,
+        messages,
+        FallbackGenerator(cloud=FakeProvider("نمی‌دانم")),
+        verifier=Verifier(),
+    )
+    assert refusal.status == "i_dont_know"
+    assert refusal.verification == []
+
+
 def test_generate_answer_falls_back_from_cloud_to_local():
     sources = build_sources(sample_results())
     messages = build_messages("سوال", sources)
@@ -397,6 +433,8 @@ class TestAnswerEndpoint:
         assert data["answer"] == provider.text
         assert [source["external_id"] for source in data["sources"]] == ["SKU-1"]
         assert [citation["external_id"] for citation in data["citations"]] == ["SKU-1"]
+        assert data["verification"][0]["verdict"] == "supported"
+        assert data["verification"][0]["citations"] == [1]
         public_fields = data["sources"][0]["fields"]
         assert public_fields == {
             "name": "رگولاتور ولتاژ خطی 5 ولت",
@@ -418,6 +456,7 @@ class TestAnswerEndpoint:
         assert restricted.status_code == 200
         restricted_data = restricted.json()
         assert restricted_data["sources"][0]["fields"]["purchase_price"] == 4000
+        assert restricted_data["verification"] == data["verification"]
         assert "4000" in provider.calls[-1][1].content
 
     def test_stream_answer_endpoint_emits_sources_tokens_done(
@@ -442,6 +481,8 @@ class TestAnswerEndpoint:
         assert done["answer"] == "رگولاتور ولتاژ 5 ولت [1] است."
         assert [c["external_id"] for c in done["citations"]] == ["SKU-1"]
         assert done["provider"] == "cloud"
+        assert done["verification"][0]["text"] == done["answer"]
+        assert done["verification"][0]["citations"] == [1]
 
     def test_answer_i_dont_know_and_results_only(self, client, conn, provider):
         collection_id, public_token, _ = self._seed(conn)

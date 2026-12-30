@@ -35,6 +35,7 @@ from behyaab.answers import (
     build_sources,
     generate_answer,
     get_fallback_generator,
+    get_verifier,
 )
 from behyaab.chunking import chunk_text
 from behyaab.config import settings
@@ -359,6 +360,7 @@ def generate_recommendation(
             chain,
             on_trace=trace,
             max_tokens=RECOMMENDATION_MAX_TOKENS,
+            verifier=get_verifier(request),
         )
     except SpendLimitExceeded as exc:
         logger.warning("directory recommendation skipped by spend limit: %s", exc)
@@ -489,8 +491,7 @@ def _card(fields: dict[str, Any], lang: str, index: int | None = None) -> str:
     )
 
 
-def _render_recommendation_text(text: str, citations: Sequence[Any], lang: str) -> str:
-    valid = {citation.index for citation in citations}
+def _render_citation_links(text: str, valid: set[int], lang: str) -> str:
     parts: list[str] = []
     cursor = 0
     for match in _CITATION_RE.finditer(text):
@@ -505,6 +506,50 @@ def _render_recommendation_text(text: str, citations: Sequence[Any], lang: str) 
         cursor = match.end()
     parts.append(_esc(text[cursor:]))
     return "".join(parts)
+
+
+def _render_recommendation_text(
+    text: str,
+    citations: Sequence[Any],
+    lang: str,
+    verification: Sequence[dict[str, Any]] | None = None,
+) -> str:
+    valid = {citation.index for citation in citations}
+    if not verification:
+        return _render_citation_links(text, valid, lang)
+    labels = {
+        "not_entailed": tr(lang, "پشتیبانی‌نشده", "Unsupported"),
+        "contradicted": tr(lang, "تناقض با منبع", "Contradicts source"),
+    }
+    classes = {
+        "not_entailed": "sentence sentence-unsupported",
+        "contradicted": "sentence sentence-contradicted",
+    }
+    spans: list[str] = []
+    seen: list[str] = []
+    for item in verification:
+        verdict = item.get("verdict", "")
+        rendered = _render_citation_links(str(item.get("text", "")), valid, lang)
+        label = labels.get(verdict)
+        if label is None:
+            spans.append(rendered)
+            continue
+        if verdict not in seen:
+            seen.append(verdict)
+        spans.append(
+            f'<span class="{classes[verdict]}" title="{_esc(label)}">{rendered}</span>'
+        )
+    if not seen:
+        return " ".join(spans)
+    keys = "".join(
+        f'<span class="verdict-key {"unsupported" if verdict == "not_entailed" else "contradicted"}">'
+        f"{_esc(labels[verdict])}</span>"
+        for verdict in seen
+    )
+    return (
+        f'<span class="answer-verified">{" ".join(spans)}</span>'
+        f'<span class="verdict-legend">{keys}</span>'
+    )
 
 
 def render_directory_page(
@@ -592,7 +637,7 @@ def render_directory_page(
                 f'<span class="rec-note">{tr(lang, "بر اساس منابع شماره‌دار زیر", "Based on the numbered sources below")}</span>'
                 "</div>"
                 '<p class="rec-text">'
-                f"{_render_recommendation_text(recommendation.answer, recommendation.citations, lang)}"
+                f"{_render_recommendation_text(recommendation.answer, recommendation.citations, lang, recommendation.verification)}"
                 "</p></section>"
             )
         body = (

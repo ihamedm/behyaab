@@ -25,6 +25,7 @@ from behyaab.answers import (
     build_sources,
     generate_answer,
     get_fallback_generator,
+    get_verifier,
 )
 from behyaab.auth import (
     COOKIE_NAME,
@@ -1962,6 +1963,43 @@ def _search_results_html(results: list[Any], lang: str = "fa") -> str:
     )
 
 
+def _verified_answer_html(answer: AnswerPayload, lang: str = "fa") -> str:
+    if not answer.verification:
+        return esc(answer.answer)
+    labels = {
+        "not_entailed": tr(lang, "پشتیبانی‌نشده", "Unsupported"),
+        "contradicted": tr(lang, "تناقض با منبع", "Contradicts source"),
+    }
+    classes = {
+        "not_entailed": "sentence sentence-unsupported",
+        "contradicted": "sentence sentence-contradicted",
+    }
+    spans: list[str] = []
+    seen: list[str] = []
+    for item in answer.verification:
+        verdict = item.get("verdict") if isinstance(item, dict) else None
+        text = item.get("text", "") if isinstance(item, dict) else ""
+        label = labels.get(verdict)
+        if label is not None:
+            if verdict not in seen:
+                seen.append(verdict)
+            spans.append(
+                f'<span class="{classes[verdict]}" title="{esc(label)}">'
+                f"{esc(text)}</span>"
+            )
+        else:
+            spans.append(esc(text))
+    legend = ""
+    if seen:
+        keys = "".join(
+            f'<span class="verdict-key {"unsupported" if verdict == "not_entailed" else "contradicted"}">'
+            f"{esc(labels[verdict])}</span>"
+            for verdict in seen
+        )
+        legend = f'<div class="verdict-legend">{keys}</div>'
+    return f'<div class="answer-verified">{" ".join(spans)}</div>{legend}'
+
+
 def _answer_html(
     answer: AnswerPayload, *, rewritten_query: str | None, lang: str = "fa"
 ) -> str:
@@ -2000,8 +2038,7 @@ def _answer_html(
         f"<h2>{esc(status)}</h2>"
         f'<p class="small">{tr(lang, "تولیدکننده", "Provider")}: {esc(answer.provider)}</p>'
         f"{rewritten}"
-        '<p style="white-space: pre-wrap; font-size: 14px; color: var(--text-primary)">'
-        f"{esc(answer.answer)}</p></div>"
+        f"{_verified_answer_html(answer, lang)}</div>"
         f'<div class="card section"><h2>{tr(lang, "منابع", "Sources")}</h2>{sources}</div>'
     )
 
@@ -2274,7 +2311,12 @@ async def playground_submit(
         )
 
     answer = generate_answer(
-        query, sources, messages, chain, on_trace=record_answer_usage
+        query,
+        sources,
+        messages,
+        chain,
+        on_trace=record_answer_usage,
+        verifier=get_verifier(request),
     )
     append_message(
         conn,

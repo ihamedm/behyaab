@@ -15,7 +15,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -114,6 +114,7 @@ class AnswerPayload(BaseModel):
     sources: list[AnswerSource]
     conversation_id: UUID | None = None
     rewritten_query: str | None = None
+    verification: list[dict[str, Any]] = Field(default_factory=list)
 
 
 TraceCallback = Callable[[AnswerPayload, Any | None, int], None]
@@ -188,11 +189,53 @@ def extract_citations(answer: str, sources: list[AnswerSource]) -> list[AnswerSo
     return cited
 
 
+def get_verifier(request: Request) -> Any:
+    verifier = getattr(request.app.state, "verifier", None)
+    if verifier is None:
+        from behyaab.verifier import create_verifier
+
+        verifier = create_verifier()
+        request.app.state.verifier = verifier
+    return verifier
+
+
+def _collection_restricted_fields(
+    conn: psycopg.Connection, collection_id: UUID
+) -> frozenset[str]:
+    rows = conn.execute(
+        "SELECT name FROM collection_fields WHERE collection_id = %s AND restricted",
+        (collection_id,),
+    ).fetchall()
+    return frozenset(row[0] for row in rows)
+
+
+def _verification_sources(
+    sources: list[AnswerSource], restricted_fields: frozenset[str]
+) -> list[AnswerSource]:
+    if not restricted_fields:
+        return sources
+    return [
+        source.model_copy(
+            update={
+                "fields": {
+                    key: value
+                    for key, value in source.fields.items()
+                    if key not in restricted_fields
+                }
+            }
+        )
+        for source in sources
+    ]
+
+
 def _payload_from_outcome(
     query: str,
     sources: list[AnswerSource],
     text: str,
     outcome: Any,
+    *,
+    verifier: Any | None = None,
+    verification_sources: Sequence[AnswerSource] | None = None,
 ) -> AnswerPayload:
     if outcome is None or outcome.results_only:
         return AnswerPayload(
@@ -212,7 +255,7 @@ def _payload_from_outcome(
             citations=[],
             sources=sources,
         )
-    return AnswerPayload(
+    payload = AnswerPayload(
         query=query,
         status="ok",
         answer=text,
@@ -220,6 +263,13 @@ def _payload_from_outcome(
         citations=extract_citations(text, sources),
         sources=sources,
     )
+    if verifier is not None:
+        payload = payload.model_copy(
+            update={
+                "verification": verifier.verify_answer(payload, verification_sources)
+            }
+        )
+    return payload
 
 
 def generate_answer(
@@ -231,6 +281,8 @@ def generate_answer(
     on_trace: TraceCallback | None = None,
     max_tokens: int = ANSWER_MAX_TOKENS,
     temperature: float = 0.0,
+    verifier: Any | None = None,
+    verification_sources: Sequence[AnswerSource] | None = None,
 ) -> AnswerPayload:
     started = time.perf_counter()
     if not sources:
@@ -259,7 +311,14 @@ def generate_answer(
             chunks.append(update.delta)
     latency_ms = round((time.perf_counter() - started) * 1000)
     text = "".join(chunks).strip()
-    payload = _payload_from_outcome(query, sources, text, outcome)
+    payload = _payload_from_outcome(
+        query,
+        sources,
+        text,
+        outcome,
+        verifier=verifier,
+        verification_sources=verification_sources,
+    )
     if on_trace is not None:
         try:
             on_trace(payload, outcome, latency_ms)
@@ -300,6 +359,8 @@ def stream_answer_events(
     rewritten_query: str | None = None,
     on_complete: Callable[[AnswerPayload], None] | None = None,
     on_trace: TraceCallback | None = None,
+    verifier: Any | None = None,
+    verification_sources: Sequence[AnswerSource] | None = None,
 ) -> Iterator[str]:
     yield _sse_event("sources", {"sources": _sources_json(sources)})
     if not sources:
@@ -343,7 +404,14 @@ def stream_answer_events(
     latency_ms = round((time.perf_counter() - started) * 1000)
     text = "".join(chunks).strip()
     payload = _apply_context(
-        _payload_from_outcome(query, sources, text, outcome),
+        _payload_from_outcome(
+            query,
+            sources,
+            text,
+            outcome,
+            verifier=verifier,
+            verification_sources=verification_sources,
+        ),
         conversation_id,
         rewritten_query,
     )
@@ -430,6 +498,10 @@ def answer_collection(
     sources = build_sources(results)
     messages = build_messages(body.query, sources, history=history)
     chain = get_fallback_generator(request, conn, key.workspace_id)
+    verifier = get_verifier(request)
+    verification_sources = _verification_sources(
+        sources, _collection_restricted_fields(conn, collection_id)
+    )
 
     def persist_answer(payload: AnswerPayload) -> None:
         append_message(
@@ -468,6 +540,8 @@ def answer_collection(
                 rewritten_query=rewritten_query,
                 on_complete=persist_answer,
                 on_trace=record_answer_usage,
+                verifier=verifier,
+                verification_sources=verification_sources,
             ),
             media_type="text/event-stream",
             headers={
@@ -481,6 +555,8 @@ def answer_collection(
         messages,
         chain,
         on_trace=record_answer_usage,
+        verifier=verifier,
+        verification_sources=verification_sources,
     )
     payload = _apply_context(payload, conversation_id, rewritten_query)
     persist_answer(payload)

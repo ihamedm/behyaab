@@ -141,9 +141,12 @@ curl -sS -X POST "http://localhost:8000/collections/$COLLECTION_ID/answer" \
 ```
 
 پاسخ شامل `status` (`ok`، `i_dont_know`، `results_only`)، `answer`،
-`citations`، `sources`، `conversation_id` و `rewritten_query` است. با
-`"stream": true` خروجی رویدادهای SSE است: `sources` ← قطعه‌های `token` ←
-`done`. برای پرسش‌های بعدی همان `conversation_id` را بفرستید؛ پرسش‌های
+`citations`، `sources`، `conversation_id`، `rewritten_query` و `verification`
+(داوری جمله‌به‌جمله با `supported` / `contradicted` / `not_entailed`) است.
+جمله‌های بدون پشتیبانی در آزمایشگاه داشبورد، ویجت و پیشنهاد دایرکتوری
+برجسته می‌شوند؛ به‌طور پیش‌فرض محافظ قطعی اجرا می‌شود و `BEHYAAB_VERIFIER_MODEL`
+مدل ONNX NLI ذخیره‌شده را فعال می‌کند. با `"stream": true` خروجی رویدادهای SSE
+است: `sources` ← قطعه‌های `token` ← `done`. برای پرسش‌های بعدی همان `conversation_id` را بفرستید؛ پرسش‌های
 ناقص مانند «قیمتش چنده؟» با پرسش‌های اخیر کاربر ترکیب و بازنویسی می‌شوند. اگر
 منبعی نباشد یا مدل امتناع کند، پاسخ `i_dont_know` است؛ اگر همهٔ ارائه‌دهندگان
 خطا دهند، خروجی `results_only` با منابع بازیابی‌شده است. شرح کامل در

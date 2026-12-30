@@ -248,9 +248,19 @@ Response status in `AnswerPayload`:
 - `results_only` — all generation providers failed or none is configured;
   `answer` is a short notice and `sources` still contains the search results.
 
+Every answer also carries `verification`, the per-sentence verifier output
+(`sentence_index`, `text`, `citations`, `verdict` one of `supported` /
+`contradicted` / `not_entailed`, `score`, `source_verdicts`, `reasons`); it is
+an empty list for `i_dont_know` and `results_only` answers. By default the
+deterministic guard checks citations, subject, negation, prices, codes and
+unsupported additions; setting `BEHYAAB_VERIFIER_MODEL` enables the optional
+staged ONNX NLI model (see `docs/VERIFIER.md`). Verification only reads
+returned non-restricted fields and never changes the answer or sources.
+
 Streaming events (`text/event-stream`): `sources` (all sources with index,
 id, external_id, score and returned fields), one or more `token` events with
-`{"text": "..."}` deltas, then `done` with the complete `AnswerPayload`.
+`{"text": "..."}` deltas, then `done` with the complete `AnswerPayload`,
+including `verification`.
 Restricted fields are filtered before results or prompts reach any model or
 public client, exactly like search. If a configured workspace spend limit
 (`BEHYAAB_DAILY_SPEND_LIMIT_USD` / `BEHYAAB_MONTHLY_SPEND_LIMIT_USD`) is

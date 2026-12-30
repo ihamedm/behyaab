@@ -32,6 +32,15 @@ header:not(.topbar) .meta a { color: var(--accent-solid); font-weight: 500; }
 .card .small, .small { font-size: var(--fs-caption); color: var(--text-muted); }
 .section + .section { margin-top: var(--sp-4); }
 
+.answer-verified { white-space: pre-wrap; font-size: var(--fs-body); color: var(--text-primary); line-height: var(--lh-loose); }
+.sentence { border-radius: 3px; padding: 0 2px; }
+.sentence-unsupported { background: var(--status-wait-bg); border-bottom: 2px solid var(--status-wait-border); }
+.sentence-contradicted { background: var(--status-blocked-bg); border-bottom: 2px solid var(--status-blocked-border); }
+.verdict-legend { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-2); }
+.verdict-key { border-radius: var(--radius-pill); border: 1px solid var(--border-subtle); padding: 1px var(--sp-2); font-size: var(--fs-caption); }
+.verdict-key.unsupported { background: var(--status-wait-bg); border-color: var(--status-wait-border); color: var(--status-wait-text); }
+.verdict-key.contradicted { background: var(--status-blocked-bg); border-color: var(--status-blocked-border); color: var(--status-blocked-text); }
+
 /* headings */
 h1 { font-size: var(--fs-heading-lg); font-weight: 700; line-height: var(--lh-tight); }
 h2 { font-size: var(--fs-heading); font-weight: 600; line-height: var(--lh-tight); }

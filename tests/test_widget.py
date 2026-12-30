@@ -166,6 +166,8 @@ class TestWidget:
         assert "/collections/" in page.text
         assert "X-API-Key" in page.text
         assert "stream: false" in page.text
+        assert "sentence-unsupported" in page.text
+        assert "verdict-legend" in page.text
 
         missing = client.get("/widget/00000000-0000-0000-0000-000000000000")
         assert missing.status_code == 404

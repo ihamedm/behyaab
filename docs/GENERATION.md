@@ -167,7 +167,11 @@ found or the model says it does not know, and fall back to `results_only` when
 all providers fail. Conversations are persisted (`conversations` tables) and
 elliptical follow-ups such as «قیمتش چنده؟» are rewritten with the recent user
 question(s) using `rewrite.rewrite_follow_up`; restricted-key message history
-is hidden from public keys.
+is hidden from public keys. Each `ok` answer also includes `verification`, the
+per-sentence verifier output; the dashboard playground, widget and directory
+recommendation highlight unsupported sentences with the deterministic guard
+(and optional staged ONNX NLI when `BEHYAAB_VERIFIER_MODEL` is set). See
+`docs/VERIFIER.md`.
 
 ## Faithfulness and refusal evaluation (P5.6)
 
