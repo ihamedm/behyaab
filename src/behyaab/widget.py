@@ -259,6 +259,8 @@ _WIDGET_PAGE = """<!doctype html>
 <title>__T_page_title__</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/kashi/kashi.css">
+<link rel="stylesheet" href="/static/brand.css">
 <script src="/static/theme.js"></script>
 <style>__CSS__</style>
 </head>

@@ -653,6 +653,8 @@ def render_directory_page(
 <title>{_esc(title)}</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230F62FE'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/kashi/kashi.css">
+<link rel="stylesheet" href="/static/brand.css">
 <link rel="stylesheet" href="/static/shared.css">
 <link rel="stylesheet" href="/static/app.css">
 <script src="/static/theme.js"></script>
