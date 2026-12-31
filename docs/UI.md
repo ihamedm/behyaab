@@ -40,6 +40,30 @@ plain, unambiguous, easily-scanned values, never as generated prose.
 
 ---
 
+## 1.5 · Design system in use: Kashi (P11.1)
+
+Since P11.1 the implemented UI is built on the open-source Kashi design
+system (MIT, `kashi.sepantapouya.com`), vendored locally:
+
+- `src/behyaab/static/kashi/kashi.css` — full Kashi component styles
+  (cascade layers, so project CSS wins where needed) plus the Kashi and
+  Vazirmatn fonts (`static/kashi/fonts/`, OFL).
+- `src/behyaab/static/brand.css` — Behyaab brand layer: maps
+  `--k-brand-*` to Kashi's Lajvard (lapis) scale, tunes radius/density,
+  aliases the legacy `tokens.css` variables onto Kashi tokens (transitional
+  migration), and defines the app shell glue (`kx-*` classes).
+- `src/behyaab/ui.py` — the single page shell: Kashi side nav
+  (`.k-sidenav`, permission-aware, grouped), sticky top bar
+  (`.k-navbar`), page head (`.kx-page-head`), avatar, theme toggle and
+  language switch. All dashboard pages render through it.
+- New markup uses Kashi classes directly (`.k-btn`, `.k-card`, `.k-table`,
+  `.k-field`, `.k-input`, `.k-badge`, `.k-alert`, `.k-empty`, `.k-dl`,
+  `.k-avatar`, …). Legacy classes (`.card`, `.btn`, `.badge`, …) are
+  restyled to Kashi metrics/tokens so unconverted pages stay consistent.
+- Light theme first: `theme.js` always sets `data-theme` on `<html>`
+  (default light, system dark respected, persisted in localStorage).
+- RTL-first with logical properties; Latin codes stay LTR islands.
+
 ## 2 · Current implementation state (what exists today)
 
 - **Backend:** Python 3.12 + FastAPI (`src/behyaab/`), PostgreSQL + pgvector,

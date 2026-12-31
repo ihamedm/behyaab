@@ -64,7 +64,6 @@ from behyaab.events import (
     zero_result_queries,
 )
 from behyaab.i18n import digits, resolve_lang, tr
-from behyaab.ui import page_head
 from behyaab.importer import ColumnMapping, FieldType, import_table, read_table
 from behyaab.jobs import enqueue_item_job
 from behyaab.metrics import (
@@ -88,6 +87,7 @@ from behyaab.provider_config import (
 )
 from behyaab.rewrite import rewrite_follow_up
 from behyaab.search import SearchRequest, execute_search, get_embedder
+from behyaab.ui import page_head
 from behyaab.usage import (
     SpendLimitExceeded,
     check_spend_limits,
@@ -596,7 +596,12 @@ def render_collections_page(
         + create_card
     )
     return page_shell(
-        title, body, lang=lang, next_path="/dashboard/collections", user=user, active="/dashboard/collections"
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/collections",
+        user=user,
+        active="/dashboard/collections",
     )
 
 
@@ -1525,7 +1530,12 @@ def render_analytics_page(
         + "</div>"
     )
     return page_shell(
-        title, body, lang=lang, next_path="/dashboard/analytics", user=user, active="/dashboard/analytics"
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/analytics",
+        user=user,
+        active="/dashboard/analytics",
     )
 
 
@@ -1738,7 +1748,12 @@ def render_providers_page(
 </form>"""
     )
     return page_shell(
-        title, body, lang=lang, next_path="/dashboard/providers", user=user, active="/dashboard/providers"
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/providers",
+        user=user,
+        active="/dashboard/providers",
     )
 
 
@@ -2095,7 +2110,12 @@ def render_playground_page(
     if answer is not None:
         body += _answer_html(answer, rewritten_query=rewritten_query, lang=lang)
     return page_shell(
-        title, body, lang=lang, next_path="/dashboard/playground", user=user, active="/dashboard/playground"
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/playground",
+        user=user,
+        active="/dashboard/playground",
     )
 
 
@@ -2474,7 +2494,12 @@ def render_crawler_page(
         + f'<p class="small">{tr(lang, "کراول‌ها از sitemap (یا robots.txt) استفاده می‌کنند و در نبود آن پیوندهای داخلی همان میزبان را دنبال می‌کنند. تغییر نکردن صفحه باعث نمایه‌سازی دوباره نمی‌شود.", "Crawls use the sitemap (or robots.txt) and fall back to internal links on the same host. Unchanged pages are not re-indexed.")}</p></div>'
     )
     return page_shell(
-        title, body, lang=lang, next_path="/dashboard/crawler", user=user, active="/dashboard/crawler"
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/crawler",
+        user=user,
+        active="/dashboard/crawler",
     )
 
 

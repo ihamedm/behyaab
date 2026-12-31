@@ -384,7 +384,12 @@ def render_workflows_list(
 {templates_card}"""
     )
     return page_shell(
-        title, body, lang=lang, next_path="/dashboard/workflows", user=user, active="/dashboard/workflows"
+        title,
+        body,
+        lang=lang,
+        next_path="/dashboard/workflows",
+        user=user,
+        active="/dashboard/workflows",
     )
 
 
@@ -1107,9 +1112,9 @@ def render_workflow_versions_page(
             meta_html=esc(user.workspace_name),
             actions_html=(
                 f'<a class="btn btn-secondary btn-sm" style="margin:0" href="/dashboard/workflows/{esc(workflow_id)}">'
-                f'{tr(lang, "ویرایشگر گردش‌کار", "Workflow editor")}</a>'
+                f"{tr(lang, 'ویرایشگر گردش‌کار', 'Workflow editor')}</a>"
                 f'<a class="btn btn-ghost btn-sm" style="margin:0" href="/dashboard/workflows">'
-                f'{tr(lang, "بازگشت به گردش‌کارها", "Back to workflows")}</a>'
+                f"{tr(lang, 'بازگشت به گردش‌کارها', 'Back to workflows')}</a>"
             ),
         )
         + notice_html
@@ -1131,7 +1136,7 @@ def render_workflow_versions_page(
   <p class="small">{tr(lang, "آخرین اجراهای آزمایشی و عمومی این گردش‌کار با رد گام‌به‌گام.", "Latest test and public runs of this workflow with a step-by-step trace.")}</p>
   {runs_html}
 </div>"""
-        )
+    )
     return page_shell(
         title,
         body,

@@ -46,14 +46,11 @@ from behyaab.i18n import (
     LANG_COOKIE,
     SUPPORTED_LANGS,
     digits,
-    html_dir,
-    html_lang,
-    lang_switch_html,
     resolve_lang,
     tr,
 )
-from behyaab.ui import LOGO_SVG, icon, page_head, shell
 from behyaab.provider_config import ProviderConfigError
+from behyaab.ui import LOGO_SVG, icon, page_head, shell
 from behyaab.widget import get_allowed_domains, set_allowed_domains
 
 logger = logging.getLogger("behyaab.auth")
@@ -542,9 +539,7 @@ def render_dashboard(
         "Cloud keys, local model and fallback order.",
     )
     providers_card = (
-        link_card(
-            "/dashboard/providers", providers_title, providers_text, "key"
-        )
+        link_card("/dashboard/providers", providers_title, providers_text, "key")
         if user.can("manage_providers")
         else link_card(
             None,
@@ -728,7 +723,7 @@ def render_dashboard(
     body = (
         page_head(
             title,
-            meta_html=f'{tr(lang, "فضای کاری", "Workspace")}: {esc(user.workspace_name)}',
+            meta_html=f"{tr(lang, 'فضای کاری', 'Workspace')}: {esc(user.workspace_name)}",
         )
         + notice_html
         + error_html

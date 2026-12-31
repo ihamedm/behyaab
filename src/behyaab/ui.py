@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import html
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from behyaab.i18n import html_dir, html_lang, lang_switch_html, tr
@@ -30,7 +30,7 @@ def esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _icon_svg(name: str) -> str:
     path = _ICON_DIR / f"{name}.svg"
     if not path.is_file():
@@ -82,9 +82,7 @@ NAV_GROUPS: tuple[NavGroup, ...] = (
                 "database",
                 "view_collections",
             ),
-            NavItem(
-                "/dashboard/jobs", "کارها", "Jobs", "clock", "view_collections"
-            ),
+            NavItem("/dashboard/jobs", "کارها", "Jobs", "clock", "view_collections"),
             NavItem(
                 "/dashboard/crawler",
                 "خزنده وب",
@@ -138,11 +136,7 @@ NAV_GROUPS: tuple[NavGroup, ...] = (
     NavGroup(
         "فضای کاری",
         "Workspace",
-        (
-            NavItem(
-                "/dashboard/users", "کاربران", "Users", "users", "manage_users"
-            ),
-        ),
+        (NavItem("/dashboard/users", "کاربران", "Users", "users", "manage_users"),),
     ),
 )
 
@@ -230,9 +224,7 @@ def page_head(
     meta_html: str = "",
     actions_html: str = "",
 ) -> str:
-    desc = (
-        f'<p class="kx-page-desc">{esc(description)}</p>' if description else ""
-    )
+    desc = f'<p class="kx-page-desc">{esc(description)}</p>' if description else ""
     meta = f'<div class="kx-page-meta">{meta_html}</div>' if meta_html else ""
     actions = (
         f'<div class="kx-page-actions">{actions_html}</div>' if actions_html else ""
