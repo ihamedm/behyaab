@@ -101,7 +101,7 @@ class TestBilingualUI:
             "Behyaab dashboard",
             "Workspace",
             "Owner",
-            "Collections & data",
+            "Collections &amp; data",
             "Language models",
             "Search &amp; ask",
             "Sign out",
