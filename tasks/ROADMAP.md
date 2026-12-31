@@ -90,4 +90,4 @@ Hours are rough estimates of the owner's time with an agent. At ~8 h/week: v0.1 
 - [ ] P10.4 Highlight unsupported sentences; publish dataset, model and report.
 
 ## Phase 11 · v1.3 Kashi interface (~12 h)
-- [ ] P11.1 Full UI redesign with the Kashi design system.
+- [x] P11.1 Full UI redesign with the Kashi design system. (Kashi vendored in src/behyaab/static/kashi; ui.py shell with k-sidenav/k-navbar; brand.css Lajvard brand layer + legacy token aliases; login/dashboard/users native Kashi markup; all legacy classes restyled to Kashi metrics; public pages wired; 385 tests, ruff clean, live Docker verified)
